@@ -149,12 +149,14 @@ def keyboard(cid):
     language, enabled = preference(cid)
     english = language == "en"
     rows = [
-        [{"text": "Open store" if english else "افتح متجر رمزون", "web_app": {"url": store_link()}, "style": "primary"}],
-        [{"text": ("Stop notifications" if english else "إيقاف الإشعارات") if enabled else
-                  ("Enable notifications" if english else "تفعيل الإشعارات"),
-          "callback_data": "notifications:off" if enabled else "notifications:on",
-          "style": "danger" if enabled else "success"}],
-        [{"text": "العربية" if english else "English", "callback_data": "notifications:language"}],
+        [{"text": "Open store" if english else "افتح المتجر", "web_app": {"url": store_link()}, "style": "primary"}],
+        [{"text": "Support" if english else "الدعم", "web_app": {"url": store_link() + "?view=support"}}],
+        [
+            {"text": ("Pause alerts" if english else "إيقاف الإشعارات") if enabled else
+                     ("Enable alerts" if english else "تفعيل الإشعارات"),
+             "callback_data": "notifications:off" if enabled else "notifications:on"},
+            {"text": "العربية" if english else "English", "callback_data": "notifications:language"},
+        ],
     ]
     if cid == ADMIN_ID:
         rows.append([{"text": "Store administration" if english else "لوحة تحكم المتجر", "url": STORE_URL + "/admin"}])
