@@ -145,7 +145,102 @@ def store_link(product_id=None):
     return STORE_URL + ("/?product=" + urllib.parse.quote(product_id, safe="") if product_id else "/")
 
 
-def keyboard(cid):
+BOT_ICON_LABELS = {
+    "store": "افتح المتجر",
+    "enable": "تفعيل الإشعارات",
+    "disable": "إيقاف الإشعارات",
+    "language": "اللغة",
+}
+BOT_ICON_PREFIX = "bot-icons:"
+BOT_ICON_PROMPT = "أيقونة زر «{}»\nرد على هذه الرسالة بإيموجي مخصص واحد من باقة تيليجرام."
+
+
+def bot_icons():
+    with db() as connection:
+        return {
+            row["key"].removeprefix(BOT_ICON_PREFIX): row["value"]
+            for row in connection.execute("SELECT key,value FROM bot_state WHERE key LIKE 'bot-icons:%'")
+        }
+
+
+def icon_panel(cid):
+    icons = bot_icons()
+    rows = [
+        [{"text": f"{'✅' if key in icons else '▫️'} {label}",
+          "callback_data": f"{BOT_ICON_PREFIX}choose:{key}"}]
+        for key, label in BOT_ICON_LABELS.items()
+    ]
+    telegram("sendMessage", chat_id=cid, text="🎛️ لوحة البوت\nاختر الزر اللي تبي تغيّر أيقونته.",
+             reply_markup={"inline_keyboard": rows})
+
+
+def handle_icon_callback(callback, cid, value):
+    if cid != ADMIN_ID or callback.get("message", {}).get("chat", {}).get("type") != "private":
+        telegram("answerCallbackQuery", callback_query_id=callback["id"], text="هذه اللوحة للمالك فقط.")
+        return
+    telegram("answerCallbackQuery", callback_query_id=callback["id"])
+    action, _, key = value.removeprefix(BOT_ICON_PREFIX).partition(":")
+    if action == "open":
+        icon_panel(cid)
+    elif action == "choose" and key in BOT_ICON_LABELS:
+        label = BOT_ICON_LABELS[key]
+        telegram("sendMessage", chat_id=cid, text=f"إعداد أيقونة زر «{label}».",
+                 reply_markup={"inline_keyboard": [
+                     [{"text": "اختيار أيقونة", "callback_data": f"{BOT_ICON_PREFIX}set:{key}"}],
+                     [{"text": "إرجاع الأيقونة الأصلية", "callback_data": f"{BOT_ICON_PREFIX}reset:{key}"}],
+                 ]})
+    elif action == "set" and key in BOT_ICON_LABELS:
+        telegram("sendMessage", chat_id=cid, text=BOT_ICON_PROMPT.format(BOT_ICON_LABELS[key]),
+                 reply_markup={"force_reply": True})
+    elif action == "reset" and key in BOT_ICON_LABELS:
+        with db() as connection:
+            connection.execute("DELETE FROM bot_state WHERE key=?", (BOT_ICON_PREFIX + key,))
+        icon_panel(cid)
+
+
+def handle_icon_reply(message, cid):
+    reply = message.get("reply_to_message", {})
+    sender = reply.get("from", {})
+    if not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
+        return False
+    for key, label in BOT_ICON_LABELS.items():
+        if reply.get("text") != BOT_ICON_PROMPT.format(label):
+            continue
+        ids = [
+            entity["custom_emoji_id"] for entity in message.get("entities", [])
+            if entity.get("type") == "custom_emoji" and entity.get("custom_emoji_id")
+        ]
+        if len(ids) != 1:
+            telegram("sendMessage", chat_id=cid, text="أرسل إيموجي مخصص واحد من باقة تيليجرام ردًا على رسالة الاختيار.")
+            return True
+        icon_id = ids[0]
+        try:
+            preview = telegram("sendMessage", chat_id=cid, text="معاينة الأيقونة على الزر.",
+                               reply_markup={"inline_keyboard": [[{
+                                   "text": label, "icon_custom_emoji_id": icon_id,
+                                   "callback_data": BOT_ICON_PREFIX + "preview"
+                               }]]})
+            buttons = preview.get("reply_markup", {}).get("inline_keyboard", []) if isinstance(preview, dict) else []
+            accepted = any(button.get("icon_custom_emoji_id") == icon_id for row in buttons for button in row)
+        except TelegramError as error:
+            if error.code != 400:
+                raise
+            accepted = False
+        if not accepted:
+            telegram("sendMessage", chat_id=cid,
+                     text="تيليجرام ما قبل الأيقونة على الزر. جرّب إيموجي مخصص آخر وتأكد من أهلية البوت.")
+            return True
+        with db() as connection:
+            connection.execute(
+                "INSERT INTO bot_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (BOT_ICON_PREFIX + key, icon_id),
+            )
+        telegram("sendMessage", chat_id=cid, text="تم حفظ الأيقونة. أرسل /start لتشوف الأزرار بعد التعديل.")
+        return True
+    return False
+
+
+def keyboard(cid, custom_icons=True):
     language, enabled = preference(cid)
     english = language == "en"
     rows = [
@@ -156,7 +251,16 @@ def keyboard(cid):
           "style": "danger" if enabled else "success"}],
         [{"text": "🌐 العربية" if english else "🌐 English", "callback_data": "notifications:language"}],
     ]
+    if custom_icons:
+        icons = bot_icons()
+        for row, key in zip(rows, ("store", "disable" if enabled else "enable", "language")):
+            if key in icons:
+                button = row[0]
+                button["text"] = button["text"].split(" ", 1)[1]
+                button["icon_custom_emoji_id"] = icons[key]
     if cid == ADMIN_ID:
+        rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
+                      "callback_data": BOT_ICON_PREFIX + "open"}])
         rows.append([{"text": "⚙️ Store administration" if english else "⚙️ لوحة تحكم المتجر", "url": STORE_URL + "/admin"}])
     return {"inline_keyboard": rows}
 
@@ -171,7 +275,13 @@ def welcome(cid):
         "👋 يا هلا بك في رمزون!\nاضغط «افتح متجر رمزون» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
         + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
     )
-    telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid))
+    markup = keyboard(cid)
+    try:
+        telegram("sendMessage", chat_id=cid, text=text, reply_markup=markup)
+    except TelegramError as error:
+        if error.code != 400 or not any("icon_custom_emoji_id" in row[0] for row in markup["inline_keyboard"]):
+            raise
+        telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid, custom_icons=False))
 
 
 def process_update(update):
@@ -181,6 +291,9 @@ def process_update(update):
         if not isinstance(cid, int) or cid <= 0:
             return
         value = callback.get("data", "")
+        if value.startswith(BOT_ICON_PREFIX):
+            handle_icon_callback(callback, cid, value)
+            return
         language, enabled = preference(cid)
         if value in ("notifications:off", "ads:stop"):
             subscribe(cid, False)
@@ -197,6 +310,12 @@ def process_update(update):
     cid = message["chat"]["id"]
     text = str(message.get("text", ""))
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
+    if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
+        if command == "/botadmin":
+            icon_panel(cid)
+            return
+        if handle_icon_reply(message, cid):
+            return
     if command == "/start":
         language = message.get("from", {}).get("language_code", "ar")
         subscribe(cid, True, "en" if language.startswith("en") else "ar")
