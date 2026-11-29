@@ -1,4 +1,4 @@
-"""Soq ID storefront notifications with a durable, opt-out-aware delivery queue."""
+"""Ramzoon storefront notifications with a durable, opt-out-aware delivery queue."""
 import hmac
 import html
 import json
@@ -149,10 +149,11 @@ def keyboard(cid):
     language, enabled = preference(cid)
     english = language == "en"
     rows = [
-        [{"text": "Open store" if english else "افتح متجر سوق ID", "web_app": {"url": store_link()}, "style": "primary"}],
+        [{"text": "Open store" if english else "افتح متجر رمزون", "web_app": {"url": store_link()}, "style": "primary"}],
         [{"text": ("Stop notifications" if english else "إيقاف الإشعارات") if enabled else
                   ("Enable notifications" if english else "تفعيل الإشعارات"),
-          "callback_data": "notifications:off" if enabled else "notifications:on"}],
+          "callback_data": "notifications:off" if enabled else "notifications:on",
+          "style": "danger" if enabled else "success"}],
         [{"text": "العربية" if english else "English", "callback_data": "notifications:language"}],
     ]
     if cid == ADMIN_ID:
@@ -164,10 +165,10 @@ def welcome(cid):
     language, enabled = preference(cid)
     english = language == "en"
     text = (
-        "👋 Welcome to Soq ID!\nTap Open store to browse and shop. New stock announcements will appear here.\n\n"
+        "👋 Welcome to Ramzoon!\nTap Open store to browse and shop. New stock announcements will appear here.\n\n"
         + ("Notifications enabled." if enabled else "Notifications paused.")
         if english else
-        "👋 يا هلا بك في سوق ID!\nاضغط «افتح المتجر» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
+        "👋 يا هلا بك في رمزون!\nاضغط «افتح المتجر» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
         + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
     )
     telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid))
@@ -253,10 +254,10 @@ def notification(data, language):
     title = html.escape(data["name"][1 if english else 0])
     amount = "$" + format(data["price_cents"] / 100, ".2f")
     text = (
-        f"📦 <b>New stock at Soq ID</b>\n\n<b>{title}</b>\n➕ Added: {data['added']}\n"
+        f"📦 <b>New stock at Ramzoon</b>\n\n<b>{title}</b>\n➕ Added: {data['added']}\n"
         f"Available now: {data['stock']}\n💵 Price: {amount}"
         if english else
-        f"📦 <b>دفعة جديدة في سوق ID</b>\n\n<b>{title}</b>\n➕ تمت الإضافة: {data['added']}\n"
+        f"📦 <b>دفعة جديدة في رمزون</b>\n\n<b>{title}</b>\n➕ تمت الإضافة: {data['added']}\n"
         f"الكمية المتوفرة حاليًا: {data['stock']}\n💵 السعر: {amount}"
     )
     return {
@@ -386,9 +387,9 @@ def main():
     if BOT_USERNAME.lower() != "sau2030_bot":
         raise RuntimeError("Notification mode is restricted to SAU2030_bot")
     telegram("deleteWebhook", drop_pending_updates=False)
-    telegram("setMyName", name="سوق ID | Soq ID")
-    telegram("setMyDescription", description="إشعارات مخزون سوق ID وتحديثات المنتجات. افتح المتجر للتصفح والطلب.")
-    telegram("setMyShortDescription", short_description="سوق ID — إشعارات المخزون ورابط المتجر")
+    telegram("setMyName", name="رمزون | RAMZOON")
+    telegram("setMyDescription", description="إشعارات مخزون رمزون وتحديثات المنتجات. افتح المتجر للتصفح والطلب.")
+    telegram("setMyShortDescription", short_description="رمزون — إشعارات المخزون ورابط المتجر")
     telegram("setMyCommands", commands=[
         {"command": "start", "description": "المتجر والإشعارات | Store and notifications"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
@@ -407,7 +408,7 @@ def main():
     with db() as connection:
         row = connection.execute("SELECT value FROM bot_state WHERE key='offset'").fetchone()
         offset = int(row["value"]) if row else 0
-    print("Soq ID notification mode ready:", BOT_USERNAME, flush=True)
+    print("Ramzoon notification mode ready:", BOT_USERNAME, flush=True)
     while True:
         try:
             updates = telegram("getUpdates", offset=offset, timeout=25, allowed_updates=["message", "callback_query"])
