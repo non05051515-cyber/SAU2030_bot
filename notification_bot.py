@@ -1,4 +1,5 @@
 """Ramzoon storefront notifications with a durable, opt-out-aware delivery queue."""
+import hashlib
 import hmac
 import html
 import json
@@ -9,6 +10,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -28,11 +30,24 @@ class TelegramError(Exception):
         self.retry_after = retry_after
 
 
-def telegram(method, **params):
+def telegram(method, *, _animation_upload=None, **params):
+    if _animation_upload is None:
+        payload, content_type = json.dumps(params).encode(), "application/json"
+    else:
+        boundary = uuid.uuid4().hex
+        parts = []
+        for key, value in params.items():
+            value = json.dumps(value) if isinstance(value, (dict, list)) else str(value)
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="animation"; filename="welcome.mp4"\r\n'
+                     'Content-Type: video/mp4\r\n\r\n'.encode())
+        parts.extend((_animation_upload.read_bytes(), f'\r\n--{boundary}--\r\n'.encode()))
+        payload = b"".join(parts)
+        content_type = f"multipart/form-data; boundary={boundary}"
     request = urllib.request.Request(
         "https://api.telegram.org/bot" + os.environ["BOT_TOKEN"] + "/" + method,
-        data=json.dumps(params).encode(),
-        headers={"Content-Type": "application/json"},
+        data=payload,
+        headers={"Content-Type": content_type},
     )
     try:
         with urllib.request.urlopen(request, timeout=40) as response:
@@ -145,6 +160,181 @@ def store_link(product_id=None):
     return STORE_URL + ("/?product=" + urllib.parse.quote(product_id, safe="") if product_id else "/")
 
 
+CATALOG_PREFIX = "shop:"
+CATEGORY_ICONS = {
+    "gpt": "🤖", "gemini": "✨", "canva": "🎨", "claude": "✳️",
+    "grok": "✖️", "gamma": "📊", "capcut": "🎬", "spotify": "🎵",
+    "duolingo": "🦉", "netflix": "📺", "figma": "🖌️", "cursor": "💻",
+    "elevenlabs": "🎙️", "heygen": "🎥", "veo": "🎥", "kling": "🎥",
+}
+WELCOME_ANIMATION = Path(__file__).resolve().parent / "assets" / "ramzoon-welcome-ai.mp4"
+
+
+def catalog_ref(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
+def live_catalog():
+    request = urllib.request.Request(STORE_URL + "/api/catalog", headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=6) as response:
+            data = json.loads(response.read(1_000_001))
+        categories = {catalog_ref(item["id"]): item for item in data["categories"]}
+        products = {catalog_ref(key): {**item, "id": key} for key, item in data["products"].items()
+                    if not item.get("hidden")}
+        return categories, products
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def restore_legacy_category_icons():
+    legacy_path = Path(os.getenv("STORE_STATE_PATH", str(DATA / "storefront.sqlite3"))).resolve()
+    if not legacy_path.is_file():
+        return
+    with db() as connection:
+        flag = "catalog-legacy-icons-restored"
+        if connection.execute("SELECT 1 FROM bot_state WHERE key=?", (flag,)).fetchone():
+            return
+        try:
+            with sqlite3.connect(legacy_path.as_uri() + "?mode=ro", uri=True) as legacy:
+                rows = legacy.execute("SELECT pid, custom_emoji_id FROM category_icons").fetchall()
+        except sqlite3.Error:
+            return
+        icons = {key: str(icon) for key, icon in rows if key and str(icon).isdigit()}
+        if "chatgpt" in icons:
+            icons.setdefault("gpt", icons["chatgpt"])
+        connection.executemany("INSERT OR IGNORE INTO bot_state(key,value) VALUES (?,?)", [
+            (BOT_ICON_PREFIX + "cat-" + catalog_ref(key), icon) for key, icon in icons.items()
+        ])
+        connection.execute("INSERT OR IGNORE INTO bot_state(key,value) VALUES (?,?)", (flag, "1"))
+
+
+def one_button(text, action, **appearance):
+    return {"text": text, "callback_data": CATALOG_PREFIX + action, **appearance}
+
+
+def mini_button(english, product_id=None):
+    label = ("Open product in Mini App" if english else "افتح المنتج في الميني آب") if product_id else (
+        "🛍️ Open Ramzoon" if english else "🛍️ افتح متجر رمزون"
+    )
+    return {"text": label, "web_app": {"url": store_link(product_id)}, "style": "primary"}
+
+
+def send_chat(method, cid, rows, **params):
+    def send(keyboard):
+        return telegram(method, chat_id=cid, reply_markup={"inline_keyboard": keyboard}, **params)
+
+    try:
+        return send(rows)
+    except TelegramError as error:
+        if error.code != 400 or not any("icon_custom_emoji_id" in button for row in rows for button in row):
+            raise
+        return send([[{key: value for key, value in button.items() if key != "icon_custom_emoji_id"}
+                      for button in row] for row in rows])
+
+
+def available(product):
+    return not product.get("stock_pending") and product.get("stock", 0) > 0
+
+
+def translated(product, field, english):
+    value = product.get(field, ["", ""])
+    return value[int(english)] or value[0]
+
+
+def category_rows(snapshot, english):
+    categories, products = snapshot
+    available_categories = {item.get("category") for item in products.values() if available(item)}
+    icons = bot_icons()
+    buttons = []
+    for ref, category in categories.items():
+        category_id = category["id"]
+        name = category["name"]
+        emoji = icons.get("cat-" + ref)
+        prefix = CATEGORY_ICONS.get(category_id, "▫️")
+        appearance = {"icon_custom_emoji_id": emoji} if emoji else {}
+        buttons.append(one_button(name if emoji else f"{prefix} {name}", "category:" + ref,
+                                  style="success" if category_id in available_categories else "danger", **appearance))
+    return [buttons[i:i + 3] for i in range(0, len(buttons), 3)]
+
+
+def show_catalog(cid, action, ref=""):
+    english = preference(cid)[0] == "en"
+    home = one_button("↩️ All categories" if english else "↩️ جميع الأقسام", "home")
+    payment = one_button("💳 Payment & wallet" if english else "💳 الدفع والمحفظة", "pay")
+    if action == "pay" and not ref:
+        text = ("The store offers a wallet, but funding and payments have not been activated yet."
+                if english else "المحفظة موجودة في المتجر، وتفعيل شحن الرصيد والدفع ما تم إلى الآن.")
+        send_chat("sendMessage", cid, [[mini_button(english)], [home]], text=text)
+        return
+    snapshot = live_catalog()
+    if snapshot is None:
+        text = "Catalog temporarily unavailable." if english else "تعذّر تحميل أقسام المتجر الآن."
+        send_chat("sendMessage", cid, [[mini_button(english)], [home]], text=text)
+        return
+    categories, products = snapshot
+    category = categories.get(ref)
+    product = products.get(ref)
+    if action == "category" and category:
+        items = [(key, item) for key, item in products.items() if item.get("category") == category["id"]]
+        rows = [[one_button(f'{translated(item, "name", english)[:55]} · ${item["price"]:.2f}',
+                            "product:" + key, style="success" if available(item) else "danger")]
+                for key, item in items]
+        text = category["name"]
+        if not items:
+            text += "\n" + ("Products will be added soon." if english else "بتنضاف منتجات هذا القسم قريبًا.")
+        send_chat("sendMessage", cid, rows + [[home]], text=text)
+    elif action in ("product", "pay") and product:
+        is_available = available(product)
+        title = translated(product, "name", english)
+        if action == "product":
+            stock = (f"Available: {product['stock']}" if english else f"متوفر: {product['stock']}") if is_available else (
+                "Currently unavailable" if english else "غير متوفر حاليًا")
+            text = "\n".join((title, f"${product['price']:.2f} · {translated(product, 'period', english)}", stock,
+                              "", translated(product, "desc", english)[:3000]))
+        else:
+            status = ("Payments have not been activated yet." if english else "الدفع غير مفعّل إلى الآن.") if is_available else (
+                "This product is currently unavailable." if english else "هذا المنتج غير متوفر حاليًا.")
+            text = f"{title}\n{status}"
+        product_button = mini_button(english, product["id"])
+        parent = one_button("↩️ Back" if english else "↩️ رجوع", "category:" + catalog_ref(product["category"]))
+        rows = [[product_button], [parent]]
+        if action == "product" and is_available:
+            payment["callback_data"] += ":" + ref
+            rows.insert(1, [payment])
+        send_chat("sendMessage", cid, rows, text=text)
+    else:
+        text = "Ramzoon categories" if english else "أقسام رمزون"
+        send_chat("sendMessage", cid, category_rows(snapshot, english) + [[mini_button(english)], [payment]], text=text)
+
+
+def welcome_video(cid, text, rows):
+    if not WELCOME_ANIMATION.is_file():
+        return False
+    key = "welcome-video:" + format(WELCOME_ANIMATION.stat().st_size, "x")
+    with db() as connection:
+        saved = connection.execute("SELECT value FROM bot_state WHERE key=?", (key,)).fetchone()
+    try:
+        params = {"caption": text, "width": 768, "height": 432, "duration": 8}
+        if saved:
+            params["animation"] = saved["value"]
+        else:
+            params["_animation_upload"] = WELCOME_ANIMATION
+        result = send_chat("sendAnimation", cid, rows, **params)
+        file_id = result.get("animation", {}).get("file_id")
+    except TelegramError as error:
+        if error.code not in (0, 400, 403, 413):
+            raise
+        if saved and error.code == 400:
+            with db() as connection:
+                connection.execute("DELETE FROM bot_state WHERE key=?", (key,))
+        return False
+    if file_id and not saved:
+        with db() as connection:
+            connection.execute("INSERT OR IGNORE INTO bot_state(key,value) VALUES (?,?)", (key, file_id))
+    return True
+
+
 BOT_ICON_LABELS = {
     "store": "افتح المتجر",
     "enable": "تفعيل الإشعارات",
@@ -163,15 +353,32 @@ def bot_icons():
         }
 
 
-def icon_panel(cid):
+def category_icon_labels():
+    snapshot = live_catalog()
+    if not snapshot:
+        return {}
+    return {"cat-" + key: category["name"] for key, category in snapshot[0].items()}
+
+
+def icon_panel(cid, *, categories_only=False):
     icons = bot_icons()
+    labels = category_icon_labels() if categories_only else BOT_ICON_LABELS
     rows = [
         [{"text": f"{'✅' if key in icons else '▫️'} {label}",
           "callback_data": f"{BOT_ICON_PREFIX}choose:{key}"}]
-        for key, label in BOT_ICON_LABELS.items()
+        for key, label in labels.items()
     ]
-    telegram("sendMessage", chat_id=cid, text="🎛️ لوحة البوت\nاختر الزر اللي تبي تغيّر أيقونته.",
-             reply_markup={"inline_keyboard": rows})
+    if categories_only:
+        rows.append([{"text": "↩️ لوحة البوت", "callback_data": BOT_ICON_PREFIX + "open"}])
+    else:
+        rows.extend([
+            [{"text": "🗂️ أيقونات الأقسام", "callback_data": BOT_ICON_PREFIX + "categories"}],
+            [{"text": "▶️ معاينة الترحيب", "callback_data": BOT_ICON_PREFIX + "welcome"}],
+        ])
+    text = "🎛️ لوحة البوت\nاختر الزر اللي تبي تغيّر أيقونته."
+    if not labels:
+        text = "تعذّر جلب الأقسام الآن. جرّب مرة ثانية."
+    telegram("sendMessage", chat_id=cid, text=text, reply_markup={"inline_keyboard": rows})
 
 
 def handle_icon_callback(callback, cid, value):
@@ -180,22 +387,33 @@ def handle_icon_callback(callback, cid, value):
         return
     telegram("answerCallbackQuery", callback_query_id=callback["id"])
     action, _, key = value.removeprefix(BOT_ICON_PREFIX).partition(":")
+    labels = category_icon_labels() if key.startswith("cat-") else BOT_ICON_LABELS
+    label = labels.get(key)
     if action == "open":
         icon_panel(cid)
-    elif action == "choose" and key in BOT_ICON_LABELS:
-        label = BOT_ICON_LABELS[key]
+    elif action == "categories":
+        icon_panel(cid, categories_only=True)
+    elif action == "welcome":
+        welcome(cid, animation=True)
+    elif action == "choose" and label:
         telegram("sendMessage", chat_id=cid, text=f"إعداد أيقونة زر «{label}».",
                  reply_markup={"inline_keyboard": [
                      [{"text": "اختيار أيقونة", "callback_data": f"{BOT_ICON_PREFIX}set:{key}"}],
                      [{"text": "إرجاع الأيقونة الأصلية", "callback_data": f"{BOT_ICON_PREFIX}reset:{key}"}],
                  ]})
-    elif action == "set" and key in BOT_ICON_LABELS:
-        telegram("sendMessage", chat_id=cid, text=BOT_ICON_PROMPT.format(BOT_ICON_LABELS[key]),
+    elif action == "set" and label:
+        telegram("sendMessage", chat_id=cid, text=icon_prompt(key, label),
                  reply_markup={"force_reply": True})
-    elif action == "reset" and key in BOT_ICON_LABELS:
+    elif action == "reset" and label:
         with db() as connection:
             connection.execute("DELETE FROM bot_state WHERE key=?", (BOT_ICON_PREFIX + key,))
-        icon_panel(cid)
+        icon_panel(cid, categories_only=key.startswith("cat-"))
+    elif key.startswith("cat-") and not label:
+        telegram("sendMessage", chat_id=cid, text="القسم غير متاح الآن. افتح لوحة الأيقونات مرة ثانية.")
+
+
+def icon_prompt(key, label):
+    return BOT_ICON_PROMPT.format(label) + "\n[" + key + "]"
 
 
 def handle_icon_reply(message, cid):
@@ -203,8 +421,13 @@ def handle_icon_reply(message, cid):
     sender = reply.get("from", {})
     if not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
         return False
-    for key, label in BOT_ICON_LABELS.items():
-        if reply.get("text") != BOT_ICON_PROMPT.format(label):
+    prompt = reply.get("text", "")
+    if not prompt.startswith("أيقونة زر «"):
+        return False
+    key_hint = prompt.rsplit("\n", 1)[-1].strip("[]")
+    labels = category_icon_labels() if key_hint.startswith("cat-") else BOT_ICON_LABELS
+    for key, label in labels.items():
+        if prompt not in (icon_prompt(key, label), BOT_ICON_PROMPT.format(label)):
             continue
         ids = [
             entity["custom_emoji_id"] for entity in message.get("entities", [])
@@ -240,7 +463,7 @@ def handle_icon_reply(message, cid):
     return False
 
 
-def keyboard(cid, custom_icons=True):
+def keyboard(cid, *, snapshot=None, custom_icons=True):
     language, enabled = preference(cid)
     english = language == "en"
     rows = [
@@ -258,6 +481,11 @@ def keyboard(cid, custom_icons=True):
                 button = row[0]
                 button["text"] = button["text"].split(" ", 1)[1]
                 button["icon_custom_emoji_id"] = icons[key]
+    rows.insert(1, [one_button("💳 Payment & wallet" if english else "💳 الدفع والمحفظة", "pay")])
+    if snapshot:
+        rows = category_rows(snapshot, english) + rows
+    else:
+        rows.insert(0, [one_button("🗂️ Categories" if english else "🗂️ الأقسام", "home")])
     if cid == ADMIN_ID:
         rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
                       "callback_data": BOT_ICON_PREFIX + "open"}])
@@ -265,23 +493,20 @@ def keyboard(cid, custom_icons=True):
     return {"inline_keyboard": rows}
 
 
-def welcome(cid):
+def welcome(cid, *, animation=False):
     language, enabled = preference(cid)
     english = language == "en"
     text = (
-        "👋 Welcome to Ramzoon!\nTap Open Ramzoon to browse and shop. New stock announcements will appear here.\n\n"
+        "👋 Welcome to Ramzoon!\nChoose a category in chat or open the Mini App.\n\n"
         + ("Notifications enabled." if enabled else "Notifications paused.")
         if english else
-        "👋 يا هلا بك في رمزون!\nاضغط «افتح متجر رمزون» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
+        "👋 يا هلا بك في رمزون!\nاختر القسم من الأزرار أو افتح الميني آب لتصفح المتجر.\n\n"
         + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
     )
-    markup = keyboard(cid)
-    try:
-        telegram("sendMessage", chat_id=cid, text=text, reply_markup=markup)
-    except TelegramError as error:
-        if error.code != 400 or not any("icon_custom_emoji_id" in row[0] for row in markup["inline_keyboard"]):
-            raise
-        telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid, custom_icons=False))
+    rows = keyboard(cid, snapshot=live_catalog())["inline_keyboard"]
+    if animation and welcome_video(cid, text, rows):
+        return
+    send_chat("sendMessage", cid, rows, text=text)
 
 
 def process_update(update):
@@ -293,6 +518,12 @@ def process_update(update):
         value = callback.get("data", "")
         if value.startswith(BOT_ICON_PREFIX):
             handle_icon_callback(callback, cid, value)
+            return
+        if value.startswith(CATALOG_PREFIX):
+            telegram("answerCallbackQuery", callback_query_id=callback["id"])
+            if callback.get("message", {}).get("chat", {}).get("type") == "private":
+                action, _, ref = value.removeprefix(CATALOG_PREFIX).partition(":")
+                show_catalog(cid, action, ref)
             return
         language, enabled = preference(cid)
         if value in ("notifications:off", "ads:stop"):
@@ -324,7 +555,7 @@ def process_update(update):
     elif command == "/language":
         language, enabled = preference(cid)
         subscribe(cid, enabled, "ar" if language == "en" else "en")
-    welcome(cid)
+    welcome(cid, animation=command == "/start")
 
 
 def validate_event(data):
@@ -501,6 +732,7 @@ def main():
     if not STORE_URL.startswith("https://"):
         raise RuntimeError("STOREFRONT_URL must use HTTPS")
     setup()
+    restore_legacy_category_icons()
     identity = telegram("getMe")
     BOT_USERNAME = identity["username"]
     if BOT_USERNAME.lower() != "sau2030_bot":
