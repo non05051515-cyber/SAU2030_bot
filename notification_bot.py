@@ -149,15 +149,15 @@ def keyboard(cid):
     language, enabled = preference(cid)
     english = language == "en"
     rows = [
-        [{"text": "Open store" if english else "افتح متجر رمزون", "web_app": {"url": store_link()}, "style": "primary"}],
-        [{"text": ("Stop notifications" if english else "إيقاف الإشعارات") if enabled else
-                  ("Enable notifications" if english else "تفعيل الإشعارات"),
+        [{"text": "🛍️ Open Ramzoon" if english else "🛍️ افتح متجر رمزون", "web_app": {"url": store_link()}, "style": "primary"}],
+        [{"text": ("🔕 Stop notifications" if english else "🔕 إيقاف الإشعارات") if enabled else
+                  ("🔔 Enable notifications" if english else "🔔 تفعيل الإشعارات"),
           "callback_data": "notifications:off" if enabled else "notifications:on",
           "style": "danger" if enabled else "success"}],
-        [{"text": "العربية" if english else "English", "callback_data": "notifications:language"}],
+        [{"text": "🌐 العربية" if english else "🌐 English", "callback_data": "notifications:language"}],
     ]
     if cid == ADMIN_ID:
-        rows.append([{"text": "Store administration" if english else "لوحة تحكم المتجر", "url": STORE_URL + "/admin"}])
+        rows.append([{"text": "⚙️ Store administration" if english else "⚙️ لوحة تحكم المتجر", "url": STORE_URL + "/admin"}])
     return {"inline_keyboard": rows}
 
 
@@ -165,10 +165,10 @@ def welcome(cid):
     language, enabled = preference(cid)
     english = language == "en"
     text = (
-        "👋 Welcome to Ramzoon!\nTap Open store to browse and shop. New stock announcements will appear here.\n\n"
+        "👋 Welcome to Ramzoon!\nTap Open Ramzoon to browse and shop. New stock announcements will appear here.\n\n"
         + ("Notifications enabled." if enabled else "Notifications paused.")
         if english else
-        "👋 يا هلا بك في رمزون!\nاضغط «افتح المتجر» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
+        "👋 يا هلا بك في رمزون!\nاضغط «افتح متجر رمزون» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
         + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
     )
     telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid))
@@ -396,7 +396,7 @@ def main():
         {"command": "language", "description": "اللغة | Language"},
     ])
     telegram("setChatMenuButton", menu_button={
-        "type": "web_app", "text": "افتح المتجر", "web_app": {"url": store_link()}
+        "type": "web_app", "text": "🛍️ افتح متجر رمزون", "web_app": {"url": store_link()}
     })
     menu = telegram("getChatMenuButton")
     MINI_APP_READY = menu.get("type") == "web_app" and menu.get("web_app", {}).get("url") == store_link()
