@@ -76,8 +76,20 @@ class NotificationTests(unittest.TestCase):
     def test_old_checkout_callback_redirects_to_store(self):
         with patch.object(n, "telegram") as send:
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11}, "data": "buy:gpt"}})
-        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"],
-                         "https://store.example/")
+        rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertIn("https://store.example/", [button["web_app"]["url"]
+                                                for row in rows for button in row if "web_app" in button])
+
+    def test_chatgpt_category_has_fox_icon_and_opens_only_apple_pay(self):
+        rows = n.keyboard(11)["inline_keyboard"]
+        self.assertEqual(rows[0], [{"text": "ChatGPT", "callback_data": n.CHATGPT_CATEGORY,
+                                    "style": "success", "icon_custom_emoji_id": n.FOX_CHATGPT_EMOJI}])
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": {"id": "callback", "from": {"id": 11},
+                                                 "data": n.CHATGPT_CATEGORY}})
+        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"], [[{
+            "text": "ChatGPT Plus – Apple Pay", "web_app": {"url": "https://store.example/?product=gpt"},
+        }]])
 
 
 if __name__ == "__main__":
