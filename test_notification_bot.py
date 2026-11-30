@@ -80,16 +80,33 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("https://store.example/", [button["web_app"]["url"]
                                                 for row in rows for button in row if "web_app" in button])
 
-    def test_chatgpt_category_has_fox_icon_and_opens_only_apple_pay(self):
+    def test_fox_category_grid_and_owner_panel(self):
         rows = n.keyboard(11)["inline_keyboard"]
-        self.assertEqual(rows[0], [{"text": "ChatGPT", "callback_data": n.CHATGPT_CATEGORY,
-                                    "style": "success", "icon_custom_emoji_id": n.FOX_CHATGPT_EMOJI}])
-        with patch.object(n, "telegram") as send:
+        self.assertEqual([button["text"] for button in rows[0]], ["ChatGPT", "Gemini", "Canva"])
+        self.assertEqual(rows[0][0]["callback_data"], n.CHATGPT_CATEGORY)
+        self.assertEqual(rows[0][0]["icon_custom_emoji_id"], "5310259124817134249")
+        self.assertFalse(any(item.get("callback_data") == "admin" for row in rows for item in row))
+        owner_rows = n.keyboard(n.ADMIN_ID)["inline_keyboard"]
+        self.assertTrue(any(item.get("callback_data") == "admin" for row in owner_rows for item in row))
+
+    def test_apple_pay_category_has_chat_and_mini_app_buttons(self):
+        catalog = {"products": {"gpt": {"category": "gpt", "price": 3.95, "stock": 2}}}
+        with patch.object(n, "telegram") as send, patch.object(n, "store_request", return_value=(200, catalog)):
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11},
                                                  "data": n.CHATGPT_CATEGORY}})
-        self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"], [[{
-            "text": "ChatGPT Plus – Apple Pay", "web_app": {"url": "https://store.example/?product=gpt"},
-        }]])
+        rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual(rows[0][0]["callback_data"], n.SHOW_PRODUCT)
+        self.assertIn("$3.95", rows[0][0]["text"])
+        self.assertEqual(rows[1][0]["web_app"]["url"], "https://store.example/?product=gpt")
+
+    def test_same_chat_confirmation_reuses_order_id(self):
+        callback = {"id": "callback", "from": {"id": 11}, "data": n.CONFIRM_ORDER + "395",
+                    "message": {"message_id": 24, "chat": {"id": 11, "type": "private"}}}
+        with patch.object(n, "telegram"), patch.object(n, "store_request", return_value=(503, {})) as request:
+            n.process_update({"callback_query": callback})
+            n.process_update({"callback_query": {**callback, "id": "second"}})
+        self.assertEqual(request.call_args_list[0], request.call_args_list[1])
+        self.assertEqual(request.call_args.args[1]["telegram_id"], "11")
 
 
 if __name__ == "__main__":
