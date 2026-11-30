@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,7 +23,22 @@ MINI_APP_READY = False
 MAX_BODY = 16000
 CHATGPT_CATEGORY = "ramzoon:chatgpt"
 APPLE_PAY_PRODUCT = "gpt"
-FOX_CHATGPT_EMOJI = "5310259124817134249"
+FOX_CATEGORIES = (
+    ("chatgpt", "شات جي بي تي", "ChatGPT"), ("gemini", "Gemini", "Gemini"),
+    ("canva", "Canva", "Canva"), ("claude", "Claude", "Claude"), ("capcut", "CapCut", "CapCut"),
+    ("spotify", "Spotify", "Spotify"), ("gamma", "Gamma AI", "Gamma AI"), ("netflix", "Netflix", "Netflix"),
+    ("duolingo", "Duolingo", "Duolingo"), ("youtube", "YouTube", "YouTube"),
+    ("microsoft", "Microsoft 365", "Microsoft 365"), ("figma", "Figma", "Figma"),
+    ("adobe", "Adobe", "Adobe"), ("turnitin", "Turnitin", "Turnitin"), ("grok", "Grok", "Grok"),
+    ("elsa", "Elsa Speak", "Elsa Speak"), ("veo", "Veo 4", "Veo 4"), ("kling", "Kling", "Kling"),
+    ("scribd", "Scribd", "Scribd"), ("zoom", "Zoom", "Zoom"), ("cursor", "Cursor", "Cursor"),
+    ("elevenlabs", "ElevenLabs", "ElevenLabs"), ("daughter", "Daughter", "Daughter"),
+    ("heygen", "HeyGen", "HeyGen"), ("wink", "Wink", "Wink"),
+)
+CATEGORY_PREFIX = "ramzoon:category:"
+SHOW_PRODUCT = "ramzoon:applepay"
+CONFIRM_ORDER = "ramzoon:order:"
+SUPPORT_URL = "https://t.me/m7mmd2030_1"
 
 
 class TelegramError(Exception):
@@ -145,8 +161,10 @@ def subscribe(cid, enabled, language=None):
         )
 
 
-def store_link(product_id=None):
-    return STORE_URL + ("/?product=" + urllib.parse.quote(product_id, safe="") if product_id else "/")
+def store_link(product_id=None, **params):
+    if product_id:
+        params["product"] = product_id
+    return STORE_URL + "/" + ("?" + urllib.parse.urlencode(params) if params else "")
 
 
 BOT_ICON_LABELS = {
@@ -246,67 +264,230 @@ def handle_icon_reply(message, cid):
 
 
 @lru_cache(maxsize=1)
-def fox_chatgpt_icon():
+def fox_default_icons():
+    config = load_json(Path(__file__).with_name("catalog.json"), {})
+    return {item["id"]: item["custom_emoji_id"] for item in config.get("products", [])
+            if item.get("custom_emoji_id")}
+
+
+def fox_icons():
+    saved = fox_default_icons().copy()
     legacy_path = Path(os.getenv("STORE_STATE_PATH", str(DATA / "storefront.sqlite3"))).resolve()
     if legacy_path.is_file():
         try:
             with sqlite3.connect(legacy_path.as_uri() + "?mode=ro", uri=True) as legacy:
-                row = legacy.execute(
-                    "SELECT custom_emoji_id FROM category_icons WHERE pid='chatgpt'"
-                ).fetchone()
-            if row and str(row[0]).isdigit():
-                return str(row[0])
+                saved.update((key, str(icon)) for key, icon in legacy.execute(
+                    "SELECT pid,custom_emoji_id FROM category_icons"
+                ) if str(icon).isdigit())
         except sqlite3.Error:
             pass
-    return FOX_CHATGPT_EMOJI
+    return saved
 
 
-def keyboard(cid, custom_icons=True):
+def localized(language, arabic, english):
+    return english if language == "en" else arabic
+
+
+def button(text, **action):
+    return {"text": text, **action}
+
+
+def send_menu(cid, text, rows, **options):
+    if not rows:
+        return telegram("sendMessage", chat_id=cid, text=text, **options)
+    try:
+        telegram("sendMessage", chat_id=cid, text=text, reply_markup={"inline_keyboard": rows}, **options)
+    except TelegramError as error:
+        if error.code != 400 or not any("icon_custom_emoji_id" in item for row in rows for item in row):
+            raise
+        fallback = [[{key: value for key, value in item.items() if key != "icon_custom_emoji_id"}
+                     for item in row] for row in rows]
+        telegram("sendMessage", chat_id=cid, text=text, reply_markup={"inline_keyboard": fallback}, **options)
+
+
+def keyboard(cid):
     language, enabled = preference(cid)
     english = language == "en"
-    rows = [
-        [{"text": "🛍️ Open Ramzoon" if english else "🛍️ افتح متجر رمزون", "web_app": {"url": store_link()}, "style": "primary"}],
-        [{"text": ("🔕 Stop notifications" if english else "🔕 إيقاف الإشعارات") if enabled else
-                  ("🔔 Enable notifications" if english else "🔔 تفعيل الإشعارات"),
-          "callback_data": "notifications:off" if enabled else "notifications:on",
-          "style": "danger" if enabled else "success"}],
-        [{"text": "🌐 العربية" if english else "🌐 English", "callback_data": "notifications:language"}],
-    ]
-    category = {"text": "ChatGPT" if english else "شات جي بي تي", "callback_data": CHATGPT_CATEGORY,
-                "style": "success"}
-    if custom_icons:
-        icons = bot_icons()
-        category["icon_custom_emoji_id"] = icons.get("chatgpt") or fox_chatgpt_icon()
-        for row, key in zip(rows, ("store", "disable" if enabled else "enable", "language")):
-            if key in icons:
-                button = row[0]
-                button["text"] = button["text"].split(" ", 1)[1]
-                button["icon_custom_emoji_id"] = icons[key]
-    rows.insert(0, [category])
+    icons = fox_icons()
+    overrides = bot_icons()
+    categories = []
+    for key, ar, en in FOX_CATEGORIES:
+        item = button(en if english else ar, callback_data=CHATGPT_CATEGORY if key == "chatgpt" else CATEGORY_PREFIX + key)
+        if key in ("youtube", "daughter"):
+            item["style"] = "danger"
+        icon = overrides.get("chatgpt") if key == "chatgpt" else None
+        if icon or icons.get(key):
+            item["icon_custom_emoji_id"] = icon or icons[key]
+        categories.append(item)
+    rows = [categories[index:index + 3] for index in range(0, len(categories), 3)]
+    store = button(localized(language, "🛍️ افتح متجر رمزون", "🛍️ Open Ramzoon"),
+                   web_app={"url": store_link()}, style="primary")
+    notification = button(
+        localized(language, "🔕 إيقاف الإشعارات", "🔕 Stop notifications") if enabled else
+        localized(language, "🔔 تفعيل الإشعارات", "🔔 Enable notifications"),
+        callback_data="notifications:off" if enabled else "notifications:on")
+    language_button = button("🌐 العربية" if english else "🌐 English", callback_data="notifications:language")
+    for item, key in ((store, "store"), (notification, "disable" if enabled else "enable"), (language_button, "language")):
+        if key in overrides:
+            item["text"] = item["text"].split(" ", 1)[1]
+            item["icon_custom_emoji_id"] = overrides[key]
+    rows.extend([
+        [button(localized(language, "💳 المحفظة", "💳 Wallet"), web_app={"url": store_link(view="wallet")}, style="primary"),
+         button(localized(language, "🧾 طلباتي", "🧾 My orders"), web_app={"url": store_link(view="orders")})],
+        [button(localized(language, "➕ شحن الرصيد", "➕ Top up"), web_app={"url": store_link(view="wallet")}, style="success"),
+         button(localized(language, "💬 الدعم", "💬 Support"), url=SUPPORT_URL)],
+        [language_button],
+        [store],
+        [notification],
+    ])
     if cid == ADMIN_ID:
-        rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
-                      "callback_data": BOT_ICON_PREFIX + "open"}])
-        rows.append([{"text": "⚙️ Store administration" if english else "⚙️ لوحة تحكم المتجر", "url": STORE_URL + "/admin"}])
+        rows.extend([
+            [button("لوحة الإدارة", callback_data="admin", style="primary"),
+             button("🎛️ أيقونات البوت", callback_data=BOT_ICON_PREFIX + "open")],
+            [button("⚙️ إدارة متجر رمزون", web_app={"url": STORE_URL + "/admin"})],
+        ])
     return {"inline_keyboard": rows}
 
 
 def welcome(cid):
-    language, enabled = preference(cid)
-    english = language == "en"
-    text = (
-        "👋 Welcome to Ramzoon!\nChoose ChatGPT below or open the store.\n\n"
-        + ("Notifications enabled." if enabled else "Notifications paused.")
-        if english else
-        "👋 يا هلا بك في رمزون!\nاختر قسم شات جي بي تي من الأزرار أو افتح المتجر.\n\n"
-        + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
-    )
-    markup = keyboard(cid)
+    language, _ = preference(cid)
+    text = localized(language,
+        "👋 يا هلا بك في رمزون!\n\nاختر قسمًا لتصفح المنتجات، أو افتح متجر رمزون.",
+        "👋 Welcome to Ramzoon!\n\nChoose a category to browse products, or open the Ramzoon store.")
+    send_menu(cid, text, keyboard(cid)["inline_keyboard"])
+
+
+def store_request(path, body=None):
+    headers = {}
+    if body is not None:
+        headers = {"Content-Type": "application/json",
+                   "Authorization": "Bearer " + os.environ["STOCK_NOTIFICATIONS_SECRET"]}
+    request = urllib.request.Request(STORE_URL + path, headers=headers,
+                                     data=json.dumps(body).encode() if body is not None else None)
     try:
-        telegram("sendMessage", chat_id=cid, text=text, reply_markup=markup)
-    except TelegramError as error:
-        if error.code != 400 or not any("icon_custom_emoji_id" in row[0] for row in markup["inline_keyboard"]):
-            raise
-        telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid, custom_icons=False))
+        with urllib.request.urlopen(request, timeout=8) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+    except (OSError, ValueError):
+        return 503, {}
+
+
+def category_rows(language, key, catalog):
+    rows = []
+    if key == "chatgpt":
+        product = catalog.get("products", {}).get(APPLE_PAY_PRODUCT)
+        if product:
+            icons = fox_icons()
+            icon = icons.get("custom_chatgpt_plus_applepay") or icons.get("chatgpt")
+            label = f"ChatGPT Plus – Apple Pay · ${product['price']:.2f} · {product['stock']}"
+            current = button(label, callback_data=SHOW_PRODUCT)
+            if icon:
+                current["icon_custom_emoji_id"] = icon
+            if not product["stock"]:
+                current["style"] = "danger"
+            rows.append([current])
+        rows.append([button(localized(language, "المنتج في الميني آب", "Product in Mini App"),
+                            web_app={"url": store_link(APPLE_PAY_PRODUCT)})])
+    elif any(category["id"] == key for category in catalog.get("categories", [])):
+        rows.append([button(localized(language, "عرض القسم في الميني آب", "View category in Mini App"),
+                            web_app={"url": store_link(category=key)})])
+    rows.append([button(localized(language, "↩️ التصنيفات", "↩️ Categories"), callback_data="ramzoon:home"),
+                 button(localized(language, "🔄 تحديث", "🔄 Refresh"),
+                        callback_data=CHATGPT_CATEGORY if key == "chatgpt" else CATEGORY_PREFIX + key, style="primary")])
+    return rows
+
+
+def show_category(cid, language, key):
+    for category, ar, en in FOX_CATEGORIES:
+        if category != key:
+            continue
+        status, catalog = store_request("/api/catalog")
+        title = localized(language, ar, en)
+        product_category = "gpt" if key == "chatgpt" else key
+        if status != 200:
+            title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
+        elif not any(product.get("category") == product_category for product in catalog.get("products", {}).values()):
+            title += "\n\n" + localized(language, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
+        return send_menu(cid, title, category_rows(language, key, catalog))
+
+
+def show_apple_pay(cid, language):
+    status, catalog = store_request("/api/catalog")
+    product = catalog.get("products", {}).get(APPLE_PAY_PRODUCT) if status == 200 else None
+    title = "ChatGPT Plus – Apple Pay"
+    rows = [[button(localized(language, "الطلب من الميني آب", "Order in Mini App"),
+                    web_app={"url": store_link(APPLE_PAY_PRODUCT)})],
+            [button(localized(language, "↩️ شات جي بي تي", "↩️ ChatGPT"), callback_data=CHATGPT_CATEGORY)]]
+    if not product:
+        return send_menu(cid, title, rows)
+    desc = product["desc"][1 if language == "en" else 0][:3000]
+    price = product["price"]
+    quantity = product["stock"]
+    text = title + "\n\n" + desc + f"\n\n${price:.2f} · " + localized(language, f"الكمية: {quantity}", f"Stock: {quantity}")
+    if quantity > 0 and not product.get("stock_pending"):
+        rows.insert(0, [button(localized(language, "تأكيد طلب قطعة واحدة من البوت", "Confirm order for one in chat"),
+                               callback_data=CONFIRM_ORDER + str(round(price * 100)), style="success")])
+    return send_menu(cid, text, rows)
+
+
+def confirm_order(cid, language, callback, value):
+    cents = value.removeprefix(CONFIRM_ORDER)
+    message = callback.get("message", {})
+    if not (cents.isascii() and cents.isdigit() and 1 <= len(cents) <= 8
+            and message.get("chat", {}).get("type") == "private"
+            and message["chat"].get("id") == cid and isinstance(message.get("message_id"), int)):
+        return
+    order_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{STORE_URL}/telegram/{cid}/{message['message_id']}"))
+    status, response = store_request("/internal/orders", {
+        "id": order_id, "telegram_id": str(cid), "product_id": APPLE_PAY_PRODUCT,
+        "quantity": 1, "unit_cents": int(cents),
+    })
+    if status == 200:
+        order = response["order"]
+        text = localized(language, "تم تسجيل طلبك", "Order request received") + (
+            f" #{order['id'][:8]} · ${order['unit_cents']/100:.2f}\n"
+            + localized(language, "بانتظار الدفع", "Awaiting payment"))
+        rows = [[button(localized(language, "تواصل لإكمال الدفع", "Contact support to complete payment"), url=SUPPORT_URL)],
+                [button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")})]]
+    else:
+        text = (localized(language, "تغيّر السعر أو المخزون. افتح المنتج من جديد.", "Price or stock changed. Open the product again.")
+                if status == 409 else localized(language, "تعذر تسجيل الطلب الآن. حاول مرة ثانية.", "Could not submit your order. Try again."))
+        # A temporary network error can be retried from the original confirmation button.
+        rows = [[button(localized(language, "افتح المنتج", "Open product"), callback_data=SHOW_PRODUCT)]] if status == 409 else []
+    send_menu(cid, text, rows)
+
+
+class LegacyAdminTelegram:
+    def call(self, method, **params):
+        try:
+            self.last_error = None
+            return telegram(method, **params)
+        except TelegramError as error:
+            self.last_error = {"code": error.code, "retry_after": error.retry_after}
+            return None
+
+
+@lru_cache(maxsize=1)
+def legacy_admin():
+    import bot
+    bot.ADMIN_ID = ADMIN_ID
+    bot.storefront.home = lambda _api, cid: welcome(cid)
+    return bot
+
+
+def legacy_owner_message(cid, message):
+    if cid != ADMIN_ID or message.get("from", {}).get("id") != ADMIN_ID:
+        return False
+    # Start the legacy command handlers once the owner opens the restored panel.
+    if not legacy_admin.cache_info().currsize and not message.get("reply_to_message"):
+        return False
+    bot = legacy_admin()
+    api = LegacyAdminTelegram()
+    return any(handler(api, message) for handler in (
+        bot.handle_private_message, bot.customer_inbox.handle, bot.handle_admin_delivery,
+        bot.handle_info_icon, bot.handle_info_warranty, bot.handle_admin_product, bot.handle_receipt,
+    ))
 
 
 def process_update(update):
@@ -320,13 +501,26 @@ def process_update(update):
             handle_icon_callback(callback, cid, value)
             return
         language, enabled = preference(cid)
-        if value == CHATGPT_CATEGORY:
+        if value.startswith("ramzoon:"):
             telegram("answerCallbackQuery", callback_query_id=callback["id"])
-            telegram("sendMessage", chat_id=cid, text="ChatGPT" if language == "en" else "شات جي بي تي",
-                     reply_markup={"inline_keyboard": [[{
-                         "text": "ChatGPT Plus – Apple Pay",
-                         "web_app": {"url": store_link(APPLE_PAY_PRODUCT)},
-                     }]]})
+            if value == CHATGPT_CATEGORY:
+                show_category(cid, language, "chatgpt")
+            elif value.startswith(CATEGORY_PREFIX):
+                show_category(cid, language, value.removeprefix(CATEGORY_PREFIX))
+            elif value == SHOW_PRODUCT:
+                show_apple_pay(cid, language)
+            elif value.startswith(CONFIRM_ORDER):
+                confirm_order(cid, language, callback, value)
+            elif value == "ramzoon:home":
+                welcome(cid)
+            return
+        if (cid == ADMIN_ID and not value.startswith("notifications:") and value != "ads:stop"
+                and callback.get("message", {}).get("chat", {}).get("type") == "private"):
+            telegram("answerCallbackQuery", callback_query_id=callback["id"])
+            bot = legacy_admin()
+            api = LegacyAdminTelegram()
+            if not bot.customer_inbox.action(api, cid, value):
+                bot.action(api, cid, value)
             return
         if value in ("notifications:off", "ads:stop"):
             subscribe(cid, False)
@@ -347,11 +541,19 @@ def process_update(update):
         if command == "/botadmin":
             icon_panel(cid)
             return
+        if command == "/admin":
+            legacy_admin().action(LegacyAdminTelegram(), cid, "admin")
+            return
         if handle_icon_reply(message, cid):
+            return
+        if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return
     if command == "/start":
         language = message.get("from", {}).get("language_code", "ar")
         subscribe(cid, True, "en" if language.startswith("en") else "ar")
+        if text.split()[1:] == ["applepay"]:
+            show_apple_pay(cid, preference(cid)[0])
+            return
     elif command == "/stop":
         subscribe(cid, False)
     elif command == "/language":
@@ -540,8 +742,8 @@ def main():
         raise RuntimeError("Notification mode is restricted to SAU2030_bot")
     telegram("deleteWebhook", drop_pending_updates=False)
     telegram("setMyName", name="رمزون | RAMZOON")
-    telegram("setMyDescription", description="إشعارات مخزون رمزون وتحديثات المنتجات. افتح المتجر للتصفح والطلب.")
-    telegram("setMyShortDescription", short_description="رمزون — إشعارات المخزون ورابط المتجر")
+    telegram("setMyDescription", description="تصفّح أقسام رمزون واطلب من البوت أو الميني آب. تابع إشعارات المخزون من نفس المحادثة.")
+    telegram("setMyShortDescription", short_description="رمزون — الأقسام والطلبات وإشعارات المخزون")
     telegram("setMyCommands", commands=[
         {"command": "start", "description": "المتجر والإشعارات | Store and notifications"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
