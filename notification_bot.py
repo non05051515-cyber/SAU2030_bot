@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -19,6 +20,9 @@ ADMIN_ID = int(os.getenv("NOTIFICATIONS_ADMIN_ID", "8386371522"))
 BOT_USERNAME = ""
 MINI_APP_READY = False
 MAX_BODY = 16000
+CHATGPT_CATEGORY = "ramzoon:chatgpt"
+APPLE_PAY_PRODUCT = "gpt"
+FOX_CHATGPT_EMOJI = "5310259124817134249"
 
 
 class TelegramError(Exception):
@@ -146,6 +150,7 @@ def store_link(product_id=None):
 
 
 BOT_ICON_LABELS = {
+    "chatgpt": "قسم شات جي بي تي",
     "store": "افتح المتجر",
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
@@ -240,6 +245,22 @@ def handle_icon_reply(message, cid):
     return False
 
 
+@lru_cache(maxsize=1)
+def fox_chatgpt_icon():
+    legacy_path = Path(os.getenv("STORE_STATE_PATH", str(DATA / "storefront.sqlite3"))).resolve()
+    if legacy_path.is_file():
+        try:
+            with sqlite3.connect(legacy_path.as_uri() + "?mode=ro", uri=True) as legacy:
+                row = legacy.execute(
+                    "SELECT custom_emoji_id FROM category_icons WHERE pid='chatgpt'"
+                ).fetchone()
+            if row and str(row[0]).isdigit():
+                return str(row[0])
+        except sqlite3.Error:
+            pass
+    return FOX_CHATGPT_EMOJI
+
+
 def keyboard(cid, custom_icons=True):
     language, enabled = preference(cid)
     english = language == "en"
@@ -251,13 +272,17 @@ def keyboard(cid, custom_icons=True):
           "style": "danger" if enabled else "success"}],
         [{"text": "🌐 العربية" if english else "🌐 English", "callback_data": "notifications:language"}],
     ]
+    category = {"text": "ChatGPT" if english else "شات جي بي تي", "callback_data": CHATGPT_CATEGORY,
+                "style": "success"}
     if custom_icons:
         icons = bot_icons()
+        category["icon_custom_emoji_id"] = icons.get("chatgpt") or fox_chatgpt_icon()
         for row, key in zip(rows, ("store", "disable" if enabled else "enable", "language")):
             if key in icons:
                 button = row[0]
                 button["text"] = button["text"].split(" ", 1)[1]
                 button["icon_custom_emoji_id"] = icons[key]
+    rows.insert(0, [category])
     if cid == ADMIN_ID:
         rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
                       "callback_data": BOT_ICON_PREFIX + "open"}])
@@ -269,10 +294,10 @@ def welcome(cid):
     language, enabled = preference(cid)
     english = language == "en"
     text = (
-        "👋 Welcome to Ramzoon!\nTap Open Ramzoon to browse and shop. New stock announcements will appear here.\n\n"
+        "👋 Welcome to Ramzoon!\nChoose ChatGPT below or open the store.\n\n"
         + ("Notifications enabled." if enabled else "Notifications paused.")
         if english else
-        "👋 يا هلا بك في رمزون!\nاضغط «افتح متجر رمزون» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
+        "👋 يا هلا بك في رمزون!\nاختر قسم شات جي بي تي من الأزرار أو افتح المتجر.\n\n"
         + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
     )
     markup = keyboard(cid)
@@ -295,6 +320,14 @@ def process_update(update):
             handle_icon_callback(callback, cid, value)
             return
         language, enabled = preference(cid)
+        if value == CHATGPT_CATEGORY:
+            telegram("answerCallbackQuery", callback_query_id=callback["id"])
+            telegram("sendMessage", chat_id=cid, text="ChatGPT" if language == "en" else "شات جي بي تي",
+                     reply_markup={"inline_keyboard": [[{
+                         "text": "ChatGPT Plus – Apple Pay",
+                         "web_app": {"url": store_link(APPLE_PAY_PRODUCT)},
+                     }]]})
+            return
         if value in ("notifications:off", "ads:stop"):
             subscribe(cid, False)
         elif value == "notifications:on":
