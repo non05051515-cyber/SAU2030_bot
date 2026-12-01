@@ -230,6 +230,32 @@ class NotificationTests(unittest.TestCase):
                                                      "message": {"chat": {"id": cid, "type": "private"}}}})
             api.assert_not_called()
 
+    def test_private_admin_notes_are_shared_and_can_change_status(self):
+        owner, partner = n.ADMIN_ID, 12
+        with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": str(partner)}), patch.object(
+            n, "BOT_USERNAME", "SAU2030_bot"
+        ), patch.object(n, "telegram", return_value={"message_id": 80}) as send:
+            def click(cid, data):
+                n.process_update({"callback_query": {"id": "notes", "from": {"id": cid}, "data": data,
+                                                     "message": {"chat": {"type": "private", "id": cid}}}})
+            click(owner, "owner:notes:add:purchased")
+            reply={"message": {"message_id": 81, "from": {"id": owner},
+                              "chat": {"type": "private", "id": owner}, "text": "حساب لعبة\nتفاصيل <تجريبية>",
+                              "reply_to_message": {"message_id": 80, "from": {"is_bot": True, "username": "SAU2030_bot"}}}}
+            n.process_update(reply)
+            self.assertIn("&lt;تجريبية&gt;", send.call_args.kwargs["text"])
+            n.process_update(reply)
+            click(partner, "owner:notes:list:purchased")
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            self.assertTrue(any("حساب لعبة" in item["text"] for row in rows for item in row))
+            click(partner, "owner:notes:set:1:sold")
+            self.assertIn("تم البيع", send.call_args.kwargs["text"])
+            click(11, "owner:notes:view:1")
+            self.assertEqual(send.call_args.args[0], "answerCallbackQuery")
+        with n.db() as connection:
+            notes = connection.execute("SELECT title,status FROM admin_notes").fetchall()
+        self.assertEqual([tuple(note) for note in notes], [("حساب لعبة", "sold")])
+
     def test_activity_records_valid_customer_actions_once_without_message_contents(self):
         customer = {"id": 21, "username": "sample_customer"}
         chat = {"id": 21, "type": "private"}
@@ -411,7 +437,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual([item["callback_data"] for row in rows for item in row],
-                             ["owner:topups", "owner:activity", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                             ["owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})

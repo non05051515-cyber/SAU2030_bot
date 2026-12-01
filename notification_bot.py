@@ -97,6 +97,13 @@ PENDING_TOPUPS = (
 )
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
 ACTIVITY_PAGE_SIZE = 8
+NOTE_PAGE_SIZE = 9
+NOTE_STATUSES = {
+    "purchased": "تم الشراء",
+    "sold": "تم البيع",
+    "lost": "فُقد الحساب",
+    "general": "ملاحظة عامة",
+}
 RIYADH_TIME = timezone(timedelta(hours=3))
 CUSTOMER_BUTTONS = {
     EXTERNAL_PAYMENT_MENU: "فتح شحن الرصيد",
@@ -213,6 +220,22 @@ def setup():
             );
         """)
         connection.executescript("""
+            CREATE TABLE IF NOT EXISTS admin_notes (
+                id INTEGER PRIMARY KEY,
+                status TEXT NOT NULL,
+                title TEXT NOT NULL,
+                details TEXT NOT NULL,
+                created_by INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS admin_notes_by_status ON admin_notes(status,id DESC);
+            CREATE TABLE IF NOT EXISTS admin_note_prompts (
+                admin_id INTEGER PRIMARY KEY,
+                message_id INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                note_id INTEGER REFERENCES admin_notes(id)
+            );
             CREATE TABLE IF NOT EXISTS receipt_reviews (
                 receipt_id INTEGER PRIMARY KEY REFERENCES external_receipts(id),
                 admin_id INTEGER NOT NULL,
@@ -546,7 +569,8 @@ def topup_requests_button():
 def owner_panel(cid):
     rows = [
         [topup_requests_button()],
-        [button("📊 نشاط البوت", callback_data="owner:activity", style="primary")],
+        [button("📊 نشاط البوت", callback_data="owner:activity", style="primary"),
+         button("🗒 الملاحظات", callback_data="owner:notes")],
         [button("➕ إضافة حسابات", callback_data="owner:inventory", style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
@@ -705,12 +729,142 @@ def handle_inventory_message(cid, text):
     return True
 
 
+def show_note_list(cid, status="all", cursor=0):
+    filters = [
+        [button("الكل", callback_data="owner:notes:list:all"),
+         button("تم الشراء", callback_data="owner:notes:list:purchased"),
+         button("تم البيع", callback_data="owner:notes:list:sold")],
+        [button("فُقد الحساب", callback_data="owner:notes:list:lost"),
+         button("ملاحظات عامة", callback_data="owner:notes:list:general")],
+    ]
+    with db() as connection:
+        notes = connection.execute(
+            "SELECT id,status,title FROM admin_notes WHERE (?='all' OR status=?) "
+            "AND (?=0 OR id<?) ORDER BY id DESC LIMIT ?", (status, status, cursor, cursor, NOTE_PAGE_SIZE+1),
+        ).fetchall()
+    rows = [[button("➕ إضافة ملاحظة", callback_data="owner:notes:new", style="success")], *filters]
+    for note in notes[:NOTE_PAGE_SIZE]:
+        rows.append([button(f"{NOTE_STATUSES[note['status']]} · {note['title'][:42]}",
+                            callback_data=f"owner:notes:view:{note['id']}")])
+    if len(notes) > NOTE_PAGE_SIZE:
+        rows.append([button("الأقدم", callback_data=f"owner:notes:list:{status}:{notes[NOTE_PAGE_SIZE-1]['id']}")])
+    rows.append([button("↩️ لوحة التحكم", callback_data="admin")])
+    label = "كل الملاحظات" if status == "all" else NOTE_STATUSES[status]
+    return send_menu(cid, f"🗒 {label}" + ("" if notes else "\nما فيه ملاحظات هنا إلى الآن."), rows)
+
+
+def show_note(cid, note_id):
+    with db() as connection:
+        note = connection.execute("SELECT * FROM admin_notes WHERE id=?", (note_id,)).fetchone()
+    back = [button("↩️ الملاحظات", callback_data="owner:notes")]
+    if not note:
+        return send_menu(cid, "الملاحظة غير موجودة.", [back])
+    updated = datetime.fromtimestamp(note["updated_at"], RIYADH_TIME).strftime("%Y-%m-%d %H:%M")
+    body = f"<b>{html.escape(note['title'])}</b>\n{NOTE_STATUSES[note['status']]}\nآخر تحديث: {updated}"
+    if note["details"]:
+        body += "\n\n" + html.escape(note["details"])
+    return send_menu(cid, body, [
+        [button("تعديل النص", callback_data=f"owner:notes:edit:{note_id}"),
+         button("تغيير الحالة", callback_data=f"owner:notes:status:{note_id}")], back,
+    ], parse_mode="HTML")
+
+
+def note_prompt(cid, status, note_id=None):
+    text = ("أرسل عنوان الملاحظة في أول سطر. إذا عندك تفاصيل، اكتبها في الأسطر اللي بعده. "
+            "تقدر تلغي بالإرسال /cancel.")
+    prompt = telegram("sendMessage", chat_id=cid, text=text, reply_markup={"force_reply": True})
+    if isinstance(prompt, dict) and type(prompt.get("message_id")) is int:
+        with db() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO admin_note_prompts(admin_id,message_id,status,note_id) VALUES (?,?,?,?)",
+                (cid, prompt["message_id"], status, note_id),
+            )
+
+
+def owner_notes(cid, args):
+    if not args:
+        return show_note_list(cid)
+    action, *values = args
+    back = [button("↩️ الملاحظات", callback_data="owner:notes")]
+    if action == "list" and len(values) in (1, 2) and (values[0] == "all" or values[0] in NOTE_STATUSES):
+        if len(values) == 1 or re.fullmatch(r"[1-9][0-9]{0,15}", values[1]):
+            return show_note_list(cid, values[0], int(values[1]) if len(values) == 2 else 0)
+    if action == "new" and not values:
+        options = [[button(label, callback_data=f"owner:notes:add:{status}")] for status, label in NOTE_STATUSES.items()]
+        return send_menu(cid, "اختر حالة الملاحظة.", options + [back])
+    if action == "add" and len(values) == 1 and values[0] in NOTE_STATUSES:
+        return note_prompt(cid, values[0])
+    if not values or not re.fullmatch(r"[1-9][0-9]{0,15}", values[0]):
+        return
+    note_id = int(values[0])
+    if action == "view" and len(values) == 1:
+        return show_note(cid, note_id)
+    if action == "status" and len(values) == 1:
+        options = [[button(label, callback_data=f"owner:notes:set:{note_id}:{status}")]
+                   for status, label in NOTE_STATUSES.items()]
+        return send_menu(cid, "اختر الحالة الجديدة.", options + [back])
+    if action == "set" and len(values) == 2 and values[1] in NOTE_STATUSES:
+        with db() as connection:
+            connection.execute("UPDATE admin_notes SET status=?,updated_at=? WHERE id=?",
+                               (values[1], int(time.time()), note_id))
+        return show_note(cid, note_id)
+    if action == "edit" and len(values) == 1:
+        with db() as connection:
+            note = connection.execute("SELECT status FROM admin_notes WHERE id=?", (note_id,)).fetchone()
+        if note:
+            return note_prompt(cid, note["status"], note_id)
+
+
+def handle_note_reply(cid, message, text):
+    if text == "/cancel":
+        with db() as connection:
+            removed = connection.execute("DELETE FROM admin_note_prompts WHERE admin_id=?", (cid,)).rowcount
+        if removed:
+            send_menu(cid, "ألغيت كتابة الملاحظة.", [[button("↩️ الملاحظات", callback_data="owner:notes")]])
+        return bool(removed)
+    reply = message.get("reply_to_message", {})
+    sender = reply.get("from", {})
+    if not BOT_USERNAME or not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
+        return False
+    title, _, details = text.partition("\n")
+    title, details = title.strip(), details.strip()
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        prompt = connection.execute(
+            "SELECT status,note_id FROM admin_note_prompts WHERE admin_id=? AND message_id=?",
+            (cid, reply.get("message_id")),
+        ).fetchone()
+        if not prompt:
+            return False
+        if title and len(title) <= 75 and len(details) <= 3000:
+            now = int(time.time())
+            note_id = prompt["note_id"]
+            if note_id:
+                connection.execute("UPDATE admin_notes SET title=?,details=?,updated_at=? WHERE id=?",
+                                   (title, details, now, note_id))
+            else:
+                note_id = connection.execute(
+                    "INSERT INTO admin_notes(status,title,details,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+                    (prompt["status"], title, details, cid, now, now),
+                ).lastrowid
+            connection.execute("DELETE FROM admin_note_prompts WHERE admin_id=?", (cid,))
+        else:
+            note_id = None
+    if note_id:
+        show_note(cid, note_id)
+    else:
+        send_menu(cid, "اكتب عنوانًا حتى 75 حرفًا، والتفاصيل حتى 3000 حرف، ثم رد على الرسالة الأصلية.", [])
+    return True
+
+
 def owner_catalog_action(cid, value):
     actions = value.removeprefix(OWNER_PREFIX).split(":")
     page = actions[0]
     back = [button("↩️ لوحة التحكم", callback_data="admin")]
     if page == "activity":
         return owner_activity(cid, actions[1:])
+    if page == "notes":
+        return owner_notes(cid, actions[1:])
     if page == "inventory" or page.startswith("inventory-"):
         return inventory_action(cid, page, actions[1:])
     if page == "orders":
@@ -1655,6 +1809,8 @@ def process_update(update):
         return send_menu(cid, f"{hint}\n{details}" if command == "/admin" else details, [], parse_mode="HTML")
     is_admin_message = cid in admin_ids() and message.get("from", {}).get("id") == cid
     if is_admin_message:
+        if handle_note_reply(cid, message, text):
+            return
         if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
             return
         if handle_inventory_message(cid, text):
