@@ -132,7 +132,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": {"id": "payments", "from": {"id": 11},
                                                  "data": n.EXTERNAL_PAYMENT_MENU}})
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([row[0]["callback_data"] for row in rows[:-2]],
+        self.assertEqual([row[0]["callback_data"] for row in rows[:-3]],
                          [n.PAYMENT_DETAILS_PREFIX + key for key in
                           ("pay-binance", "pay-bybit", "pay-bep", "pay-tron", "pay-ton")])
         self.assertEqual(rows[-2][0]["callback_data"], n.RECEIPT_MENU)
@@ -472,9 +472,10 @@ class NotificationTests(unittest.TestCase):
                                                  "data": n.SHOW_TELEGRAM_APPLE_PAY}})
         self.assertIn("ChatGPT Plus · Apple Pay", send.call_args.kwargs["text"])
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([len(row) for row in rows], [2])
-        self.assertEqual(rows[0][0]["callback_data"], n.CHATGPT_CATEGORY)
-        self.assertEqual(rows[0][1]["web_app"]["url"], "https://store.example/?product=gpt")
+        self.assertEqual([len(row) for row in rows], [1, 2])
+        self.assertEqual(rows[0][0]["url"], n.SUPPORT_URL)
+        self.assertEqual(rows[1][0]["callback_data"], n.CHATGPT_CATEGORY)
+        self.assertEqual(rows[1][1]["web_app"]["url"], "https://store.example/?product=gpt")
 
     def test_chatgpt_go_shows_out_of_stock_with_only_a_back_button(self):
         with patch.object(n, "telegram") as send:
@@ -495,7 +496,9 @@ class NotificationTests(unittest.TestCase):
                                                      "data": item["callback_data"]}})
                 self.assertIn(stock, send.call_args.kwargs["text"])
                 rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-                self.assertEqual(rows[0][0]["callback_data"], n.CATEGORY_PREFIX + "canva")
+                self.assertEqual(rows[-1][0]["callback_data"], n.CATEGORY_PREFIX + "canva")
+                if stock != "Out of stock":
+                    self.assertEqual(rows[0][0]["url"], n.SUPPORT_URL)
             request.assert_not_called()
 
     def test_canva_stock_menu_only_lists_canva_products(self):
