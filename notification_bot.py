@@ -36,6 +36,7 @@ CATEGORY_PREFIX = "ramzoon:category:"
 SHOW_PRODUCT = "ramzoon:applepay"
 CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
+START_LABELS = ("🚀 ابدأ", "🚀 Start")
 
 
 class TelegramError(Exception):
@@ -354,6 +355,25 @@ def welcome(cid):
     send_menu(cid, text, keyboard(cid)["inline_keyboard"])
 
 
+def start_keyboard(cid, telegram_language):
+    language = "en" if (telegram_language or "").startswith("en") else "ar"
+    with db() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO subscribers(cid,language,enabled) VALUES (?,?,1)",
+            (cid, language),
+        )
+    language, _ = preference(cid)
+    telegram(
+        "sendMessage", chat_id=cid,
+        text=localized(language, "اضغط «ابدأ» أسفل المحادثة للرجوع للقائمة الرئيسية.", "Tap Start below the chat to return to the main menu."),
+        reply_markup={
+            "keyboard": [[button(localized(language, *START_LABELS))]],
+            "is_persistent": True, "resize_keyboard": True,
+        },
+    )
+    return language
+
+
 def store_request(path, body=None):
     headers = {}
     if body is not None:
@@ -533,7 +553,10 @@ def process_update(update):
     if message.get("chat", {}).get("type") != "private":
         return
     cid = message["chat"]["id"]
-    text = str(message.get("text", ""))
+    text = str(message.get("text", "")).strip()
+    if text in START_LABELS:
+        welcome(cid)
+        return
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
@@ -547,10 +570,9 @@ def process_update(update):
         if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return
     if command == "/start":
-        language = message.get("from", {}).get("language_code", "ar")
-        subscribe(cid, True, "en" if language.startswith("en") else "ar")
+        language = start_keyboard(cid, message.get("from", {}).get("language_code"))
         if text.split()[1:] == ["applepay"]:
-            show_apple_pay(cid, preference(cid)[0])
+            show_apple_pay(cid, language)
             return
     elif command == "/stop":
         subscribe(cid, False)
@@ -743,17 +765,17 @@ def main():
     telegram("setMyDescription", description="تصفّح أقسام رمزون واطلب من البوت أو الميني آب. تابع إشعارات المخزون من نفس المحادثة.")
     telegram("setMyShortDescription", short_description="رمزون — الأقسام والطلبات وإشعارات المخزون")
     telegram("setMyCommands", commands=[
-        {"command": "start", "description": "المتجر والإشعارات | Store and notifications"},
+        {"command": "start", "description": "ابدأ — القائمة الرئيسية | Start — Main menu"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
         {"command": "language", "description": "اللغة | Language"},
     ])
-    telegram("setChatMenuButton", menu_button={
-        "type": "web_app", "text": "🛍️ افتح متجر رمزون", "web_app": {"url": store_link()}
-    })
-    menu = telegram("getChatMenuButton")
-    MINI_APP_READY = menu.get("type") == "web_app" and menu.get("web_app", {}).get("url") == store_link()
-    if not MINI_APP_READY:
-        raise RuntimeError("Telegram Mini App menu was not configured")
+    telegram("setChatMenuButton", menu_button={"type": "commands"})
+    if telegram("getChatMenuButton").get("type") != "commands":
+        raise RuntimeError("Telegram commands menu was not configured")
+    MINI_APP_READY = any(
+        item.get("web_app", {}).get("url") == store_link()
+        for row in keyboard(ADMIN_ID)["inline_keyboard"] for item in row
+    )
     server = ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler)
     threading.Thread(target=server.serve_forever, daemon=True, name="notification-http").start()
     threading.Thread(target=delivery_loop, daemon=True, name="notification-delivery").start()
