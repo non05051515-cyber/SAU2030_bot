@@ -371,7 +371,8 @@ class NotificationTests(unittest.TestCase):
         catalog = {"categories": [{"id": "gpt", "name": "ChatGPT"}],
                    "products": {"gpt": {"category": "gpt", "name": ["ChatGPT", "ChatGPT"]}}}
         results = [(200, catalog), (200, {"name": "ChatGPT"}),
-                   (200, {"added": 2, "batch_count": 2}), (200, {"added": 1, "batch_count": 3}),
+                   (200, {"added": 1, "batch_count": 1}), (200, {"added": 1, "batch_count": 2}),
+                   (200, {"added": 1, "batch_count": 3}),
                    (200, {"batch_count": 3, "product_count": 3})]
         with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "12"}), patch.object(
             n, "store_request", side_effect=results
@@ -382,11 +383,11 @@ class NotificationTests(unittest.TestCase):
                 "data": "owner:inventory-pick:" + n.inventory_product_token("gpt"),
                 "message": {"chat": {"id": cid, "type": "private"}},
             }})
-            for mid, text in enumerate(("code-one\ncode-two", "code-three", "تم"), start=10):
+            for mid, text in enumerate(("3", "code-one", "code-two", "code-three", "تم"), start=10):
                 n.process_update({"message": {"chat": {"id": cid, "type": "private"},
                                              "from": {"id": cid}, "message_id": mid, "text": text}})
             self.assertEqual([call.args[1]["operation"] for call in api.call_args_list[1:]],
-                             ["begin", "append", "append", "finish"])
+                             ["begin", "append", "append", "append", "finish"])
             self.assertIsNone(n.inventory_draft(cid))
             self.assertIn("3 حساب", send.call_args.kwargs["text"])
 
