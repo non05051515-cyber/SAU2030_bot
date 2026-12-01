@@ -1081,21 +1081,15 @@ def handle_owner_edit_reply(cid, message, text):
 
 
 def external_payments_menu(cid, language):
-    icons = bot_icons()
-    rows = []
-    for key, name, fallback in EXTERNAL_PAYMENT_METHODS:
-        item = button(name if key in icons else f"{fallback} {name}", callback_data=PAYMENT_DETAILS_PREFIX + key)
-        apply_button_icon(item, key, icons)
-        rows.append([item])
-    rows.extend([
+    rows = [
+        [button("👤 @SAAI2030", url="https://t.me/SAAI2030")],
+        [button("👤 @SAAID2030", url="https://t.me/SAAID2030")],
         [button(localized(language, "📎 إرفاق صورة التحويل", "📎 Attach transfer receipt"), callback_data=RECEIPT_MENU)],
         [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home")],
-    ])
-    text = localized(
-        language,
-        "طرق شحن الرصيد\nاختر طريقة، انسخ بيانات التحويل، وبعد التحويل أرسل صورة الإيصال للمراجعة.",
-        "Balance top-up\nChoose a method, copy the payment details, then send a transfer receipt for review.",
-    )
+    ]
+    text = localized(language,
+        "شحن الرصيد يدويًا\nتواصل مع الإدارة لتحديد طريقة التحويل، ثم أرسل الإيصال للمراجعة وإضافة الرصيد.\nمعرف حسابك: " + str(cid),
+        "Manual balance top-up\nContact an admin for payment instructions, then submit your receipt for review and balance credit.\nYour account ID: " + str(cid))
     return send_menu(cid, text, rows)
 
 
