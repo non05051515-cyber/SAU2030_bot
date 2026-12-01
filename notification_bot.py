@@ -1511,6 +1511,42 @@ def owner_product_rows(category, language):
     return rows
 
 
+def catalog_product_rows(language, key, catalog):
+    rows = []
+    for pid, product in catalog.get("products", {}).items():
+        if product.get("category") != key:
+            continue
+        name = product.get("name", [pid, pid])
+        title = name[1 if language == "en" else 0] if isinstance(name, list) and len(name) >= 2 else str(name)
+        stock = product.get("stock", 0)
+        rows.append([button(f"{title[:42]} · ${product.get('price', 0)}",
+                            callback_data="ramzoon:catalog-item:" + inventory_product_token(pid),
+                            style="success" if stock and not product.get("stock_pending") else "danger")])
+    return rows
+
+
+def show_catalog_product(cid, language, token):
+    status, catalog = store_request("/api/catalog")
+    if status != 200:
+        return send_menu(cid, localized(language, "تعذر تحميل المنتج الآن.", "Product is currently unavailable."),
+                         [[button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
+    for pid, product in catalog.get("products", {}).items():
+        if inventory_product_token(pid) != token:
+            continue
+        index = 1 if language == "en" else 0
+        name = product.get("name", [pid, pid])
+        desc = product.get("desc", ["", ""])
+        title = name[index] if isinstance(name, list) and len(name) >= 2 else str(name)
+        description = desc[index] if isinstance(desc, list) and len(desc) >= 2 else str(desc)
+        text = f"{title}\n\n{description[:2500]}\n\n${product.get('price', 0)} · " + stock_line(language, product.get("stock", 0))
+        rows = [[button(localized(language, "فتح Mini App للشراء", "Open Mini App to buy"),
+                        web_app={"url": store_link(pid)}, style="primary")],
+                [button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)],
+                [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CATEGORY_PREFIX + product["category"])]]
+        return send_menu(cid, text, rows)
+    return welcome(cid)
+
+
 def show_category(cid, language, key):
     if key == "chatgpt":
         return show_telegram_apple_pay(cid, language, show_products=True)
@@ -1531,7 +1567,7 @@ def show_category(cid, language, key):
             title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
         elif not any(product.get("category") == key for product in catalog.get("products", {}).values()):
             title += "\n\n" + localized(language, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
-        return send_menu(cid, title, category_rows(language, key, catalog))
+        return send_menu(cid, title, catalog_product_rows(language, key, catalog) + category_rows(language, key, catalog))
     return welcome(cid)
 
 
@@ -1840,6 +1876,8 @@ def process_update(update):
                     prompt_receipt(cid, language, method)
             elif value.startswith((CATEGORY_PREFIX, REFRESH_CATEGORY_PREFIX)):
                 show_category(cid, language, value.split(":", 2)[-1])
+            elif value.startswith("ramzoon:catalog-item:"):
+                show_catalog_product(cid, language, value.rsplit(":", 1)[-1])
             elif value == SHOW_PRODUCT:
                 show_apple_pay(cid, language)
             elif value == SHOW_TELEGRAM_APPLE_PAY:
