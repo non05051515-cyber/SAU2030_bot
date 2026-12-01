@@ -90,14 +90,24 @@ class NotificationTests(unittest.TestCase):
         self.assertTrue(any(item.get("callback_data") == "admin" for row in owner_rows for item in row))
 
     def test_apple_pay_category_has_chat_and_mini_app_buttons(self):
-        catalog = {"products": {"gpt": {"category": "gpt", "price": 3.95, "stock": 2}}}
-        with patch.object(n, "telegram") as send, patch.object(n, "store_request", return_value=(200, catalog)):
+        with patch.object(n, "telegram") as send, patch.object(n, "store_request") as request:
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11},
                                                  "data": n.CHATGPT_CATEGORY}})
+        request.assert_not_called()
+        self.assertIn("$5.49 · Stock 14", send.call_args.kwargs["text"])
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual(rows[0][0]["callback_data"], n.SHOW_PRODUCT)
-        self.assertIn("$3.95", rows[0][0]["text"])
-        self.assertEqual(rows[1][0]["web_app"]["url"], "https://store.example/?product=gpt")
+        self.assertEqual([len(row) for row in rows], [1, 2])
+        self.assertEqual(rows[0][0]["callback_data"], n.SHOW_TELEGRAM_APPLE_PAY)
+        self.assertIn("$5.49", rows[0][0]["text"])
+        self.assertEqual(rows[0][0]["style"], "success")
+        self.assertEqual(rows[1][0]["callback_data"], "ramzoon:home")
+        self.assertEqual(rows[1][1]["web_app"]["url"], "https://store.example/")
+        self.assertEqual(rows[1][1]["style"], "primary")
+
+    def test_apple_pay_button_is_red_when_out_of_stock(self):
+        with patch.object(n, "TELEGRAM_APPLE_PAY_STOCK", 0):
+            rows = n.category_rows("ar", "chatgpt", {})
+        self.assertEqual(rows[0][0]["style"], "danger")
 
     def test_same_chat_confirmation_reuses_order_id(self):
         callback = {"id": "callback", "from": {"id": 11}, "data": n.CONFIRM_ORDER + "395",

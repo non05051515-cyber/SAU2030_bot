@@ -395,44 +395,34 @@ def store_request(path, body=None):
 
 
 def category_rows(language, key, catalog):
-    rows = []
+    back = button(localized(language, "↩️ التصنيفات", "↩️ Categories"), callback_data="ramzoon:home")
     if key == "chatgpt":
-        product = catalog.get("products", {}).get(APPLE_PAY_PRODUCT)
-        if product:
-            icons = fox_icons()
-            icon = icons.get("custom_chatgpt_plus_applepay") or icons.get("chatgpt")
-            label = f"ChatGPT Plus – Apple Pay · ${product['price']:.2f} · {product['stock']}"
-            current = button(label, callback_data=SHOW_PRODUCT)
-            if icon:
-                current["icon_custom_emoji_id"] = icon
-            if not product["stock"]:
-                current["style"] = "danger"
-            rows.append([current])
-        rows.append([button(localized(language, "المنتج في الميني آب", "Product in Mini App"),
-                            web_app={"url": store_link(APPLE_PAY_PRODUCT)})])
-        rows.append([button(f"{TELEGRAM_APPLE_PAY_TITLE} · {TELEGRAM_APPLE_PAY_PRICE}",
-                            callback_data=SHOW_TELEGRAM_APPLE_PAY)])
-    elif any(category["id"] == key for category in catalog.get("categories", [])):
+        product = button(f"{TELEGRAM_APPLE_PAY_TITLE} · {TELEGRAM_APPLE_PAY_PRICE}",
+                         callback_data=SHOW_TELEGRAM_APPLE_PAY,
+                         style="success" if TELEGRAM_APPLE_PAY_STOCK > 0 else "danger")
+        return [[product], [back, open_store_button(language, style="primary")]]
+
+    rows = []
+    if any(category["id"] == key for category in catalog.get("categories", [])):
         rows.append([button(localized(language, "عرض القسم في الميني آب", "View category in Mini App"),
                             web_app={"url": store_link(category=key)})])
-    rows.append([button(localized(language, "↩️ التصنيفات", "↩️ Categories"), callback_data="ramzoon:home"),
+    rows.append([back,
                  button(localized(language, "🔄 تحديث", "🔄 Refresh"),
-                        callback_data=CHATGPT_CATEGORY if key == "chatgpt" else CATEGORY_PREFIX + key, style="primary")])
+                        callback_data=CATEGORY_PREFIX + key, style="primary")])
     return rows
 
 
 def show_category(cid, language, key):
+    if key == "chatgpt":
+        return send_menu(cid, telegram_apple_pay_summary(language), category_rows(language, key, {}))
     for category, ar, en in FOX_CATEGORIES:
         if category != key:
             continue
         status, catalog = store_request("/api/catalog")
         title = localized(language, ar, en)
-        product_category = "gpt" if key == "chatgpt" else key
-        if key == "chatgpt":
-            title += "\n\n" + telegram_apple_pay_summary(language)
-        elif status != 200:
+        if status != 200:
             title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
-        elif not any(product.get("category") == product_category for product in catalog.get("products", {}).values()):
+        elif not any(product.get("category") == key for product in catalog.get("products", {}).values()):
             title += "\n\n" + localized(language, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
         return send_menu(cid, title, category_rows(language, key, catalog))
     return welcome(cid)
@@ -444,10 +434,14 @@ def telegram_apple_pay_summary(language):
     return f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock}"
 
 
+def open_store_button(language, **options):
+    return button(localized(language, "فتح المتجر", "Open store"), web_app={"url": store_link()}, **options)
+
+
 def show_telegram_apple_pay(cid, language):
     terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
     rows = [
-        [button(localized(language, "فتح المتجر", "Open store"), web_app={"url": store_link()})],
+        [open_store_button(language)],
         [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CHATGPT_CATEGORY)],
     ]
     return send_menu(cid, f"{telegram_apple_pay_summary(language)}\n{terms}", rows)
