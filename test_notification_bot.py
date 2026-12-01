@@ -516,7 +516,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual([item["callback_data"] for row in rows for item in row],
-                             ["owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                             ["owner:offers", "owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})
@@ -585,6 +585,114 @@ class NotificationTests(unittest.TestCase):
             self.assertTrue(n.handle_icon_reply(message, n.ADMIN_ID))
             self.assertEqual(n.bot_icons()["go"], "123")
             self.assertIn("جو الجديد", str(send.call_args.kwargs["reply_markup"]))
+
+    def offer(self, body="Offer SAVE20", when=0):
+        with n.db() as db:
+            return db.execute("INSERT INTO offer_campaigns(body,state,scheduled_at,created_by) VALUES (?,'scheduled',?,?)",
+                              (body, when, n.ADMIN_ID)).lastrowid
+
+    def test_offers_require_explicit_consent_and_recheck_before_dispatch(self):
+        o = n.offer_campaigns
+        for cid in (20, 21):
+            o.consent(n, cid, True)
+        campaign = self.offer()
+        with patch.object(n, "telegram") as send:
+            o.deliver(n)
+            self.assertEqual(send.call_args.kwargs["chat_id"], 20)
+            self.assertEqual(send.call_args.kwargs["text"], "Offer SAVE20")
+            self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "offers:optout")
+            n.subscribe(21, False)
+            o.consent(n, 22, True)  # Opt-in after audience was queued is for later campaigns.
+            send.reset_mock()
+            o.deliver(n)
+            send.assert_not_called()
+        with n.db() as db:
+            self.assertEqual(dict(db.execute("SELECT cid,status FROM offer_deliveries WHERE campaign_id=?", (campaign,))),
+                             {20: "sent", 21: "skipped"})
+            self.assertEqual(db.execute("SELECT state FROM offer_campaigns WHERE id=?", (campaign,)).fetchone()[0], "finished")
+        # Legacy subscribers 11/12 and new users are never implicitly opted in.
+
+    def test_offers_honor_schedule_stop_and_persist_across_restarts(self):
+        o = n.offer_campaigns
+        o.consent(n, 20, True)
+        campaign = self.offer(when=2000)
+        with patch.object(o.time, "time", return_value=1000), patch.object(n, "telegram") as send:
+            self.assertFalse(o.deliver(n))
+            send.assert_not_called()
+        with patch.object(n, "telegram"):
+            o.action(n, n.ADMIN_ID, ["stop", str(campaign)])
+        n.setup()
+        with patch.object(o.time, "time", return_value=3000), patch.object(n, "telegram") as send:
+            self.assertFalse(o.deliver(n))
+            send.assert_not_called()
+
+    def test_offer_edit_and_resume_only_send_unsent_recipients(self):
+        o = n.offer_campaigns
+        for cid in (20, 21):
+            o.consent(n, cid, True)
+        campaign = self.offer()
+        with patch.object(n, "telegram", return_value={"message_id": 77}) as send:
+            o.deliver(n)
+            o.action(n, n.ADMIN_ID, ["edit", str(campaign)])
+            self.assertFalse(o.deliver(n))
+            o.reply(n, n.ADMIN_ID, {"reply_to_message": {"message_id": 77}}, "Updated SAVE30")
+            o.action(n, n.ADMIN_ID, ["schedule", str(campaign)])
+            o.reply(n, n.ADMIN_ID, {"reply_to_message": {"message_id": 77}}, "now")
+            send.reset_mock()
+            o.deliver(n)
+            self.assertEqual(send.call_args.kwargs["chat_id"], 21)
+            self.assertEqual(send.call_args.kwargs["text"], "Updated SAVE30")
+            self.assertFalse(o.deliver(n))
+
+    def test_offer_prompt_validates_riyadh_time_and_admin_identity(self):
+        o = n.offer_campaigns
+        with patch.object(n, "telegram", return_value={"message_id": 77}) as send:
+            o.action(n, 11, ["new"])
+            send.assert_not_called()
+            o.action(n, n.ADMIN_ID, ["new"])
+            message = {"reply_to_message": {"message_id": 77}}
+            self.assertFalse(o.reply(n, 11, message, "Untrusted"))
+            o.reply(n, n.ADMIN_ID, message, "Discount SAVE10")
+            with n.db() as db:
+                campaign = db.execute("SELECT id FROM offer_campaigns").fetchone()[0]
+            o.action(n, n.ADMIN_ID, ["schedule", str(campaign)])
+            o.reply(n, n.ADMIN_ID, message, "yesterday")
+            with n.db() as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM offer_prompts").fetchone()[0], 1)
+            o.reply(n, n.ADMIN_ID, message, "2099-01-01 18:30")
+            with n.db() as db:
+                stored = db.execute("SELECT scheduled_at,state FROM offer_campaigns").fetchone()
+            self.assertEqual(n.datetime.fromtimestamp(stored[0], n.timezone.utc).hour, 15)
+            self.assertEqual(stored[1], "scheduled")
+
+    def test_offer_errors_retry_rate_limits_but_not_uncertain_uploads(self):
+        o = n.offer_campaigns
+        o.consent(n, 20, True)
+        campaign = self.offer()
+        with patch.object(n, "telegram", side_effect=n.TelegramError(429, retry_after=30)):
+            o.deliver(n)
+        with n.db() as db:
+            self.assertEqual(db.execute("SELECT status FROM offer_deliveries").fetchone()[0], "pending")
+            db.execute("UPDATE offer_deliveries SET retry_at=0")
+        with patch.object(n, "telegram", side_effect=n.TelegramError(0)):
+            o.deliver(n)
+        n.setup()
+        with patch.object(n, "telegram") as send:
+            self.assertFalse(o.deliver(n))
+            send.assert_not_called()
+        with n.db() as db:
+            self.assertEqual(db.execute("SELECT status FROM offer_deliveries").fetchone()[0], "uncertain")
+
+    def test_offer_public_optin_and_optout_do_not_change_existing_customer_buttons(self):
+        before = n.keyboard(11)
+        with patch.object(n, "telegram") as send:
+            n.process_update({"message": {"from": {"id": 11}, "chat": {"id": 11, "type": "private"}, "text": "/offers"}})
+            self.assertIn("offers:optin", str(send.call_args.kwargs))
+            for value, expected in (("offers:optin", 1), ("offers:optout", 0)):
+                n.process_update({"callback_query": {"id": "consent", "from": {"id": 11}, "data": value}})
+                with n.db() as db:
+                    self.assertEqual(db.execute("SELECT allowed FROM offer_consent WHERE cid=11").fetchone()[0], expected)
+        self.assertEqual(n.keyboard(11), before)
 
     def test_same_chat_confirmation_reuses_order_id(self):
         callback = {"id": "callback", "from": {"id": 11}, "data": n.CONFIRM_ORDER + "395",

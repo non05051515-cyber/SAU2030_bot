@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 import urllib.error
@@ -17,6 +18,7 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
+import offer_campaigns
 
 
 class OwnerProduct(NamedTuple):
@@ -283,6 +285,7 @@ def setup():
             "INSERT OR IGNORE INTO receipt_admin_alerts(receipt_id,admin_id,status,retry_at) "
             "SELECT id,?,alert_status,retry_at FROM external_receipts", (ADMIN_ID,),
         )
+        offer_campaigns.setup(connection)
         # Replace previously configured IDs once without changing which labels
         # already omit a text emoji. Subsequent owner edits remain supported.
         if not connection.execute("SELECT 1 FROM bot_state WHERE key='button-icons:2026-12-01'").fetchone():
@@ -335,6 +338,8 @@ def preference(cid):
 def subscribe(cid, enabled, language=None):
     current_language, _ = preference(cid)
     language = language if language in ("ar", "en") else current_language
+    if not enabled:
+        offer_campaigns.consent(sys.modules[__name__], cid, False)
     with db() as connection:
         connection.execute(
             "INSERT INTO subscribers(cid,language,enabled) VALUES (?,?,?) "
@@ -626,6 +631,7 @@ def topup_requests_button():
 
 def owner_panel(cid):
     rows = [
+        [button("إعلانات العروض", callback_data="owner:offers")],
         [topup_requests_button()],
         [button("📊 نشاط البوت", callback_data="owner:activity", style="primary"),
          button("🗒 الملاحظات", callback_data="owner:notes")],
@@ -918,6 +924,8 @@ def handle_note_reply(cid, message, text):
 def owner_catalog_action(cid, value):
     actions = value.removeprefix(OWNER_PREFIX).split(":")
     page = actions[0]
+    if page == "offers":
+        return offer_campaigns.action(sys.modules[__name__], cid, actions[1:])
     back = [button("↩️ لوحة التحكم", callback_data="admin")]
     if page == "activity":
         return owner_activity(cid, actions[1:])
@@ -1766,6 +1774,9 @@ def process_update(update):
         if not isinstance(cid, int) or cid <= 0:
             return
         value = callback.get("data", "")
+        if value.startswith("offers:"):
+            offer_campaigns.public_callback(sys.modules[__name__], callback, cid)
+            return
         if value.startswith(BOT_ICON_PREFIX):
             handle_icon_callback(callback, cid, value)
             return
@@ -1854,6 +1865,9 @@ def process_update(update):
     text = str(message.get("text", "")).strip()
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
     record_message_activity(message, command)
+    if command == "/offers":
+        offer_campaigns.consent_menu(sys.modules[__name__], cid)
+        return
     if text in START_LABELS:
         cancel_receipt_prompt(cid)
         welcome(cid)
@@ -1871,6 +1885,8 @@ def process_update(update):
         return send_menu(cid, f"{hint}\n{details}" if command == "/admin" else details, [], parse_mode="HTML")
     is_admin_message = cid in admin_ids() and message.get("from", {}).get("id") == cid
     if is_admin_message:
+        if offer_campaigns.reply(sys.modules[__name__], cid, message, text):
+            return
         if handle_note_reply(cid, message, text):
             return
         if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
@@ -2070,6 +2086,16 @@ def delivery_loop():
             time.sleep(5)
 
 
+def offer_delivery_loop():
+    while True:
+        try:
+            worked = offer_campaigns.deliver(sys.modules[__name__])
+            time.sleep(0.12 if worked else 1)
+        except Exception as error:
+            print("Offer worker error:", type(error).__name__, flush=True)
+            time.sleep(5)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -2158,6 +2184,7 @@ def main():
         {"command": "start", "description": "ابدأ — القائمة الرئيسية | Start — Main menu"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
         {"command": "language", "description": "اللغة | Language"},
+        {"command": "offers", "description": "الاشتراك أو إلغاء العروض | Offer preferences"},
     ])
     telegram("setChatMenuButton", menu_button={"type": "commands"})
     if telegram("getChatMenuButton").get("type") != "commands":
@@ -2169,6 +2196,7 @@ def main():
     server = ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler)
     threading.Thread(target=server.serve_forever, daemon=True, name="notification-http").start()
     threading.Thread(target=delivery_loop, daemon=True, name="notification-delivery").start()
+    threading.Thread(target=offer_delivery_loop, daemon=True, name="offer-delivery").start()
     with db() as connection:
         row = connection.execute("SELECT value FROM bot_state WHERE key='offset'").fetchone()
         offset = int(row["value"]) if row else 0
