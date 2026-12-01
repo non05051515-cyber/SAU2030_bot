@@ -396,12 +396,6 @@ def store_request(path, body=None):
 
 def category_rows(language, key, catalog):
     back = button(localized(language, "↩️ التصنيفات", "↩️ Categories"), callback_data="ramzoon:home")
-    if key == "chatgpt":
-        product = button(f"{TELEGRAM_APPLE_PAY_TITLE} · {TELEGRAM_APPLE_PAY_PRICE}",
-                         callback_data=SHOW_TELEGRAM_APPLE_PAY,
-                         style="success" if TELEGRAM_APPLE_PAY_STOCK > 0 else "danger")
-        return [[product], [back, open_store_button(language, style="primary")]]
-
     rows = []
     if any(category["id"] == key for category in catalog.get("categories", [])):
         rows.append([button(localized(language, "عرض القسم في الميني آب", "View category in Mini App"),
@@ -414,7 +408,7 @@ def category_rows(language, key, catalog):
 
 def show_category(cid, language, key):
     if key == "chatgpt":
-        return send_menu(cid, telegram_apple_pay_summary(language), category_rows(language, key, {}))
+        return show_telegram_apple_pay(cid, language)
     for category, ar, en in FOX_CATEGORIES:
         if category != key:
             continue
@@ -428,23 +422,18 @@ def show_category(cid, language, key):
     return welcome(cid)
 
 
-def telegram_apple_pay_summary(language):
+def show_telegram_apple_pay(cid, language):
     stock = localized(language, f"الكمية {TELEGRAM_APPLE_PAY_STOCK}",
                       f"Stock {TELEGRAM_APPLE_PAY_STOCK}")
-    return f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock}"
-
-
-def open_store_button(language, **options):
-    return button(localized(language, "فتح المتجر", "Open store"), web_app={"url": store_link()}, **options)
-
-
-def show_telegram_apple_pay(cid, language):
+    stock_indicator = "🟢" if TELEGRAM_APPLE_PAY_STOCK > 0 else "🔴"
     terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
-    rows = [
-        [open_store_button(language)],
-        [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CHATGPT_CATEGORY)],
-    ]
-    return send_menu(cid, f"{telegram_apple_pay_summary(language)}\n{terms}", rows)
+    rows = [[
+        button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home"),
+        button(localized(language, "فتح في الميني آب", "Open in Mini App"),
+               web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
+    ]]
+    text = f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock_indicator} {stock}\n{terms}"
+    return send_menu(cid, text, rows)
 
 
 def show_apple_pay(cid, language):
