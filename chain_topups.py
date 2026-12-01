@@ -1,18 +1,22 @@
 """Verify external USDT top-ups against finalized chain receipts."""
 import hashlib
 import hmac
+import http.client
 import html
 import json
 import os
 import re
 import secrets
 import time
+from decimal import Decimal, InvalidOperation
+import urllib.parse
 import urllib.request
 
 BEP = "pay-bep"
 TRON = "pay-tron"
 NAMES = {BEP: "USDT · BEP-20", TRON: "USDT · TRC-20"}
 ADDRESS_KEYS = {BEP: "PAYMENT_USDT_BEP20", TRON: "PAYMENT_USDT_TRC20"}
+BINANCE_NETWORKS = {BEP: "BSC", TRON: "TRX"}
 BSC_CONTRACT = "55d398326f99059ff775485246999027b3197955"
 TRON_CONTRACT = "a614f803b6fd780986a42c78ec9c7f77e6ded13c"
 TRANSFER = "ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
@@ -35,8 +39,13 @@ def tron_hex(address):
     return raw[1:21].hex()
 
 
+def binance_credentials():
+    return os.getenv("BINANCE_API_KEY", "").strip(), os.getenv("BINANCE_API_SECRET", "").strip()
+
+
 def configured_address(method):
-    if os.getenv("AUTO_CHAIN_TOPUPS") != "true" or method not in ADDRESS_KEYS:
+    if (os.getenv("AUTO_CHAIN_TOPUPS") != "true" or method not in ADDRESS_KEYS
+            or not all(binance_credentials())):
         return ""
     address = os.getenv(ADDRESS_KEYS[method], "").strip()
     if method == BEP and re.fullmatch(r"0x[0-9a-fA-F]{40}", address) and int(address, 16):
@@ -171,7 +180,7 @@ def matches_log(log, contract, recipient, units):
     )
 
 
-def verify(row):
+def verify_chain(row):
     txid = row["txid"]
     if row["method"] == BEP:
         if int(rpc("eth_chainId"), 16) != 56:
@@ -219,6 +228,57 @@ def verify(row):
     return "verified"
 
 
+def binance_deposit_history(method, txid, created_ms):
+    api_key, secret = binance_credentials()
+    if not api_key or not secret:
+        raise ValueError("Binance deposit history credentials are missing")
+    query = urllib.parse.urlencode({
+        "coin": "USDT", "txId": "0x" + txid if method == BEP else txid,
+        "startTime": created_ms // 1000 * 1000, "timestamp": int(time.time() * 1000),
+        "recvWindow": 5000,
+    })
+    signature = hmac.new(secret.encode(), query.encode(), hashlib.sha256).hexdigest()
+    connection = http.client.HTTPSConnection("api.binance.com", timeout=8)
+    try:
+        connection.request(
+            "GET", f"/sapi/v1/capital/deposit/hisrec?{query}&signature={signature}",
+            headers={"X-MBX-APIKEY": api_key, "Accept": "application/json"},
+        )
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ValueError(f"Binance deposit history returned HTTP {response.status}")
+        records = json.loads(response.read(1_000_001))
+    finally:
+        connection.close()
+    if not isinstance(records, list) or any(not isinstance(record, dict) for record in records):
+        raise ValueError("Invalid Binance deposit history")
+    return records
+
+
+def verify_binance_deposit(row):
+    records = binance_deposit_history(row["method"], row["txid"], row["created_ms"])
+    recipient = row["recipient"]
+    for record in records:
+        address = str(record.get("address", ""))
+        address_matches = address.lower() == recipient.lower() if row["method"] == BEP else address == recipient
+        if (word(record.get("txId")) != row["txid"] or record.get("coin") != "USDT"
+                or record.get("network") != BINANCE_NETWORKS[row["method"]] or not address_matches):
+            continue
+        try:
+            exact_amount = Decimal(str(record.get("amount"))) == Decimal(row["units"]).scaleb(-6)
+        except InvalidOperation:
+            continue
+        if (exact_amount and record.get("status") == 1
+                and record.get("travelRuleStatus", 0) == 0):
+            return "verified"
+    return "pending"
+
+
+def verify(row):
+    chain_result = verify_chain(row)
+    return verify_binance_deposit(row) if chain_result == "verified" else chain_result
+
+
 def tick(db, credit, notify=None):
     now = int(time.time())
     with db() as connection:
@@ -233,7 +293,7 @@ def tick(db, credit, notify=None):
     if not row["paid_ref"]:
         try:
             result = verify(row)
-        except (OSError, KeyError, ValueError, TypeError):
+        except (OSError, http.client.HTTPException, KeyError, ValueError, TypeError):
             return True
         if result == "pending" and now * 1000 <= row["created_ms"] + SUBMIT_SECONDS * 1000:
             return True

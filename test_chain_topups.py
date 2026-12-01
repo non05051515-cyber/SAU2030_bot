@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import io
 import sqlite3
 import tempfile
 import unittest
@@ -19,6 +22,8 @@ class ChainTopupTests(unittest.TestCase):
         self.path = Path(directory.name) / "db.sqlite"
         env = patch.dict(topups.os.environ, {
             "AUTO_CHAIN_TOPUPS": "true",
+            "BINANCE_API_KEY": "example-api-key",
+            "BINANCE_API_SECRET": "example-api-secret",
             "STOCK_NOTIFICATIONS_SECRET": "test-secret-not-for-production",
             "PAYMENT_USDT_BEP20": BSC_ADDRESS,
             "PAYMENT_USDT_TRC20": TRON_ADDRESS,
@@ -90,12 +95,12 @@ class ChainTopupTests(unittest.TestCase):
         }
         receipt = {"transactionHash": "0x" + TX, "status": "0x1", "blockHash": block["hash"], "logs": [log]}
         with patch.object(topups, "rpc", side_effect=["0x38", receipt, block, {"number": "0x11"}, block]):
-            self.assertEqual(topups.verify(row), "verified")
+            self.assertEqual(topups.verify_chain(row), "verified")
         with patch.object(topups, "rpc", side_effect=["0x38", receipt, block, {"number": "0x0f"}]):
-            self.assertEqual(topups.verify(row), "pending")
+            self.assertEqual(topups.verify_chain(row), "pending")
         log["data"] = "0x" + "0" * 64
         with patch.object(topups, "rpc", side_effect=["0x38", receipt, block, {"number": "0x11"}, block]):
-            self.assertEqual(topups.verify(row), "rejected")
+            self.assertEqual(topups.verify_chain(row), "rejected")
 
     def test_tron_requires_successful_solidified_usdt_transfer(self):
         topups.handle(self.db, self.quote(topups.TRON), {"txid": TX})
@@ -109,7 +114,50 @@ class ChainTopupTests(unittest.TestCase):
                      "data": f'{row["units"]:064x}'}],
         }
         with patch.object(topups, "request_json", return_value=receipt) as call:
-            self.assertEqual(topups.verify(row), "verified")
+            self.assertEqual(topups.verify_chain(row), "verified")
             self.assertTrue(call.call_args.args[0].endswith("/walletsolidity/gettransactioninfobyid"))
             receipt["blockTimeStamp"] += topups.QUOTE_SECONDS * 1000
-            self.assertEqual(topups.verify(row), "rejected")
+            self.assertEqual(topups.verify_chain(row), "rejected")
+
+    def test_binance_must_credit_the_matching_network_address_and_exact_amount(self):
+        topups.handle(self.db, self.quote(), {"txid": TX})
+        row = self.rows()[0]
+        deposit = {
+            "txId": "0x" + TX.upper(), "coin": "USDT", "network": "BSC",
+            "address": BSC_ADDRESS, "status": 1, "amount": "3.000001",
+            "travelRuleStatus": 0,
+        }
+        with patch.object(topups, "verify_chain", return_value="verified"), patch.object(
+            topups, "binance_deposit_history", return_value=[deposit],
+        ):
+            for change in (
+                {"status": 0}, {"status": 6}, {"travelRuleStatus": 1},
+                {"amount": "3.000000"}, {"network": "TRX"}, {"address": "0x" + "02" * 20},
+            ):
+                with self.subTest(change=change):
+                    original = deposit.copy()
+                    deposit.update(change)
+                    self.assertEqual(topups.verify(row), "pending")
+                    deposit.update(original)
+            self.assertEqual(topups.verify(row), "verified")
+
+    def test_binance_credentials_gate_availability_and_requests_are_read_only(self):
+        with patch.dict(topups.os.environ, {"BINANCE_API_SECRET": ""}):
+            self.assertEqual(topups.configured_address(topups.BEP), "")
+        response = io.BytesIO(b"[]")
+        response.status = 200
+        with patch.object(topups.http.client, "HTTPSConnection") as factory:
+            connection = factory.return_value
+            connection.getresponse.return_value = response
+            self.assertEqual(topups.binance_deposit_history(topups.BEP, TX, 1_700_000_000_000), [])
+            factory.assert_called_once_with("api.binance.com", timeout=8)
+            verb, path = connection.request.call_args.args
+            self.assertEqual(verb, "GET")
+            self.assertEqual(connection.request.call_args.kwargs["headers"]["X-MBX-APIKEY"], "example-api-key")
+            endpoint, query = path.split("?", 1)
+            self.assertEqual(endpoint, "/sapi/v1/capital/deposit/hisrec")
+            params, signature = query.rsplit("&signature=", 1)
+            self.assertIn("txId=0x" + TX, params)
+            expected = hmac.new(b"example-api-secret", params.encode(), hashlib.sha256).hexdigest()
+            self.assertEqual(signature, expected)
+            connection.close.assert_called_once()
