@@ -636,6 +636,7 @@ def owner_panel(cid):
         [button("📊 نشاط البوت", callback_data="owner:activity", style="primary"),
          button("🗒 الملاحظات", callback_data="owner:notes")],
         [button("📦 إضافة مخزون", callback_data="owner:inventory", style="success")],
+        [button("➕ إضافة منتجات", web_app={"url": STORE_URL + "/admin"}, style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
          button("📂 تعديل الأسماء", callback_data="owner:sections:title")],
