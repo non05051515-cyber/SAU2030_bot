@@ -3,6 +3,7 @@ import hmac
 import html
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -153,6 +154,12 @@ def setup():
                 method TEXT NOT NULL, photo_id TEXT NOT NULL, received_at INTEGER NOT NULL,
                 alert_status TEXT NOT NULL DEFAULT 'pending', retry_at INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(cid,message_id)
+            );
+            CREATE TABLE IF NOT EXISTS receipt_wallet_credits (
+                receipt_id INTEGER PRIMARY KEY REFERENCES external_receipts(id),
+                prompt_id INTEGER UNIQUE,
+                cents INTEGER,
+                phase TEXT NOT NULL CHECK(phase IN ('entering','ready','applying','credited'))
             );
         """)
         migrated = connection.execute(
@@ -471,6 +478,9 @@ def owner_catalog_action(cid, value):
     if page == "receipts":
         owner_receipts(cid, actions[1:])
         return
+    if page in ("credit", "credit-edit", "credit-confirm"):
+        owner_wallet_credit(cid, page, actions[1:])
+        return
     if page == "sections" and len(actions) == 2 and actions[1] in ("stock", "desc", "title"):
         setting = actions[1]
         language, _ = preference(cid)
@@ -649,8 +659,18 @@ def handle_external_receipt(cid, message):
 def send_receipt_photo(cid, receipt):
     method = RECEIPT_METHODS.get(receipt["method"], receipt["method"])
     caption = (f"🧾 صورة تحويل #{receipt['id']}\n{method}\n"
-               f"معرّف العميل: {receipt['cid']}\nبانتظار مراجعة التحويل")
-    telegram("sendPhoto", chat_id=cid, photo=receipt["photo_id"], caption=caption, protect_content=True)
+               f"معرّف العميل: {receipt['cid']}")
+    with db() as connection:
+        credit = connection.execute("SELECT phase,cents FROM receipt_wallet_credits WHERE receipt_id=?",
+                                    (receipt["id"],)).fetchone()
+    rows = []
+    if credit and credit["phase"] == "credited":
+        caption += f"\nتمت إضافة {usd_amount(credit['cents'])} للمحفظة."
+    else:
+        caption += "\nبانتظار مراجعة التحويل"
+        rows.append([button("➕ إضافة رصيد", callback_data=f"owner:credit:{receipt['id']}", style="success")])
+    telegram("sendPhoto", chat_id=cid, photo=receipt["photo_id"], caption=caption, protect_content=True,
+             reply_markup={"inline_keyboard": rows} if rows else None)
 
 
 def owner_receipts(cid, args):
@@ -668,6 +688,104 @@ def owner_receipts(cid, args):
             receipt = connection.execute("SELECT * FROM external_receipts WHERE id=?", (int(args[0]),)).fetchone()
         if receipt:
             send_receipt_photo(cid, receipt)
+
+
+def usd_amount(cents):
+    return f"${cents // 100}.{cents % 100:02d}"
+
+
+def wallet_credit_confirmation(cid, receipt_id, customer_id, cents, retry=False):
+    text = f"إيصال #{receipt_id}\nالعميل: {customer_id}\nالمبلغ: {usd_amount(cents)}"
+    if retry:
+        text += "\nلم يتأكد حفظ الإضافة. أعد المحاولة بنفس المبلغ."
+    rows = [
+        [button("تأكيد إضافة الرصيد" if not retry else "إعادة محاولة الإضافة",
+                callback_data=f"owner:credit-confirm:{receipt_id}:{cents}", style="success")],
+    ]
+    if not retry:
+        rows.append([button("تعديل المبلغ", callback_data=f"owner:credit-edit:{receipt_id}")])
+    rows.append([button("↩️ العودة للإيصال", callback_data=f"owner:receipts:{receipt_id}")])
+    return send_menu(cid, text, rows)
+
+
+def owner_wallet_credit(cid, action, args):
+    expected_arguments = 2 if action == "credit-confirm" else 1
+    if len(args) != expected_arguments or any(not re.fullmatch(r"[1-9][0-9]{0,17}", arg) for arg in args):
+        return
+    receipt_id = int(args[0])
+    with db() as connection:
+        receipt = connection.execute(
+            "SELECT r.cid, c.phase, c.cents FROM external_receipts r "
+            "LEFT JOIN receipt_wallet_credits c ON r.id=c.receipt_id WHERE r.id=?", (receipt_id,),
+        ).fetchone()
+    if not receipt:
+        return
+    if receipt["phase"] == "credited":
+        return send_menu(cid, f"تمت إضافة {usd_amount(receipt['cents'])} للإيصال #{receipt_id} سابقًا.", [])
+    if action != "credit-confirm":
+        if receipt["phase"] == "applying":
+            return wallet_credit_confirmation(cid, receipt_id, receipt["cid"], receipt["cents"], retry=True)
+        if action == "credit" and receipt["phase"] == "ready":
+            return wallet_credit_confirmation(cid, receipt_id, receipt["cid"], receipt["cents"])
+        prompt = telegram("sendMessage", chat_id=cid,
+                          text=f"رد على هذه الرسالة بالمبلغ بالدولار للإيصال #{receipt_id}. مثال: 6.50",
+                          reply_markup={"force_reply": True})
+        if isinstance(prompt, dict) and type(prompt.get("message_id")) is int:
+            with db() as connection:
+                connection.execute(
+                    "INSERT INTO receipt_wallet_credits(receipt_id,prompt_id,phase) VALUES (?,?,'entering') "
+                    "ON CONFLICT(receipt_id) DO UPDATE SET prompt_id=excluded.prompt_id, cents=NULL, phase='entering' "
+                    "WHERE receipt_wallet_credits.phase IN ('entering','ready')", (receipt_id, prompt["message_id"]),
+                )
+        return
+    cents = int(args[1])
+    with db() as connection:
+        changed = connection.execute(
+            "UPDATE receipt_wallet_credits SET phase='applying' "
+            "WHERE receipt_id=? AND cents=? AND phase IN ('ready','applying')", (receipt_id, cents),
+        ).rowcount
+    if not changed:
+        return
+    status, result = store_request("/internal/wallet/credit", {
+        "receipt_id": str(receipt_id), "telegram_id": str(receipt["cid"]), "cents": cents,
+    })
+    if status != 200:
+        return wallet_credit_confirmation(cid, receipt_id, receipt["cid"], cents, retry=True)
+    if type(result.get("balance_cents")) is not int or result.get("receipt_id") != str(receipt_id) or result.get("cents") != cents:
+        return wallet_credit_confirmation(cid, receipt_id, receipt["cid"], cents, retry=True)
+    with db() as connection:
+        connection.execute("UPDATE receipt_wallet_credits SET phase='credited' WHERE receipt_id=? AND cents=?",
+                           (receipt_id, cents))
+    text = f"تمت إضافة {usd_amount(cents)} لمحفظة العميل. الرصيد الآن {usd_amount(result['balance_cents'])}."
+    return send_menu(cid, text, [[button("↩️ صور التحويلات", callback_data="owner:receipts")]])
+
+
+def handle_wallet_credit_reply(cid, message, text):
+    reply = message.get("reply_to_message", {})
+    sender = reply.get("from", {})
+    if not BOT_USERNAME or not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
+        return False
+    with db() as connection:
+        row = connection.execute(
+            "SELECT c.receipt_id,r.cid FROM receipt_wallet_credits c JOIN external_receipts r ON c.receipt_id=r.id "
+            "WHERE c.prompt_id=? AND c.phase='entering'", (reply.get("message_id"),),
+        ).fetchone()
+        if not row:
+            return False
+        number = re.fullmatch(r"(\d{1,6})(?:[.٫](\d{1,2}))?", text)
+        cents = int(number[1]) * 100 + int((number[2] or "").ljust(2, "0")) if number else 0
+        if 1 <= cents <= 10_000_000:
+            updated = connection.execute(
+                "UPDATE receipt_wallet_credits SET cents=?,phase='ready' WHERE receipt_id=? AND prompt_id=? AND phase='entering'",
+                (cents, row["receipt_id"], reply["message_id"]),
+            ).rowcount
+        else:
+            updated = False
+    if updated:
+        wallet_credit_confirmation(cid, row["receipt_id"], row["cid"], cents)
+    elif not 1 <= cents <= 10_000_000:
+        send_menu(cid, "رد على رسالة المبلغ الأصلية برقم أكبر من صفر وبمنزلتين عشريتين كحد أقصى.", [])
+    return True
 
 
 def keyboard(cid):
@@ -1010,7 +1128,7 @@ def process_update(update):
         if command == "/admin":
             owner_panel(cid)
             return
-        if handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
+        if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
             return
         if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return
