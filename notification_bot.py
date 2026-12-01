@@ -637,6 +637,7 @@ def owner_panel(cid):
          button("🗒 الملاحظات", callback_data="owner:notes")],
         [button("📦 إضافة مخزون", callback_data="owner:inventory", style="success")],
         [button("➕ إضافة منتجات", web_app={"url": STORE_URL + "/admin"}, style="success")],
+        [button("🗂 إدارة منتجات الأقسام", callback_data="owner:manage-products", style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
          button("📂 تعديل الأسماء", callback_data="owner:sections:title")],
@@ -952,6 +953,19 @@ def owner_catalog_action(cid, value):
         return owner_notes(cid, actions[1:])
     if page == "inventory" or page.startswith("inventory-"):
         return inventory_action(cid, page, actions[1:])
+    if page == "manage-products":
+        if len(actions) == 1:
+            language, _ = preference(cid)
+            rows = [[button(category_title(key, ar, en, language, admin=True),
+                            callback_data="owner:manage-products:" + key)]
+                    for key, ar, en in FOX_CATEGORIES]
+            return send_menu(cid, "اختر القسم.", rows + [back])
+        key = actions[1]
+        if not any(key == category[0] for category in FOX_CATEGORIES):
+            return
+        return send_menu(cid, "إدارة القسم: " + key + "\nاختر إدارة المنتجات أو التصنيفات من لوحة المتجر.",
+                         [[button("إدارة المنتجات والتصنيفات", web_app={"url": STORE_URL + "/admin"}, style="success")],
+                          [button("↩️ الأقسام", callback_data="owner:manage-products")], back])
     if page == "orders":
         send_menu(cid, "حالات الطلب: بانتظار الدفع، ثم مدفوع، ثم تم التنفيذ بعد تسليم كل وحدات الطلب. منتجات البوت المعروضة هنا ما فيها تسليم تلقائي مربوط حاليًا.", [
             [button("صور التحويلات", callback_data="owner:receipts")],
