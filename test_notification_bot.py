@@ -97,10 +97,20 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("ChatGPT Plus · Apple Pay\n$5.49 · 🟢 Stock 14\n1 month · 29-day warranty",
                       send.call_args.kwargs["text"])
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([len(row) for row in rows], [2])
-        self.assertEqual(rows[0][0]["callback_data"], "ramzoon:home")
-        self.assertEqual(rows[0][1]["web_app"]["url"], "https://store.example/?product=gpt")
-        self.assertEqual(rows[0][1]["style"], "primary")
+        self.assertEqual([len(row) for row in rows], [1, 2])
+        self.assertEqual(rows[0][0], {"text": "GPT GO 3M (W49H) · $2.50",
+                                     "callback_data": n.SHOW_CHATGPT_GO, "style": "danger"})
+        self.assertEqual(rows[1][0]["callback_data"], "ramzoon:home")
+        self.assertEqual(rows[1][1]["web_app"]["url"], "https://store.example/?product=gpt")
+        self.assertEqual(rows[1][1]["style"], "primary")
+
+    def test_chatgpt_go_shows_out_of_stock_with_only_a_back_button(self):
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": {"id": "callback", "from": {"id": 12},
+                                                 "data": n.SHOW_CHATGPT_GO}})
+        self.assertEqual(send.call_args.kwargs["text"], "GPT GO 3M (W49H)\n$2.50 · 🔴 نفدت الكمية")
+        rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual(rows, [[{"text": "↩️ رجوع", "callback_data": n.CHATGPT_CATEGORY}]])
 
     def test_apple_pay_stock_indicator_is_red_when_out_of_stock(self):
         with patch.object(n, "TELEGRAM_APPLE_PAY_STOCK", 0), patch.object(n, "telegram") as send:

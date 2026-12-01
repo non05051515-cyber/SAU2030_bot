@@ -35,6 +35,9 @@ FOX_CATEGORIES = (
 CATEGORY_PREFIX = "ramzoon:category:"
 SHOW_PRODUCT = "ramzoon:applepay"
 SHOW_TELEGRAM_APPLE_PAY = "ramzoon:applepay-29"
+SHOW_CHATGPT_GO = "ramzoon:chatgpt-go-3m"
+CHATGPT_GO_TITLE = "GPT GO 3M (W49H)"
+CHATGPT_GO_PRICE = "$2.50"
 TELEGRAM_APPLE_PAY_TITLE = "ChatGPT Plus · Apple Pay"
 TELEGRAM_APPLE_PAY_PRICE = "$5.49"
 TELEGRAM_APPLE_PAY_STOCK = 14
@@ -427,13 +430,24 @@ def show_telegram_apple_pay(cid, language):
                       f"Stock {TELEGRAM_APPLE_PAY_STOCK}")
     stock_indicator = "🟢" if TELEGRAM_APPLE_PAY_STOCK > 0 else "🔴"
     terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
-    rows = [[
-        button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home"),
-        button(localized(language, "فتح في الميني آب", "Open in Mini App"),
-               web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
-    ]]
+    rows = [
+        [button(f"{CHATGPT_GO_TITLE} · {CHATGPT_GO_PRICE}",
+                callback_data=SHOW_CHATGPT_GO, style="danger")],
+        [
+            button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home"),
+            button(localized(language, "فتح في الميني آب", "Open in Mini App"),
+                   web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
+        ],
+    ]
     text = f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock_indicator} {stock}\n{terms}"
     return send_menu(cid, text, rows)
+
+
+def show_chatgpt_go(cid, language):
+    status = localized(language, "نفدت الكمية", "Out of stock")
+    text = f"{CHATGPT_GO_TITLE}\n{CHATGPT_GO_PRICE} · 🔴 {status}"
+    back = button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CHATGPT_CATEGORY)
+    return send_menu(cid, text, [[back]])
 
 
 def show_apple_pay(cid, language):
@@ -535,6 +549,8 @@ def process_update(update):
                 show_apple_pay(cid, language)
             elif value == SHOW_TELEGRAM_APPLE_PAY:
                 show_telegram_apple_pay(cid, language)
+            elif value == SHOW_CHATGPT_GO:
+                show_chatgpt_go(cid, language)
             elif value.startswith(CONFIRM_ORDER):
                 confirm_order(cid, language, callback, value)
             elif value == "ramzoon:home":
