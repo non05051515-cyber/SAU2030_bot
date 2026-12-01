@@ -97,12 +97,24 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("ChatGPT Plus · Apple Pay\n$5.49 · 🟢 Stock 14\n1 month · 29-day warranty",
                       send.call_args.kwargs["text"])
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([len(row) for row in rows], [1, 2])
-        self.assertEqual(rows[0][0], {"text": "GPT GO 3M (W49H) · $2.50",
+        self.assertEqual([len(row) for row in rows], [1, 1, 2])
+        self.assertEqual(rows[0][0], {"text": "ChatGPT Plus · Apple Pay · $5.49",
+                                     "callback_data": n.SHOW_TELEGRAM_APPLE_PAY, "style": "success"})
+        self.assertEqual(rows[1][0], {"text": "GPT GO 3M (W49H) · $2.50",
                                      "callback_data": n.SHOW_CHATGPT_GO, "style": "danger"})
-        self.assertEqual(rows[1][0]["callback_data"], "ramzoon:home")
-        self.assertEqual(rows[1][1]["web_app"]["url"], "https://store.example/?product=gpt")
-        self.assertEqual(rows[1][1]["style"], "primary")
+        self.assertEqual(rows[2][0]["callback_data"], "ramzoon:home")
+        self.assertEqual(rows[2][1]["web_app"]["url"], "https://store.example/?product=gpt")
+        self.assertEqual(rows[2][1]["style"], "primary")
+
+    def test_apple_pay_button_opens_details_and_returns_to_chatgpt(self):
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": {"id": "callback", "from": {"id": 12},
+                                                 "data": n.SHOW_TELEGRAM_APPLE_PAY}})
+        self.assertIn("ChatGPT Plus · Apple Pay", send.call_args.kwargs["text"])
+        rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual([len(row) for row in rows], [2])
+        self.assertEqual(rows[0][0]["callback_data"], n.CHATGPT_CATEGORY)
+        self.assertEqual(rows[0][1]["web_app"]["url"], "https://store.example/?product=gpt")
 
     def test_chatgpt_go_shows_out_of_stock_with_only_a_back_button(self):
         with patch.object(n, "telegram") as send:

@@ -411,7 +411,7 @@ def category_rows(language, key, catalog):
 
 def show_category(cid, language, key):
     if key == "chatgpt":
-        return show_telegram_apple_pay(cid, language)
+        return show_telegram_apple_pay(cid, language, show_products=True)
     for category, ar, en in FOX_CATEGORIES:
         if category != key:
             continue
@@ -425,20 +425,26 @@ def show_category(cid, language, key):
     return welcome(cid)
 
 
-def show_telegram_apple_pay(cid, language):
+def show_telegram_apple_pay(cid, language, *, show_products=False):
     stock = localized(language, f"الكمية {TELEGRAM_APPLE_PAY_STOCK}",
                       f"Stock {TELEGRAM_APPLE_PAY_STOCK}")
     stock_indicator = "🟢" if TELEGRAM_APPLE_PAY_STOCK > 0 else "🔴"
     terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
-    rows = [
-        [button(f"{CHATGPT_GO_TITLE} · {CHATGPT_GO_PRICE}",
-                callback_data=SHOW_CHATGPT_GO, style="danger")],
-        [
-            button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home"),
-            button(localized(language, "فتح في الميني آب", "Open in Mini App"),
-                   web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
-        ],
-    ]
+    rows = []
+    if show_products:
+        apple_pay_style = "success" if TELEGRAM_APPLE_PAY_STOCK > 0 else "danger"
+        rows.extend([
+            [button(f"{TELEGRAM_APPLE_PAY_TITLE} · {TELEGRAM_APPLE_PAY_PRICE}",
+                    callback_data=SHOW_TELEGRAM_APPLE_PAY, style=apple_pay_style)],
+            [button(f"{CHATGPT_GO_TITLE} · {CHATGPT_GO_PRICE}",
+                    callback_data=SHOW_CHATGPT_GO, style="danger")],
+        ])
+    back_target = "ramzoon:home" if show_products else CHATGPT_CATEGORY
+    rows.append([
+        button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=back_target),
+        button(localized(language, "فتح في الميني آب", "Open in Mini App"),
+               web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
+    ])
     text = f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock_indicator} {stock}\n{terms}"
     return send_menu(cid, text, rows)
 
