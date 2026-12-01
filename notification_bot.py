@@ -13,6 +13,16 @@ import uuid
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import NamedTuple
+
+
+class OwnerProduct(NamedTuple):
+    title: str
+    price: str
+    action: str
+    category: str
+    stock: int
+    short_title: str = ""
 
 DATA = Path(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "/data"))
 DATABASE = DATA / "soqid-notifications.sqlite3"
@@ -36,14 +46,19 @@ CATEGORY_PREFIX = "ramzoon:category:"
 SHOW_PRODUCT = "ramzoon:applepay"
 SHOW_TELEGRAM_APPLE_PAY = "ramzoon:applepay-29"
 SHOW_CHATGPT_GO = "ramzoon:chatgpt-go-3m"
+OWNER_PRODUCT_PREFIX = "ramzoon:product:"
 CHATGPT_GO_TITLE = "GPT GO 3M (W49H)"
 CHATGPT_GO_PRICE = "$2.50"
 TELEGRAM_APPLE_PAY_TITLE = "ChatGPT Plus · Apple Pay"
 TELEGRAM_APPLE_PAY_PRICE = "$5.49"
-TELEGRAM_APPLE_PAY_STOCK = 14
 OWNER_PRODUCTS = {
-    "apple": (TELEGRAM_APPLE_PAY_TITLE, TELEGRAM_APPLE_PAY_PRICE, SHOW_TELEGRAM_APPLE_PAY),
-    "go": (CHATGPT_GO_TITLE, CHATGPT_GO_PRICE, SHOW_CHATGPT_GO),
+    "apple": OwnerProduct(TELEGRAM_APPLE_PAY_TITLE, TELEGRAM_APPLE_PAY_PRICE, SHOW_TELEGRAM_APPLE_PAY, "chatgpt", 14),
+    "go": OwnerProduct(CHATGPT_GO_TITLE, CHATGPT_GO_PRICE, SHOW_CHATGPT_GO, "chatgpt", 0),
+    "canva-admin": OwnerProduct("Canva Edu Pro Admin Panel · 500 seats", "$4.99",
+                                OWNER_PRODUCT_PREFIX + "canva-admin", "canva", 0, "Canva Admin · 500 seats"),
+    "canva-1y": OwnerProduct("Canva Edu Pro 1Y", "$0.35", OWNER_PRODUCT_PREFIX + "canva-1y", "canva", 19),
+    "canva-3y": OwnerProduct("Canva Edu Pro 3Y (like pro 99%)", "$1.99",
+                             OWNER_PRODUCT_PREFIX + "canva-3y", "canva", 12, "Canva Edu Pro 3Y"),
 }
 OWNER_PREFIX = "owner:"
 CONFIRM_ORDER = "ramzoon:order:"
@@ -258,7 +273,7 @@ def icon_reply_key(reply):
     # Recognize prompts sent by older releases before their message ID was saved.
     legacy_labels = {
         **{key: f"قسم {ar}" for key, ar, _ in FOX_CATEGORIES},
-        **{key: product[0] for key, product in OWNER_PRODUCTS.items()},
+        **{key: product.title for key, product in OWNER_PRODUCTS.items()},
         **SYSTEM_ICON_LABELS,
     }
     return next((key for key, label in legacy_labels.items() if reply.get("text") == BOT_ICON_PROMPT.format(label)), None)
@@ -371,12 +386,18 @@ def category_title(key, ar, en, language, *, admin=False):
     return catalog_title("title", key, language, localized(language, ar, en), admin)
 
 
-def product_title(key, language, *, admin=False):
-    return catalog_title("product-title", key, language, OWNER_PRODUCTS[key][0], admin)
+def product_title(key, language, *, admin=False, shortened=False):
+    product = OWNER_PRODUCTS[key]
+    fallback = (product.short_title or product.title) if shortened else product.title
+    return catalog_title("product-title", key, language, fallback, admin)
+
+
+def owner_products_in(category):
+    return [key for key, product in OWNER_PRODUCTS.items() if product.category == category]
 
 
 def owner_stock(product):
-    baseline = TELEGRAM_APPLE_PAY_STOCK if product == "apple" else 0
+    baseline = OWNER_PRODUCTS[product].stock
     return int(owner_setting(f"stock:{product}", str(baseline)))
 
 
@@ -400,13 +421,13 @@ def owner_panel(cid):
 
 def owner_edit_prompt(setting, language, item):
     if setting == "stock" and item in OWNER_PRODUCTS:
-        title = OWNER_PRODUCTS[item][0]
+        title = OWNER_PRODUCTS[item].title
         return f"مخزون «{title}»\nأرسل إجمالي الكمية المتوفرة للبيع. أرسل 0 إذا نفدت."
     language_label = localized(language, "العربية", "English")
     if setting == "desc" and item in OWNER_PRODUCTS:
-        return f"وصف «{OWNER_PRODUCTS[item][0]}» ({language_label})\nأرسل الوصف الجديد (حتى 500 حرف). أرسل /reset لمسح الوصف."
+        return f"وصف «{OWNER_PRODUCTS[item].title}» ({language_label})\nأرسل الوصف الجديد (حتى 500 حرف). أرسل /reset لمسح الوصف."
     if setting == "product-title" and item in OWNER_PRODUCTS:
-        return f"اسم منتج «{OWNER_PRODUCTS[item][0]}» ({language_label})\nأرسل الاسم الجديد (حتى 40 حرفًا). أرسل /reset لإرجاع الاسم الأصلي."
+        return f"اسم منتج «{OWNER_PRODUCTS[item].title}» ({language_label})\nأرسل الاسم الجديد (حتى 40 حرفًا). أرسل /reset لإرجاع الاسم الأصلي."
     if setting == "title":
         for key, ar, en in FOX_CATEGORIES:
             if key == item:
@@ -435,17 +456,18 @@ def owner_catalog_action(cid, value):
         if not any(key == category[0] for category in FOX_CATEGORIES):
             return
         back = [button("↩️ الأقسام", callback_data=f"owner:sections:{setting}")]
+        products = owner_products_in(key)
         if setting == "title":
             rows = owner_language_rows(setting, key)
-            if key == "chatgpt":
-                rows.append([button("أسماء المنتجات", callback_data="owner:category:product-title:chatgpt")])
+            if products:
+                rows.append([button("أسماء المنتجات", callback_data=f"owner:category:product-title:{key}")])
         elif setting in ("stock", "desc", "product-title"):
-            if key != "chatgpt":
+            if not products:
                 send_menu(cid, "ما فيه منتجات في هذا القسم تُدار من داخل البوت حاليًا.", [back])
                 return
             rows = []
             language, _ = preference(cid)
-            for product in OWNER_PRODUCTS:
+            for product in products:
                 title = product_title(product, language, admin=True)
                 if setting == "stock":
                     action = f"owner:edit:stock:ar:{product}"
@@ -459,7 +481,8 @@ def owner_catalog_action(cid, value):
         return
     if page in ("desc", "product-title") and len(actions) == 2 and actions[1] in OWNER_PRODUCTS:
         rows = owner_language_rows(page, actions[1])
-        rows.append([button("↩️ المنتجات", callback_data=f"owner:category:{page}:chatgpt")])
+        category = OWNER_PRODUCTS[actions[1]].category
+        rows.append([button("↩️ المنتجات", callback_data=f"owner:category:{page}:{category}")])
         send_menu(cid, "اختر لغة الوصف." if page == "desc" else "اختر لغة الاسم.", rows)
         return
     if page == "edit" and len(actions) == 4 and actions[2] in ("ar", "en"):
@@ -611,14 +634,36 @@ def category_rows(language, key, catalog):
     return rows
 
 
+def owner_product_rows(category, language):
+    icons = bot_icons()
+    rows = []
+    for key in owner_products_in(category):
+        product = OWNER_PRODUCTS[key]
+        title = product_title(key, language, shortened=True)
+        item = button(f"{title} · {product.price}", callback_data=product.action,
+                      style="success" if owner_stock(key) else "danger")
+        if key in icons:
+            item["icon_custom_emoji_id"] = icons[key]
+        rows.append([item])
+    return rows
+
+
 def show_category(cid, language, key):
     if key == "chatgpt":
         return show_telegram_apple_pay(cid, language, show_products=True)
     for category, ar, en in FOX_CATEGORIES:
         if category != key:
             continue
-        status, catalog = store_request("/api/catalog")
         title = category_title(key, ar, en, language)
+        if owner_products_in(key):
+            rows = owner_product_rows(key, language)
+            rows.append([
+                button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home"),
+                button(localized(language, "عرض القسم في الميني آب", "View category in Mini App"),
+                       web_app={"url": store_link(category=key)}, style="primary"),
+            ])
+            return send_menu(cid, title, rows)
+        status, catalog = store_request("/api/catalog")
         if status != 200:
             title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
         elif not any(product.get("category") == key for product in catalog.get("products", {}).values()):
@@ -631,16 +676,7 @@ def show_telegram_apple_pay(cid, language, *, show_products=False):
     quantity = owner_stock("apple")
     status = stock_line(language, quantity) if quantity else localized(language, "🔴 الكمية 0", "🔴 Stock 0")
     terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
-    rows = []
-    if show_products:
-        icons = bot_icons()
-        for key, (_, price, action) in OWNER_PRODUCTS.items():
-            product_stock = quantity if key == "apple" else owner_stock(key)
-            item = button(f"{product_title(key, language)} · {price}", callback_data=action,
-                          style="success" if product_stock else "danger")
-            if key in icons:
-                item["icon_custom_emoji_id"] = icons[key]
-            rows.append([item])
+    rows = owner_product_rows("chatgpt", language) if show_products else []
     back_target = "ramzoon:home" if show_products else CHATGPT_CATEGORY
     rows.append([
         button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=back_target),
@@ -655,11 +691,17 @@ def show_telegram_apple_pay(cid, language, *, show_products=False):
 
 
 def show_chatgpt_go(cid, language):
-    text = f"{product_title('go', language)}\n{CHATGPT_GO_PRICE} · {stock_line(language, owner_stock('go'))}"
-    description = owner_setting(f"desc:{language}:go")
+    return show_owner_product(cid, language, "go")
+
+
+def show_owner_product(cid, language, key):
+    product = OWNER_PRODUCTS[key]
+    text = f"{product_title(key, language)}\n{product.price} · {stock_line(language, owner_stock(key))}"
+    description = owner_setting(f"desc:{language}:{key}")
     if description:
         text += "\n\n" + description
-    back = button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CHATGPT_CATEGORY)
+    category_action = CHATGPT_CATEGORY if product.category == "chatgpt" else CATEGORY_PREFIX + product.category
+    back = button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=category_action)
     return send_menu(cid, text, [[back]])
 
 
@@ -774,6 +816,11 @@ def process_update(update):
                 show_telegram_apple_pay(cid, language)
             elif value == SHOW_CHATGPT_GO:
                 show_chatgpt_go(cid, language)
+            elif value.startswith(OWNER_PRODUCT_PREFIX):
+                key = value.removeprefix(OWNER_PRODUCT_PREFIX)
+                product = OWNER_PRODUCTS.get(key)
+                if product and product.action == value:
+                    show_owner_product(cid, language, key)
             elif value.startswith(CONFIRM_ORDER):
                 confirm_order(cid, language, callback, value)
             elif value == "ramzoon:home":

@@ -125,8 +125,29 @@ class NotificationTests(unittest.TestCase):
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
         self.assertEqual(rows, [[{"text": "↩️ رجوع", "callback_data": n.CHATGPT_CATEGORY}]])
 
+    def test_canva_products_show_prices_stock_and_category_navigation(self):
+        with patch.object(n, "telegram") as send, patch.object(n, "store_request") as request:
+            n.show_category(11, "en", "canva")
+            products = [row[0] for row in send.call_args.kwargs["reply_markup"]["inline_keyboard"][:3]]
+            self.assertEqual([item["style"] for item in products], ["danger", "success", "success"])
+            self.assertEqual([item["text"].rsplit(" · ", 1)[1] for item in products], ["$4.99", "$0.35", "$1.99"])
+            for item, stock in zip(products, ("Out of stock", "Stock 19", "Stock 12")):
+                n.process_update({"callback_query": {"id": "canva", "from": {"id": 11},
+                                                     "data": item["callback_data"]}})
+                self.assertIn(stock, send.call_args.kwargs["text"])
+                rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+                self.assertEqual(rows[0][0]["callback_data"], n.CATEGORY_PREFIX + "canva")
+            request.assert_not_called()
+
+    def test_canva_stock_menu_only_lists_canva_products(self):
+        with patch.object(n, "telegram") as send:
+            n.owner_catalog_action(n.ADMIN_ID, "owner:category:stock:canva")
+        rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual([row[0]["callback_data"] for row in rows[:-1]],
+                         ["owner:edit:stock:ar:canva-admin", "owner:edit:stock:ar:canva-1y", "owner:edit:stock:ar:canva-3y"])
+
     def test_apple_pay_stock_indicator_is_red_when_out_of_stock(self):
-        with patch.object(n, "TELEGRAM_APPLE_PAY_STOCK", 0), patch.object(n, "telegram") as send:
+        with patch.object(n, "owner_stock", return_value=0), patch.object(n, "telegram") as send:
             n.show_telegram_apple_pay(12, "ar")
         self.assertIn("🔴 الكمية 0", send.call_args.kwargs["text"])
 
@@ -179,7 +200,7 @@ class NotificationTests(unittest.TestCase):
                 prompt = n.owner_edit_prompt(setting, "en", item)
                 reply = {"from": {"is_bot": True, "username": "SAU2030_bot"}, "text": prompt}
                 self.assertTrue(n.handle_owner_edit_reply(n.ADMIN_ID, {"reply_to_message": reply}, name))
-            with patch.dict(n.OWNER_PRODUCTS, {"new": ("New product", "$1.00", "ramzoon:new")}):
+            with patch.dict(n.OWNER_PRODUCTS, {"new": n.OwnerProduct("New product", "$1.00", "ramzoon:new", "chatgpt", 0)}):
                 n.icon_panel(n.ADMIN_ID)
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             labels = {item["callback_data"]: item["text"] for row in rows for item in row}
