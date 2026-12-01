@@ -34,6 +34,10 @@ FOX_CATEGORIES = (
 )
 CATEGORY_PREFIX = "ramzoon:category:"
 SHOW_PRODUCT = "ramzoon:applepay"
+SHOW_TELEGRAM_APPLE_PAY = "ramzoon:applepay-29"
+TELEGRAM_APPLE_PAY_TITLE = "ChatGPT Plus · Apple Pay"
+TELEGRAM_APPLE_PAY_PRICE = "$5.49"
+TELEGRAM_APPLE_PAY_STOCK = 14
 CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
@@ -406,6 +410,8 @@ def category_rows(language, key, catalog):
             rows.append([current])
         rows.append([button(localized(language, "المنتج في الميني آب", "Product in Mini App"),
                             web_app={"url": store_link(APPLE_PAY_PRODUCT)})])
+        rows.append([button(f"{TELEGRAM_APPLE_PAY_TITLE} · {TELEGRAM_APPLE_PAY_PRICE}",
+                            callback_data=SHOW_TELEGRAM_APPLE_PAY)])
     elif any(category["id"] == key for category in catalog.get("categories", [])):
         rows.append([button(localized(language, "عرض القسم في الميني آب", "View category in Mini App"),
                             web_app={"url": store_link(category=key)})])
@@ -422,12 +428,29 @@ def show_category(cid, language, key):
         status, catalog = store_request("/api/catalog")
         title = localized(language, ar, en)
         product_category = "gpt" if key == "chatgpt" else key
-        if status != 200:
+        if key == "chatgpt":
+            title += "\n\n" + telegram_apple_pay_summary(language)
+        elif status != 200:
             title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
         elif not any(product.get("category") == product_category for product in catalog.get("products", {}).values()):
             title += "\n\n" + localized(language, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
         return send_menu(cid, title, category_rows(language, key, catalog))
     return welcome(cid)
+
+
+def telegram_apple_pay_summary(language):
+    stock = localized(language, f"الكمية {TELEGRAM_APPLE_PAY_STOCK}",
+                      f"Stock {TELEGRAM_APPLE_PAY_STOCK}")
+    return f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock}"
+
+
+def show_telegram_apple_pay(cid, language):
+    terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
+    rows = [
+        [button(localized(language, "فتح المتجر", "Open store"), web_app={"url": store_link()})],
+        [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CHATGPT_CATEGORY)],
+    ]
+    return send_menu(cid, f"{telegram_apple_pay_summary(language)}\n{terms}", rows)
 
 
 def show_apple_pay(cid, language):
@@ -527,6 +550,8 @@ def process_update(update):
                 show_category(cid, language, value.removeprefix(CATEGORY_PREFIX))
             elif value == SHOW_PRODUCT:
                 show_apple_pay(cid, language)
+            elif value == SHOW_TELEGRAM_APPLE_PAY:
+                show_telegram_apple_pay(cid, language)
             elif value.startswith(CONFIRM_ORDER):
                 confirm_order(cid, language, callback, value)
             elif value == "ramzoon:home":
