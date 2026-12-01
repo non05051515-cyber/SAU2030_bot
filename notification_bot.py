@@ -63,6 +63,15 @@ OWNER_PRODUCTS = {
 OWNER_PREFIX = "owner:"
 CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
+EXTERNAL_PAYMENT_PAGE = "https://ai-digital-payments.velvetyguppy1.chatgpt.site/"
+EXTERNAL_PAYMENT_MENU = "ramzoon:external-payments"
+EXTERNAL_PAYMENT_METHODS = (
+    ("pay-binance", "Binance Pay", "🟡"),
+    ("pay-bybit", "Bybit", "🟠"),
+    ("pay-bep", "USDT · BEP-20", "🟨"),
+    ("pay-tron", "USDT · TRC-20", "🔺"),
+    ("pay-ton", "USDT · TON", "💎"),
+)
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
 
 
@@ -197,6 +206,8 @@ SYSTEM_ICON_LABELS = {
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
     "language": "اللغة",
+    "external-payments": "طرق الدفع الخارجية",
+    **{key: name for key, name, _ in EXTERNAL_PAYMENT_METHODS},
 }
 BOT_ICON_PREFIX = "bot-icons:"
 ICON_PROMPT_PREFIX = "icon-prompt:"
@@ -227,7 +238,7 @@ def icon_panel(cid):
         for key, label in icon_labels(language).items()
     ]
     rows.append([button("↩️ لوحة التحكم", callback_data="admin")])
-    send_menu(cid, "اختر القسم أو المنتج اللي تبي تغيّر أيقونته.", rows)
+    send_menu(cid, "اختر الزر اللي تبي تغيّر أيقونته.", rows)
 
 
 def handle_icon_callback(callback, cid, value):
@@ -538,6 +549,23 @@ def handle_owner_edit_reply(cid, message, text):
     return True
 
 
+def external_payments_menu(cid, language):
+    icons = bot_icons()
+    rows = []
+    for key, name, fallback in EXTERNAL_PAYMENT_METHODS:
+        item = button(name if key in icons else f"{fallback} {name}", url=f"{EXTERNAL_PAYMENT_PAGE}#{key}")
+        if key in icons:
+            item["icon_custom_emoji_id"] = icons[key]
+        rows.append([item])
+    rows.append([button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home")])
+    text = localized(
+        language,
+        "طرق الدفع الخارجية\nاختر طريقة لعرض بيانات الاستلام في الموقع الخارجي. التحويل ما يضيف رصيد تلقائيًا.",
+        "External payment methods\nChoose a method to view payment details on the website. Transfers do not automatically credit your balance.",
+    )
+    return send_menu(cid, text, rows)
+
+
 def keyboard(cid):
     language, enabled = preference(cid)
     english = language == "en"
@@ -561,7 +589,10 @@ def keyboard(cid):
         localized(language, "🔔 تفعيل الإشعارات", "🔔 Enable notifications"),
         callback_data="notifications:off" if enabled else "notifications:on")
     language_button = button("🌐 العربية" if english else "🌐 English", callback_data="notifications:language")
-    for item, key in ((store, "store"), (notification, "disable" if enabled else "enable"), (language_button, "language")):
+    external_payments = button(localized(language, "🌐 طرق الدفع الخارجية", "🌐 External payment methods"),
+                               callback_data=EXTERNAL_PAYMENT_MENU)
+    for item, key in ((store, "store"), (notification, "disable" if enabled else "enable"),
+                      (language_button, "language"), (external_payments, "external-payments")):
         if key in overrides:
             item["text"] = item["text"].split(" ", 1)[1]
             item["icon_custom_emoji_id"] = overrides[key]
@@ -570,6 +601,7 @@ def keyboard(cid):
          button(localized(language, "🧾 طلباتي", "🧾 My orders"), web_app={"url": store_link(view="orders")})],
         [button(localized(language, "➕ شحن الرصيد", "➕ Top up"), web_app={"url": store_link(view="wallet")}, style="success"),
          button(localized(language, "💬 الدعم", "💬 Support"), url=SUPPORT_URL)],
+        [external_payments],
         [language_button],
         [store],
         [notification],
@@ -808,6 +840,8 @@ def process_update(update):
             telegram("answerCallbackQuery", callback_query_id=callback["id"])
             if value == CHATGPT_CATEGORY:
                 show_category(cid, language, "chatgpt")
+            elif value == EXTERNAL_PAYMENT_MENU:
+                external_payments_menu(cid, language)
             elif value.startswith(CATEGORY_PREFIX):
                 show_category(cid, language, value.removeprefix(CATEGORY_PREFIX))
             elif value == SHOW_PRODUCT:
