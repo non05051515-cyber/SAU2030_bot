@@ -1460,17 +1460,18 @@ def keyboard(cid):
     return {"inline_keyboard": rows}
 
 
+WELCOME_NAMES = {}
+
 def welcome(cid, *, include_greeting=True):
     language, _ = preference(cid)
-    text = localized(language,
-        "👋 يا هلا بك في رمزون!\n\nاختر قسمًا لتصفح المنتجات، أو افتح متجر رمزون.",
-        "👋 Welcome to Ramzoon!\n\nChoose a category to browse products, or open the Ramzoon store.")
-    if not include_greeting:
-        text = localized(language, "اختر قسمًا لتصفح المنتجات، أو افتح موقع الميني.",
-                         "Choose a category to browse products, or open the Mini App.")
-    if os.getenv("DISABLE_MINI_APP", "0") == "1":
-        text = localized(language, "اختر قسمًا لتصفح المنتجات.", "Choose a category to browse products.")
+    name = WELCOME_NAMES.get(cid, "")
+    greeting = localized(language, f"👋 أهلًا وسهلًا بك، {name}!" if name else "👋 أهلًا وسهلًا بك!", f"👋 Welcome, {name}!" if name else "👋 Welcome!")
+    text = greeting + "\n\n" + localized(language,
+        "مرحبًا بك في AI Digital. اختر القسم المناسب لتصفح المنتجات.\n\n🎧 الدعم الفني:",
+        "Welcome to AI Digital. Choose a category to browse products.\n\n🎧 Customer support:")
+    text += "\n@SAAI2030\n@SAAID2030"
     send_menu(cid, text, keyboard(cid)["inline_keyboard"])
+
 
 
 def send_start_keyboard(cid, language, *, text=None):
@@ -1850,6 +1851,7 @@ def process_update(update):
         cid = callback.get("from", {}).get("id")
         if not isinstance(cid, int) or cid <= 0:
             return
+        WELCOME_NAMES[cid] = str(callback.get("from", {}).get("first_name") or "")[:128]
         value = callback.get("data", "")
         if value.startswith("offers:"):
             offer_campaigns.public_callback(sys.modules[__name__], callback, cid)
@@ -1941,6 +1943,7 @@ def process_update(update):
     if message.get("chat", {}).get("type") != "private":
         return
     cid = message["chat"]["id"]
+    WELCOME_NAMES[cid] = str(message.get("from", {}).get("first_name") or message["chat"].get("first_name") or "")[:128]
     text = str(message.get("text", "")).strip()
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
     record_message_activity(message, command)
