@@ -140,6 +140,40 @@ class NotificationTests(unittest.TestCase):
             self.assertEqual(send.call_args.args[0], "sendPhoto")
             self.assertEqual(send.call_args.kwargs["photo"], "receipt")
 
+    def test_owner_credits_the_receipt_customer_once_after_confirmation(self):
+        owner = {"id": n.ADMIN_ID}
+        owner_chat = {"type": "private", "id": n.ADMIN_ID}
+        customer = {"id": 12}
+        with patch.object(n, "BOT_USERNAME", "SAU2030_bot"), patch.object(n, "telegram") as send, patch.object(n, "store_request") as api:
+            n.prompt_receipt(12, "ar", "pay-binance")
+            n.handle_external_receipt(12, {"message_id": 9, "from": customer, "photo": [{"file_id": "receipt"}]})
+            self.assertTrue(n.deliver_receipt_alert())
+            self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "owner:credit:1")
+            def click(value):
+                n.process_update({"callback_query": {"id": "credit", "from": owner, "data": value,
+                                                     "message": {"chat": owner_chat}}})
+            send.return_value = {"message_id": 80}
+            click("owner:credit:1")
+            n.process_update({"message": {"message_id": 81, "from": owner, "chat": owner_chat, "text": "٦٫٥٠",
+                                          "reply_to_message": {"message_id": 80, "from": {"is_bot": True, "username": "SAU2030_bot"}}}})
+            confirmation = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+            self.assertEqual(confirmation, "owner:credit-confirm:1:650")
+            api.assert_not_called()
+            api.return_value = 200, {"receipt_id": "1", "cents": 650, "balance_cents": 850}
+            click(confirmation)
+            self.assertIn("$8.50", send.call_args.kwargs["text"])
+            click(confirmation)
+            api.assert_called_once_with("/internal/wallet/credit", {"receipt_id": "1", "telegram_id": "12", "cents": 650})
+
+    def test_unconfirmed_or_non_owner_credit_cant_call_the_wallet(self):
+        with patch.object(n, "telegram") as send, patch.object(n, "store_request") as api:
+            n.prompt_receipt(12, "ar", "pay-tron")
+            n.handle_external_receipt(12, {"message_id": 9, "from": {"id": 12}, "photo": [{"file_id": "receipt"}]})
+            for cid in (12, n.ADMIN_ID):
+                n.process_update({"callback_query": {"id": "credit", "from": {"id": cid}, "data": "owner:credit-confirm:1:650",
+                                                     "message": {"chat": {"id": cid, "type": "private"}}}})
+            api.assert_not_called()
+
     def test_fox_category_grid_and_owner_panel(self):
         rows = n.keyboard(11)["inline_keyboard"]
         self.assertEqual([button["text"] for button in rows[0]], ["ChatGPT", "Gemini", "Canva"])
