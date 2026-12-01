@@ -1567,6 +1567,8 @@ def show_catalog_product(cid, language, token):
                         web_app={"url": store_link(pid)}, style="primary")],
                 [button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)],
                 [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CATEGORY_PREFIX + product["category"])]]
+        if product.get("stock", 0) > 0 and not product.get("stock_pending"):
+            rows.insert(0, [button(localized(language, "🛒 شراء الآن عبر الدعم", "🛒 Buy via support"), url=SUPPORT_URL, style="success")])
         return send_menu(cid, text, rows)
     return welcome(cid)
 
@@ -1607,6 +1609,8 @@ def show_telegram_apple_pay(cid, language, *, show_products=False):
                web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
     ])
     text = f"{product_title('apple', language)}\n{TELEGRAM_APPLE_PAY_PRICE} · {status}\n{terms}"
+    if not show_products and quantity > 0:
+        rows.insert(0, [button(localized(language, "🛒 شراء الآن عبر الدعم", "🛒 Buy via support"), url=SUPPORT_URL, style="success")])
     description = owner_setting(f"desc:{language}:apple")
     if description:
         text += "\n\n" + description
@@ -1625,7 +1629,7 @@ def show_owner_product(cid, language, key):
         text += "\n\n" + description
     category_action = CHATGPT_CATEGORY if product.category == "chatgpt" else CATEGORY_PREFIX + product.category
     back = button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=category_action)
-    return send_menu(cid, text, [[back]])
+    return send_menu(cid, text, ([[button(localized(language, "🛒 شراء الآن عبر الدعم", "🛒 Buy via support"), url=SUPPORT_URL, style="success")]] if owner_stock(key) > 0 else []) + [[back]])
 
 
 def show_apple_pay(cid, language):
