@@ -277,6 +277,10 @@ SYSTEM_ICON_LABELS = {
     "disable": "إيقاف الإشعارات",
     "language": "اللغة",
     "external-payments": "طرق الدفع الخارجية",
+    "wallet": "المحفظة",
+    "orders": "طلباتي",
+    "topup": "شحن الرصيد",
+    "support": "الدعم",
     **{key: name for key, name, _ in EXTERNAL_PAYMENT_METHODS},
 }
 BOT_ICON_PREFIX = "bot-icons:"
@@ -1142,11 +1146,18 @@ def keyboard(cid):
         if key in overrides:
             item["text"] = item["text"].split(" ", 1)[1]
             item["icon_custom_emoji_id"] = overrides[key]
+    wallet = button(localized(language, "المحفظة", "Wallet"),
+                    web_app={"url": store_link(view="wallet")}, style="primary")
+    orders = button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")})
+    topup = button(localized(language, "شحن الرصيد", "Top up"),
+                   callback_data=EXTERNAL_PAYMENT_MENU, style="success")
+    support = button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)
+    for item, key in ((wallet, "wallet"), (orders, "orders"), (topup, "topup"), (support, "support")):
+        if key in overrides:
+            item["icon_custom_emoji_id"] = overrides[key]
     rows.extend([
-        [button(localized(language, "💳 المحفظة", "💳 Wallet"), web_app={"url": store_link(view="wallet")}, style="primary"),
-         button(localized(language, "🧾 طلباتي", "🧾 My orders"), web_app={"url": store_link(view="orders")})],
-        [button(localized(language, "➕ شحن الرصيد", "➕ Top up"), callback_data=EXTERNAL_PAYMENT_MENU, style="success"),
-         button(localized(language, "💬 الدعم", "💬 Support"), url=SUPPORT_URL)],
+        [wallet, orders],
+        [topup, support],
         [external_payments],
         [language_button],
         [store],
