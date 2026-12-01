@@ -172,6 +172,41 @@ class NotificationTests(unittest.TestCase):
             n.show_telegram_apple_pay(11, "en")
             self.assertIn("Owner description", send.call_args.kwargs["text"])
 
+    def test_icon_panel_reads_renamed_and_new_catalog_items(self):
+        with patch.object(n, "BOT_USERNAME", "SAU2030_bot"), patch.object(n, "telegram") as send:
+            for setting, item, name in (("title", "chatgpt", "ChatGPT Renamed"),
+                                        ("product-title", "go", "GPT Go Renamed")):
+                prompt = n.owner_edit_prompt(setting, "en", item)
+                reply = {"from": {"is_bot": True, "username": "SAU2030_bot"}, "text": prompt}
+                self.assertTrue(n.handle_owner_edit_reply(n.ADMIN_ID, {"reply_to_message": reply}, name))
+            with patch.dict(n.OWNER_PRODUCTS, {"new": ("New product", "$1.00", "ramzoon:new")}):
+                n.icon_panel(n.ADMIN_ID)
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            labels = {item["callback_data"]: item["text"] for row in rows for item in row}
+            self.assertIn("ChatGPT Renamed", labels[n.BOT_ICON_PREFIX + "choose:chatgpt"])
+            self.assertIn("GPT Go Renamed", labels[n.BOT_ICON_PREFIX + "choose:go"])
+            self.assertIn("New product", labels[n.BOT_ICON_PREFIX + "choose:new"])
+            n.show_category(11, "en", "chatgpt")
+            self.assertIn("GPT Go Renamed", send.call_args.kwargs["reply_markup"]["inline_keyboard"][1][0]["text"])
+
+    def test_icon_reply_uses_product_id_after_a_rename(self):
+        callback = {"id": "icon", "from": {"id": n.ADMIN_ID}, "data": n.BOT_ICON_PREFIX + "set:go",
+                    "message": {"chat": {"id": n.ADMIN_ID, "type": "private"}}}
+
+        def telegram_result(method, **params):
+            return {"message_id": 77, "reply_markup": params.get("reply_markup", {})}
+
+        with patch.object(n, "BOT_USERNAME", "SAU2030_bot"), patch.object(n, "telegram", side_effect=telegram_result) as send:
+            n.process_update({"callback_query": callback})
+            old_prompt = send.call_args.kwargs["text"]
+            with n.db() as db:
+                db.execute("INSERT INTO bot_state VALUES (?,?)", ("owner:product-title:ar:go", "جو الجديد"))
+            reply = {"from": {"is_bot": True, "username": "SAU2030_bot"}, "message_id": 77, "text": old_prompt}
+            message = {"reply_to_message": reply, "entities": [{"type": "custom_emoji", "custom_emoji_id": "123"}]}
+            self.assertTrue(n.handle_icon_reply(message, n.ADMIN_ID))
+            self.assertEqual(n.bot_icons()["go"], "123")
+            self.assertIn("جو الجديد", str(send.call_args.kwargs["reply_markup"]))
+
     def test_same_chat_confirmation_reuses_order_id(self):
         callback = {"id": "callback", "from": {"id": 11}, "data": n.CONFIRM_ORDER + "395",
                     "message": {"message_id": 24, "chat": {"id": 11, "type": "private"}}}
