@@ -24,16 +24,13 @@ MAX_BODY = 16000
 CHATGPT_CATEGORY = "ramzoon:chatgpt"
 APPLE_PAY_PRODUCT = "gpt"
 FOX_CATEGORIES = (
-    ("chatgpt", "شات جي بي تي", "ChatGPT"), ("gemini", "Gemini", "Gemini"),
-    ("canva", "Canva", "Canva"), ("claude", "Claude", "Claude"), ("capcut", "CapCut", "CapCut"),
-    ("spotify", "Spotify", "Spotify"), ("gamma", "Gamma AI", "Gamma AI"), ("netflix", "Netflix", "Netflix"),
-    ("duolingo", "Duolingo", "Duolingo"), ("youtube", "YouTube", "YouTube"),
-    ("microsoft", "Microsoft 365", "Microsoft 365"), ("figma", "Figma", "Figma"),
-    ("adobe", "Adobe", "Adobe"), ("turnitin", "Turnitin", "Turnitin"), ("grok", "Grok", "Grok"),
-    ("elsa", "Elsa Speak", "Elsa Speak"), ("veo", "Veo 4", "Veo 4"), ("kling", "Kling", "Kling"),
-    ("scribd", "Scribd", "Scribd"), ("zoom", "Zoom", "Zoom"), ("cursor", "Cursor", "Cursor"),
-    ("elevenlabs", "ElevenLabs", "ElevenLabs"), ("daughter", "Daughter", "Daughter"),
-    ("heygen", "HeyGen", "HeyGen"), ("wink", "Wink", "Wink"),
+    ("chatgpt", "شات جي بي تي", "ChatGPT"),
+    ("gemini", "Gemini", "Gemini"),
+    ("canva", "Canva", "Canva"),
+    ("capcut", "CapCut", "CapCut"),
+    ("claude", "Claude", "Claude"),
+    ("youtube", "YouTube", "YouTube"),
+    ("microsoft", "Microsoft 365", "Microsoft 365"),
 )
 CATEGORY_PREFIX = "ramzoon:category:"
 SHOW_PRODUCT = "ramzoon:applepay"
@@ -313,7 +310,7 @@ def keyboard(cid):
     categories = []
     for key, ar, en in FOX_CATEGORIES:
         item = button(en if english else ar, callback_data=CHATGPT_CATEGORY if key == "chatgpt" else CATEGORY_PREFIX + key)
-        if key in ("youtube", "daughter"):
+        if key == "youtube":
             item["style"] = "danger"
         icon = overrides.get("chatgpt") if key == "chatgpt" else None
         if icon or icons.get(key):
@@ -410,6 +407,7 @@ def show_category(cid, language, key):
         elif not any(product.get("category") == product_category for product in catalog.get("products", {}).values()):
             title += "\n\n" + localized(language, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
         return send_menu(cid, title, category_rows(language, key, catalog))
+    return welcome(cid)
 
 
 def show_apple_pay(cid, language):
