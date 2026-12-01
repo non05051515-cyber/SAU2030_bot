@@ -90,12 +90,55 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": {"id": "payments", "from": {"id": 11},
                                                  "data": n.EXTERNAL_PAYMENT_MENU}})
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([row[0]["url"].split("#")[1] for row in rows[:-1]],
+        self.assertEqual([row[0]["url"].split("#")[1] for row in rows[:-2]],
                          ["pay-binance", "pay-bybit", "pay-bep", "pay-tron", "pay-ton"])
+        self.assertEqual(rows[-2][0]["callback_data"], n.RECEIPT_MENU)
         self.assertEqual(rows[0][0]["icon_custom_emoji_id"], "123")
         self.assertFalse(any("web_app" in row[0] for row in rows))
         self.assertEqual(rows[-1][0]["callback_data"], "ramzoon:home")
         self.assertEqual(n.icon_labels("en")["pay-binance"], "Binance Pay")
+
+    def test_external_receipt_is_saved_once_and_alerts_only_the_owner(self):
+        identity = {"id": 12, "language_code": "ar"}
+        chat = {"id": 12, "type": "private"}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"message": {"message_id": 40, "from": identity, "chat": chat,
+                                          "text": "/start receipt-pay-binance"}})
+            self.assertEqual(send.call_args.kwargs["reply_markup"], {"force_reply": True})
+            n.process_update({"message": {"message_id": 41, "from": identity, "chat": chat, "text": "تم"}})
+            self.assertIn("صورة التحويل فقط", send.call_args.kwargs["text"])
+            photo = {"message_id": 42, "from": identity, "chat": chat,
+                     "photo": [{"file_id": "small"}, {"file_id": "large"}]}
+            for _ in range(2):
+                n.process_update({"message": photo})
+                self.assertIn("بانتظار مراجعة الإدارة", send.call_args.kwargs["text"])
+            self.assertTrue(n.deliver_receipt_alert())
+            self.assertEqual(send.call_args.args[0], "sendPhoto")
+            self.assertEqual(send.call_args.kwargs["chat_id"], n.ADMIN_ID)
+            self.assertEqual(send.call_args.kwargs["photo"], "large")
+            self.assertTrue(send.call_args.kwargs["protect_content"])
+            self.assertFalse(n.deliver_receipt_alert())
+        with n.db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM external_receipts").fetchone()[0], 1)
+
+    def test_receipt_review_requires_owner_and_transient_alerts_retry(self):
+        with patch.object(n, "telegram"):
+            n.prompt_receipt(12, "ar", "pay-ton")
+            self.assertTrue(n.handle_external_receipt(12, {"message_id": 9, "from": {"id": 12},
+                                                          "photo": [{"file_id": "receipt"}]}))
+        with patch.object(n, "telegram", side_effect=n.TelegramError(429, retry_after=75)):
+            self.assertTrue(n.deliver_receipt_alert())
+            self.assertFalse(n.deliver_receipt_alert())
+        callback = {"id": "view", "from": {"id": 12}, "data": "owner:receipts:1",
+                    "message": {"chat": {"id": 12, "type": "private"}}}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": callback})
+            self.assertEqual(send.call_args.args[0], "answerCallbackQuery")
+            callback["from"]["id"] = n.ADMIN_ID
+            callback["message"]["chat"]["id"] = n.ADMIN_ID
+            n.process_update({"callback_query": callback})
+            self.assertEqual(send.call_args.args[0], "sendPhoto")
+            self.assertEqual(send.call_args.kwargs["photo"], "receipt")
 
     def test_fox_category_grid_and_owner_panel(self):
         rows = n.keyboard(11)["inline_keyboard"]
