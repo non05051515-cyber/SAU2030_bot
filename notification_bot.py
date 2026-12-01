@@ -253,7 +253,7 @@ def preference(cid):
         row = connection.execute(
             "SELECT language,enabled FROM subscribers WHERE cid=?", (cid,)
         ).fetchone()
-    return (row["language"], bool(row["enabled"])) if row else ("ar", False)
+    return (row["language"], bool(row["enabled"])) if row else ("en", False)
 
 
 def subscribe(cid, enabled, language=None):
@@ -1177,14 +1177,7 @@ def welcome(cid):
     send_menu(cid, text, keyboard(cid)["inline_keyboard"])
 
 
-def start_keyboard(cid, telegram_language):
-    language = "en" if (telegram_language or "").startswith("en") else "ar"
-    with db() as connection:
-        connection.execute(
-            "INSERT OR IGNORE INTO subscribers(cid,language,enabled) VALUES (?,?,1)",
-            (cid, language),
-        )
-    language, _ = preference(cid)
+def send_start_keyboard(cid, language):
     telegram(
         "sendMessage", chat_id=cid,
         text=localized(language, "اضغط «ابدأ» أسفل المحادثة للرجوع للقائمة الرئيسية.", "Tap Start below the chat to return to the main menu."),
@@ -1193,6 +1186,13 @@ def start_keyboard(cid, telegram_language):
             "is_persistent": True, "resize_keyboard": True,
         },
     )
+
+
+def start_keyboard(cid):
+    with db() as connection:
+        connection.execute("INSERT OR IGNORE INTO subscribers(cid,language,enabled) VALUES (?,'en',1)", (cid,))
+    language, _ = preference(cid)
+    send_start_keyboard(cid, language)
     return language
 
 
@@ -1453,8 +1453,11 @@ def process_update(update):
         elif value == "notifications:on":
             subscribe(cid, True)
         elif value == "notifications:language":
-            subscribe(cid, enabled, "ar" if language == "en" else "en")
+            new_language = "ar" if language == "en" else "en"
+            subscribe(cid, enabled, new_language)
         telegram("answerCallbackQuery", callback_query_id=callback["id"])
+        if value == "notifications:language":
+            send_start_keyboard(cid, new_language)
         welcome(cid)
         return
     message = update.get("message", {})
@@ -1498,7 +1501,7 @@ def process_update(update):
         return
     if command == "/start":
         cancel_receipt_prompt(cid)
-        language = start_keyboard(cid, message.get("from", {}).get("language_code"))
+        language = start_keyboard(cid)
         args = text.split(maxsplit=1)
         if len(args) == 2 and args[1] == "topup":
             external_payments_menu(cid, language)
@@ -1515,7 +1518,9 @@ def process_update(update):
         subscribe(cid, False)
     elif command == "/language":
         language, enabled = preference(cid)
-        subscribe(cid, enabled, "ar" if language == "en" else "en")
+        new_language = "ar" if language == "en" else "en"
+        subscribe(cid, enabled, new_language)
+        send_start_keyboard(cid, new_language)
     welcome(cid)
 
 
@@ -1725,7 +1730,7 @@ def sync_profile():
     arabic = "Ai Digital | اشتراكات رقمية وأدوات الذكاء الاصطناعي. تصفّح المنتجات وتابع طلباتك وتوفّر المخزون."
     english = "Ai Digital | Digital subscriptions and AI tools. Browse products and follow your orders and stock updates."
     ready = True
-    for locale, bio in (("", arabic), ("ar", arabic), ("en", english)):
+    for locale, bio in (("", english), ("ar", arabic), ("en", english)):
         for method, field, value in (("Name", "name", name),
                                      ("ShortDescription", "short_description", bio),
                                      ("Description", "description", bio)):
