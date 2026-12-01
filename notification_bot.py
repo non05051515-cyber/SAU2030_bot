@@ -65,6 +65,8 @@ CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
 EXTERNAL_PAYMENT_PAGE = "https://ai-digital-payments.velvetyguppy1.chatgpt.site/"
 EXTERNAL_PAYMENT_MENU = "ramzoon:external-payments"
+RECEIPT_MENU = "ramzoon:receipts"
+RECEIPT_PREFIX = "ramzoon:receipt:"
 EXTERNAL_PAYMENT_METHODS = (
     ("pay-binance", "Binance Pay", "🟡"),
     ("pay-bybit", "Bybit", "🟠"),
@@ -72,6 +74,7 @@ EXTERNAL_PAYMENT_METHODS = (
     ("pay-tron", "USDT · TRC-20", "🔺"),
     ("pay-ton", "USDT · TON", "💎"),
 )
+RECEIPT_METHODS = {key: name for key, name, _ in EXTERNAL_PAYMENT_METHODS}
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
 
 
@@ -141,6 +144,15 @@ def setup():
             );
             CREATE TABLE IF NOT EXISTS bot_state (
                 key TEXT PRIMARY KEY, value TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS external_receipt_prompts (
+                cid INTEGER PRIMARY KEY, method TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS external_receipts (
+                id INTEGER PRIMARY KEY, cid INTEGER NOT NULL, message_id INTEGER NOT NULL,
+                method TEXT NOT NULL, photo_id TEXT NOT NULL, received_at INTEGER NOT NULL,
+                alert_status TEXT NOT NULL DEFAULT 'pending', retry_at INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(cid,message_id)
             );
         """)
         migrated = connection.execute(
@@ -452,8 +464,12 @@ def owner_catalog_action(cid, value):
     back = [button("↩️ لوحة التحكم", callback_data="admin")]
     if page == "orders":
         send_menu(cid, "حالات الطلب: بانتظار الدفع، ثم مدفوع، ثم تم التنفيذ بعد تسليم كل وحدات الطلب. منتجات البوت المعروضة هنا ما فيها تسليم تلقائي مربوط حاليًا.", [
+            [button("صور التحويلات", callback_data="owner:receipts")],
             [button("إدارة طلبات الميني آب", web_app={"url": STORE_URL + "/admin"})], back,
         ])
+        return
+    if page == "receipts":
+        owner_receipts(cid, actions[1:])
         return
     if page == "sections" and len(actions) == 2 and actions[1] in ("stock", "desc", "title"):
         setting = actions[1]
@@ -557,13 +573,101 @@ def external_payments_menu(cid, language):
         if key in icons:
             item["icon_custom_emoji_id"] = icons[key]
         rows.append([item])
-    rows.append([button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home")])
+    rows.extend([
+        [button(localized(language, "📎 إرفاق صورة التحويل", "📎 Attach transfer receipt"), callback_data=RECEIPT_MENU)],
+        [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home")],
+    ])
     text = localized(
         language,
         "طرق الدفع الخارجية\nاختر طريقة لعرض بيانات الاستلام في الموقع الخارجي. التحويل ما يضيف رصيد تلقائيًا.",
         "External payment methods\nChoose a method to view payment details on the website. Transfers do not automatically credit your balance.",
     )
     return send_menu(cid, text, rows)
+
+
+def receipt_menu(cid, language):
+    rows = [[button(name, callback_data=RECEIPT_PREFIX + key)] for key, name in RECEIPT_METHODS.items()]
+    rows.append([button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=EXTERNAL_PAYMENT_MENU)])
+    return send_menu(cid, localized(language, "اختر طريقة التحويل اللي استخدمتها.", "Which payment method did you use?"), rows)
+
+
+def prompt_receipt(cid, language, method):
+    name = RECEIPT_METHODS[method]
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO external_receipt_prompts(cid,method) VALUES (?,?) "
+            "ON CONFLICT(cid) DO UPDATE SET method=excluded.method", (cid, method),
+        )
+    text = localized(
+        language,
+        f"{name}\nأرفق صورة التحويل هنا للمراجعة. للإلغاء أرسل /cancel.",
+        f"{name}\nAttach a photo of the transfer here for review. Send /cancel to cancel.",
+    )
+    return telegram("sendMessage", chat_id=cid, text=text, reply_markup={"force_reply": True})
+
+
+def cancel_receipt_prompt(cid):
+    with db() as connection:
+        return connection.execute("DELETE FROM external_receipt_prompts WHERE cid=?", (cid,)).rowcount > 0
+
+
+def handle_external_receipt(cid, message):
+    message_id = message.get("message_id")
+    if message.get("from", {}).get("id") != cid or type(message_id) is not int:
+        return False
+    photos = message.get("photo") or []
+    photo_id = photos[-1].get("file_id") if photos else None
+    with db() as connection:
+        if photo_id:
+            connection.execute("BEGIN IMMEDIATE")
+        receipt = connection.execute(
+            "SELECT id FROM external_receipts WHERE cid=? AND message_id=?", (cid, message_id),
+        ).fetchone()
+        if not receipt:
+            prompt = connection.execute("SELECT method FROM external_receipt_prompts WHERE cid=?", (cid,)).fetchone()
+            if not prompt:
+                return False
+            if photo_id:
+                receipt_id = connection.execute(
+                    "INSERT INTO external_receipts(cid,message_id,method,photo_id,received_at) VALUES (?,?,?,?,?)",
+                    (cid, message_id, prompt["method"], photo_id, int(time.time())),
+                ).lastrowid
+                connection.execute("DELETE FROM external_receipt_prompts WHERE cid=?", (cid,))
+        else:
+            receipt_id = receipt["id"]
+    language, _ = preference(cid)
+    if not photo_id:
+        text = localized(language, "أرسل صورة التحويل فقط، أو /cancel للإلغاء.", "Send a photo of the transfer, or /cancel to cancel.")
+    else:
+        text = localized(language,
+                         f"تم استلام صورة التحويل #{receipt_id}. بانتظار مراجعة الإدارة.",
+                         f"Transfer receipt #{receipt_id} received. Awaiting review.")
+    telegram("sendMessage", chat_id=cid, text=text)
+    return True
+
+
+def send_receipt_photo(cid, receipt):
+    method = RECEIPT_METHODS.get(receipt["method"], receipt["method"])
+    caption = (f"🧾 صورة تحويل #{receipt['id']}\n{method}\n"
+               f"معرّف العميل: {receipt['cid']}\nبانتظار مراجعة التحويل")
+    telegram("sendPhoto", chat_id=cid, photo=receipt["photo_id"], caption=caption, protect_content=True)
+
+
+def owner_receipts(cid, args):
+    if not args:
+        with db() as connection:
+            receipts = connection.execute(
+                "SELECT id,method FROM external_receipts ORDER BY id DESC LIMIT 10"
+            ).fetchall()
+        rows = [[button(f"#{row['id']} · {RECEIPT_METHODS.get(row['method'], row['method'])}",
+                        callback_data=f"owner:receipts:{row['id']}")] for row in receipts]
+        rows.append([button("↩️ الطلبات والتسليم", callback_data="owner:orders")])
+        return send_menu(cid, "آخر صور التحويلات" if receipts else "ما وصلتك صور تحويل حتى الآن.", rows)
+    if len(args) == 1 and args[0].isascii() and args[0].isdigit() and len(args[0]) <= 18:
+        with db() as connection:
+            receipt = connection.execute("SELECT * FROM external_receipts WHERE id=?", (int(args[0]),)).fetchone()
+        if receipt:
+            send_receipt_photo(cid, receipt)
 
 
 def keyboard(cid):
@@ -842,6 +946,12 @@ def process_update(update):
                 show_category(cid, language, "chatgpt")
             elif value == EXTERNAL_PAYMENT_MENU:
                 external_payments_menu(cid, language)
+            elif value == RECEIPT_MENU:
+                receipt_menu(cid, language)
+            elif value.startswith(RECEIPT_PREFIX):
+                method = value.removeprefix(RECEIPT_PREFIX)
+                if method in RECEIPT_METHODS:
+                    prompt_receipt(cid, language, method)
             elif value.startswith(CATEGORY_PREFIX):
                 show_category(cid, language, value.removeprefix(CATEGORY_PREFIX))
             elif value == SHOW_PRODUCT:
@@ -883,9 +993,16 @@ def process_update(update):
     cid = message["chat"]["id"]
     text = str(message.get("text", "")).strip()
     if text in START_LABELS:
+        cancel_receipt_prompt(cid)
         welcome(cid)
         return
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
+    if command == "/cancel" and cancel_receipt_prompt(cid):
+        language, _ = preference(cid)
+        send_menu(cid, localized(language, "تم إلغاء إرفاق الصورة.", "Receipt upload canceled."), [])
+        return
+    if not command.startswith("/") and handle_external_receipt(cid, message):
+        return
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
             icon_panel(cid)
@@ -898,7 +1015,14 @@ def process_update(update):
         if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return
     if command == "/start":
+        cancel_receipt_prompt(cid)
         language = start_keyboard(cid, message.get("from", {}).get("language_code"))
+        args = text.split(maxsplit=1)
+        if len(args) == 2 and args[1].startswith("receipt-"):
+            method = args[1].removeprefix("receipt-")
+            if method in RECEIPT_METHODS:
+                prompt_receipt(cid, language, method)
+                return
         if text.split()[1:] == ["applepay"]:
             show_apple_pay(cid, language)
             return
@@ -1019,11 +1143,35 @@ def deliver_one():
     return True
 
 
+def deliver_receipt_alert():
+    with db() as connection:
+        receipt = connection.execute(
+            "SELECT * FROM external_receipts WHERE alert_status='pending' AND retry_at<=? ORDER BY id LIMIT 1",
+            (int(time.time()),),
+        ).fetchone()
+    if not receipt:
+        return False
+    status, retry_at = "sent", 0
+    try:
+        send_receipt_photo(ADMIN_ID, receipt)
+    except TelegramError as error:
+        if error.code in (400, 403):
+            status = "unavailable"
+        else:
+            status = "pending"
+            retry_at = int(time.time()) + max(15, min(error.retry_after, 3600))
+    with db() as connection:
+        connection.execute("UPDATE external_receipts SET alert_status=?,retry_at=? WHERE id=?",
+                           (status, retry_at, receipt["id"]))
+    return True
+
+
 def delivery_loop():
     while True:
         try:
-            worked = deliver_one()
-            time.sleep(0.06 if worked else 1)
+            receipt_worked = deliver_receipt_alert()
+            stock_worked = deliver_one()
+            time.sleep(0.06 if receipt_worked or stock_worked else 1)
         except Exception as error:
             print("Notification worker error:", type(error).__name__, flush=True)
             time.sleep(5)
