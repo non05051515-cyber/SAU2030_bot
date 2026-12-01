@@ -635,7 +635,7 @@ def owner_panel(cid):
         [topup_requests_button()],
         [button("📊 نشاط البوت", callback_data="owner:activity", style="primary"),
          button("🗒 الملاحظات", callback_data="owner:notes")],
-        [button("➕ إضافة حسابات", callback_data="owner:inventory", style="success")],
+        [button("📦 إضافة مخزون", callback_data="owner:inventory", style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
          button("📂 تعديل الأسماء", callback_data="owner:sections:title")],
@@ -695,6 +695,8 @@ def inventory_request(cid, draft, operation, **details):
 
 
 def finish_inventory(cid, draft, operation):
+    if operation == "finish" and draft.get("quantity") and draft.get("count", 0) != draft["quantity"]:
+        return send_menu(cid, f"أكمل بيانات الحسابات: {draft.get('count', 0)}/{draft['quantity']}.", inventory_buttons(draft))
     status, result = inventory_request(cid, draft, operation)
     if status == 200:
         save_inventory_draft(cid, None)
@@ -702,7 +704,7 @@ def finish_inventory(cid, draft, operation):
             message = f"تم حفظ {result['batch_count']} حساب. إجمالي الحسابات المحفوظة لهذا المنتج: {result['product_count']}."
         else:
             message = "ألغيت الدفعة."
-        return send_menu(cid, message, [[button("➕ إضافة حسابات", callback_data="owner:inventory")],
+        return send_menu(cid, message, [[button("📦 إضافة مخزون", callback_data="owner:inventory")],
                                         [button("↩️ لوحة التحكم", callback_data="admin")]])
     if result.get("error") == "empty_batch":
         message = "أرسل الحسابات أولًا، ثم اضغط «حفظ الحسابات»."
@@ -761,8 +763,7 @@ def inventory_action(cid, page, args):
                          [[button("إعادة المحاولة", callback_data=f"owner:inventory-pick:{args[0]}")], *inventory_buttons(draft)[1:]])
     draft["open"] = True
     save_inventory_draft(cid, draft)
-    return send_menu(cid, f"{result.get('name', pid)}\nأرسل كل حساب في سطر. تقدر ترسل أكثر من رسالة. "
-                     "إذا خلصت اضغط «حفظ الحسابات» أو اكتب «تم».", inventory_buttons(draft))
+    return send_menu(cid, f"📦 {result.get('name', pid)}\nأرسل عدد الحسابات المراد إضافتها (1–100).", inventory_buttons(draft))
 
 
 def handle_inventory_message(cid, text):
@@ -777,7 +778,19 @@ def handle_inventory_message(cid, text):
         return True
     if text.startswith("/"):
         return False
-    units = [line.strip() for line in text.splitlines() if line.strip()]
+    if not draft.get("quantity"):
+        if not text.strip().isdigit() or not 1 <= int(text.strip()) <= 100:
+            send_menu(cid, "أرسل كمية صحيحة من 1 إلى 100.", inventory_buttons(draft))
+            return True
+        draft["quantity"] = int(text.strip())
+        draft["count"] = 0
+        save_inventory_draft(cid, draft)
+        send_menu(cid, f"📦 الحساب 1 من {draft['quantity']}\nأرسل بيانات الحساب أو رابط التفعيل في رسالة واحدة.", inventory_buttons(draft))
+        return True
+    if draft.get("count", 0) >= draft["quantity"]:
+        send_menu(cid, "اكتملت الكمية. اضغط حفظ الحسابات.", inventory_buttons(draft))
+        return True
+    units = [" | ".join(line.strip() for line in text.splitlines() if line.strip())]
     if not units or any(len(unit) > 2000 or re.search(r"[\x00-\x1f\x7f]", unit) for unit in units):
         send_menu(cid, "خلّ كل حساب في سطر بطول 2000 حرف أو أقل.", inventory_buttons(draft))
         return True
@@ -788,8 +801,13 @@ def handle_inventory_message(cid, text):
             send_menu(cid, "تعذر حفظ الرسالة كاملة. تقدر تعيد إرسالها، والحسابات المكررة ما تُحسب.", inventory_buttons(draft))
             return True
         added += result["added"]
-    send_menu(cid, f"أضيف {added} حساب لهذه الدفعة. إجمالي الدفعة: {result['batch_count']}. "
-              "أرسل دفعة ثانية أو اضغط «حفظ الحسابات».", inventory_buttons(draft))
+    draft["count"] = result["batch_count"]
+    save_inventory_draft(cid, draft)
+    if draft["count"] >= draft["quantity"]:
+        prompt = "اكتملت الكمية. اضغط حفظ الحسابات."
+    else:
+        prompt = f"📦 الحساب {draft['count'] + 1} من {draft['quantity']}\nأرسل بيانات الحساب التالي."
+    send_menu(cid, f"المخزون المدخل: {draft['count']}/{draft['quantity']}\n{prompt}", inventory_buttons(draft))
     return True
 
 
