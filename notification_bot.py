@@ -700,8 +700,8 @@ def inventory_request(cid, draft, operation, **details):
 
 
 def finish_inventory(cid, draft, operation):
-    if operation == "finish" and draft.get("quantity") and draft.get("count", 0) != draft["quantity"]:
-        return send_menu(cid, f"أكمل بيانات الحسابات: {draft.get('count', 0)}/{draft['quantity']}.", inventory_buttons(draft))
+    if operation == "finish" and (not draft.get("quantity") or draft.get("count", 0) != draft["quantity"]):
+        return send_menu(cid, f"أكمل تحديد الكمية وبيانات الحسابات: {draft.get('count', 0)}/{draft.get('quantity', 0)}.", inventory_buttons(draft))
     status, result = inventory_request(cid, draft, operation)
     if status == 200:
         save_inventory_draft(cid, None)
