@@ -1396,11 +1396,11 @@ def keyboard(cid):
             item["text"] = item["text"].split(" ", 1)[1]
             item["icon_custom_emoji_id"] = overrides[key]
     coupon = button(localized(language, "كود خصم", "Discount code"),
-                    callback_data=COUPON_MENU, style="primary")
+                    callback_data=COUPON_MENU, style="danger")
     order_guide = button(localized(language, "طريقة الطلب", "How to order"), callback_data=ORDER_GUIDE)
-    orders = button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")})
+    orders = button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")}, style="primary")
     topup = button(localized(language, "شحن الرصيد", "Top up"),
-                   callback_data=EXTERNAL_PAYMENT_MENU, style="primary")
+                   callback_data=EXTERNAL_PAYMENT_MENU, style="success")
     support = button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)
     for item, key in ((coupon, "coupon"), (orders, "orders"), (topup, "topup"), (support, "support"),
                       (order_guide, "order-guide"), (store, "store")):
