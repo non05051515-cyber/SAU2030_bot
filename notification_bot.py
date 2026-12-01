@@ -780,9 +780,16 @@ def main():
     if BOT_USERNAME.lower() != "sau2030_bot":
         raise RuntimeError("Notification mode is restricted to SAU2030_bot")
     telegram("deleteWebhook", drop_pending_updates=False)
-    telegram("setMyName", name="رمزون | RAMZOON")
-    telegram("setMyDescription", description="تصفّح أقسام رمزون واطلب من البوت أو الميني آب. تابع إشعارات المخزون من نفس المحادثة.")
-    telegram("setMyShortDescription", short_description="رمزون — الأقسام والطلبات وإشعارات المخزون")
+    profile = (
+        ("setMyName", {"name": "رمزون | RAMZOON"}),
+        ("setMyDescription", {"description": "تصفّح أقسام رمزون واطلب من البوت أو الميني آب. تابع إشعارات المخزون من نفس المحادثة."}),
+        ("setMyShortDescription", {"short_description": "رمزون — الأقسام والطلبات وإشعارات المخزون"}),
+    )
+    for method, params in profile:
+        try:
+            telegram(method, **params)
+        except TelegramError as error:
+            print(f"Telegram profile update failed: {method} ({error.code})", flush=True)
     telegram("setMyCommands", commands=[
         {"command": "start", "description": "ابدأ — القائمة الرئيسية | Start — Main menu"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
