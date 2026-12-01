@@ -68,6 +68,8 @@ CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
 EXTERNAL_PAYMENT_PAGE = "https://ai-digital-payments.velvetyguppy1.chatgpt.site/"
 EXTERNAL_PAYMENT_MENU = "ramzoon:external-payments"
+COUPON_MENU = "ramzoon:coupon"
+ORDER_GUIDE = "ramzoon:order-guide"
 PAYMENT_DETAILS_PREFIX = "ramzoon:payment:"
 RECEIPT_MENU = "ramzoon:receipts"
 RECEIPT_PREFIX = "ramzoon:receipt:"
@@ -272,12 +274,12 @@ def store_link(product_id=None, **params):
 
 
 SYSTEM_ICON_LABELS = {
-    "store": "افتح المتجر",
+    "store": "موقع الميني",
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
     "language": "اللغة",
-    "external-payments": "طرق الدفع الخارجية",
-    "wallet": "المحفظة",
+    "order-guide": "طريقة الطلب",
+    "coupon": "كود خصم",
     "orders": "طلباتي",
     "topup": "شحن الرصيد",
     "support": "الدعم",
@@ -1132,39 +1134,38 @@ def keyboard(cid):
             item["icon_custom_emoji_id"] = icon or icons[key]
         categories.append(item)
     rows = [categories[index:index + 3] for index in range(0, len(categories), 3)]
-    store = button(localized(language, "🛍️ افتح متجر رمزون", "🛍️ Open Ramzoon"),
-                   web_app={"url": store_link()}, style="primary")
+    store = button(localized(language, "موقع الميني", "Mini App"),
+                   web_app={"url": store_link()}, style="success")
     notification = button(
         localized(language, "🔕 إيقاف الإشعارات", "🔕 Stop notifications") if enabled else
         localized(language, "🔔 تفعيل الإشعارات", "🔔 Enable notifications"),
         callback_data="notifications:off" if enabled else "notifications:on")
     language_button = button("🌐 العربية" if english else "🌐 English", callback_data="notifications:language")
-    external_payments = button(localized(language, "🌐 طرق الدفع الخارجية", "🌐 External payment methods"),
-                               callback_data=EXTERNAL_PAYMENT_MENU)
-    for item, key in ((store, "store"), (notification, "disable" if enabled else "enable"),
-                      (language_button, "language"), (external_payments, "external-payments")):
+    for item, key in ((notification, "disable" if enabled else "enable"), (language_button, "language")):
         if key in overrides:
             item["text"] = item["text"].split(" ", 1)[1]
             item["icon_custom_emoji_id"] = overrides[key]
-    wallet = button(localized(language, "المحفظة", "Wallet"),
-                    web_app={"url": store_link(view="wallet")}, style="primary")
+    coupon = button(localized(language, "كود خصم", "Discount code"),
+                    callback_data=COUPON_MENU, style="primary")
+    order_guide = button(localized(language, "طريقة الطلب", "How to order"), callback_data=ORDER_GUIDE)
     orders = button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")})
     topup = button(localized(language, "شحن الرصيد", "Top up"),
-                   callback_data=EXTERNAL_PAYMENT_MENU, style="success")
+                   callback_data=EXTERNAL_PAYMENT_MENU, style="primary")
     support = button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)
-    for item, key in ((wallet, "wallet"), (orders, "orders"), (topup, "topup"), (support, "support")):
+    for item, key in ((coupon, "coupon"), (orders, "orders"), (topup, "topup"), (support, "support"),
+                      (order_guide, "order-guide"), (store, "store")):
         if key in overrides:
             item["icon_custom_emoji_id"] = overrides[key]
     rows.extend([
-        [wallet, orders],
+        [coupon, orders],
         [topup, support],
-        [external_payments],
+        [order_guide],
         [language_button],
         [store],
         [notification],
     ])
     if cid in admin_ids():
-        rows.append([button("لوحة التحكم", callback_data="admin", style="primary")])
+        rows.append([button("لوحة التحكم", callback_data="admin", style="danger")])
     return {"inline_keyboard": rows}
 
 
@@ -1399,6 +1400,18 @@ def process_update(update):
                 show_category(cid, language, "chatgpt")
             elif value == EXTERNAL_PAYMENT_MENU:
                 external_payments_menu(cid, language)
+            elif value == COUPON_MENU:
+                send_menu(cid, localized(
+                    language, "إذا عندك كود خصم، أرسله للدعم قبل إتمام الطلب للتأكد من صلاحيته.",
+                    "If you have a discount code, send it to support before completing your order.",
+                ), [[button(localized(language, "مراسلة الدعم", "Contact support"), url=SUPPORT_URL)],
+                    [button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
+            elif value == ORDER_GUIDE:
+                send_menu(cid, localized(
+                    language, "افتح موقع الميني، اختر القسم والمنتج، وتابع طلبك من «طلباتي».",
+                    "Open the Mini App, choose a category and product, and track your request in My orders.",
+                ), [[button(localized(language, "موقع الميني", "Mini App"), web_app={"url": store_link()})],
+                    [button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
             elif value.startswith(PAYMENT_DETAILS_PREFIX):
                 method = value.removeprefix(PAYMENT_DETAILS_PREFIX)
                 if method in RECEIPT_METHODS and callback.get("message", {}).get("chat", {}).get("type") == "private":
