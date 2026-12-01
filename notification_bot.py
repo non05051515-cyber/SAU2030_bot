@@ -1,5 +1,6 @@
 """Ramzoon storefront notifications with a durable, opt-out-aware delivery queue."""
 import hmac
+import hashlib
 import html
 import json
 import os
@@ -86,7 +87,8 @@ PAYMENT_DETAILS = {
 }
 PENDING_TOPUPS = (
     "FROM external_receipts r LEFT JOIN receipt_wallet_credits c ON c.receipt_id=r.id "
-    "WHERE (c.phase IS NULL OR c.phase!='credited')"
+    "LEFT JOIN receipt_reviews v ON v.receipt_id=r.id "
+    "WHERE (c.phase IS NULL OR c.phase!='credited') AND (v.outcome IS NULL OR v.outcome='approved')"
 )
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
 
@@ -183,6 +185,12 @@ def setup():
             );
         """)
         connection.executescript("""
+            CREATE TABLE IF NOT EXISTS receipt_reviews (
+                receipt_id INTEGER PRIMARY KEY REFERENCES external_receipts(id),
+                admin_id INTEGER NOT NULL,
+                outcome TEXT NOT NULL CHECK(outcome IN ('approved','rejected')),
+                reviewed_at INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS receipt_admin_alerts (
                 receipt_id INTEGER NOT NULL REFERENCES external_receipts(id),
                 admin_id INTEGER NOT NULL,
@@ -196,6 +204,10 @@ def setup():
                 PRIMARY KEY(admin_id,prompt_id)
             );
         """)
+        connection.execute(
+            "INSERT OR IGNORE INTO receipt_reviews(receipt_id,admin_id,outcome,reviewed_at) "
+            "SELECT receipt_id,?,'approved',? FROM receipt_wallet_credits", (ADMIN_ID,int(time.time())),
+        )
         connection.execute(
             "INSERT OR IGNORE INTO receipt_admin_alerts(receipt_id,admin_id,status,retry_at) "
             "SELECT id,?,alert_status,retry_at FROM external_receipts", (ADMIN_ID,),
@@ -502,6 +514,7 @@ def topup_requests_button():
 def owner_panel(cid):
     rows = [
         [topup_requests_button()],
+        [button("➕ إضافة حسابات", callback_data="owner:inventory", style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
          button("📂 تعديل الأسماء", callback_data="owner:sections:title")],
@@ -528,10 +541,143 @@ def owner_edit_prompt(setting, language, item):
     return None
 
 
+def inventory_draft(cid):
+    with db() as connection:
+        row = connection.execute("SELECT value FROM bot_state WHERE key=?", (f"inventory-draft:{cid}",)).fetchone()
+    return json.loads(row["value"]) if row else None
+
+
+def save_inventory_draft(cid, draft):
+    with db() as connection:
+        key = f"inventory-draft:{cid}"
+        if draft is None:
+            connection.execute("DELETE FROM bot_state WHERE key=?", (key,))
+        else:
+            connection.execute(
+                "INSERT INTO bot_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, json.dumps(draft)),
+            )
+
+
+def inventory_buttons(draft):
+    return [
+        [button("✅ حفظ الحسابات", callback_data=f"owner:inventory-finish:{draft['id']}", style="success")],
+        [button("إلغاء الدفعة", callback_data=f"owner:inventory-cancel:{draft['id']}")],
+        [button("↩️ لوحة التحكم", callback_data="admin")],
+    ]
+
+
+def inventory_request(cid, draft, operation, **details):
+    return store_request("/internal/inventory", {
+        "admin_id": str(cid), "batch_id": draft["id"], "operation": operation, **details,
+    })
+
+
+def finish_inventory(cid, draft, operation):
+    status, result = inventory_request(cid, draft, operation)
+    if status == 200:
+        save_inventory_draft(cid, None)
+        if operation == "finish":
+            message = f"تم حفظ {result['batch_count']} حساب. إجمالي الحسابات المحفوظة لهذا المنتج: {result['product_count']}."
+        else:
+            message = "ألغيت الدفعة."
+        return send_menu(cid, message, [[button("➕ إضافة حسابات", callback_data="owner:inventory")],
+                                        [button("↩️ لوحة التحكم", callback_data="admin")]])
+    if result.get("error") == "empty_batch":
+        message = "أرسل الحسابات أولًا، ثم اضغط «حفظ الحسابات»."
+    elif result.get("error") == "committed_batch" and operation == "cancel":
+        save_inventory_draft(cid, None)
+        return send_menu(cid, "الدفعة محفوظة بالفعل.", [[button("↩️ لوحة التحكم", callback_data="admin")]])
+    else:
+        message = "تعذر إتمام العملية. حاول مرة ثانية من نفس الأزرار."
+    return send_menu(cid, message, inventory_buttons(draft))
+
+
+def inventory_product_token(product_id):
+    return hashlib.sha256(product_id.encode()).hexdigest()[:24]
+
+
+def inventory_action(cid, page, args):
+    draft = inventory_draft(cid)
+    back = [button("↩️ لوحة التحكم", callback_data="admin")]
+    if page in ("inventory-finish", "inventory-cancel"):
+        if draft and args == [draft["id"]]:
+            return finish_inventory(cid, draft, page.removeprefix("inventory-"))
+        return send_menu(cid, "الدفعة انتهت أو تغيّرت. افتح «إضافة حسابات» من جديد.", [back])
+    if draft and draft.get("open"):
+        return send_menu(cid, "عندك دفعة مفتوحة. أرسل باقي الحسابات أو اضغط «حفظ الحسابات».", inventory_buttons(draft))
+    status, catalog_data = store_request("/api/catalog")
+    if status != 200:
+        return send_menu(cid, "تعذر تحميل الأقسام الآن. أعد المحاولة.", [back])
+    categories = catalog_data.get("categories", [])
+    products = catalog_data.get("products", {})
+    if page == "inventory" and not args:
+        rows = [[button(category.get("ar") or category["name"], callback_data=f"owner:inventory-cat:{category['id']}")]
+                for category in categories]
+        return send_menu(cid, "اختر قسم المنتج.", rows + [back])
+    if len(args) != 1:
+        return
+    if page == "inventory-cat":
+        rows = [
+            [button(product["name"][0][:64], callback_data="owner:inventory-pick:" + inventory_product_token(pid))]
+            for pid, product in products.items() if product.get("category") == args[0]
+        ]
+        rows.append([button("↩️ الأقسام", callback_data="owner:inventory")])
+        return send_menu(cid, "اختر المنتج." if len(rows) > 1 else "هذا القسم ما فيه منتجات حاليًا.", rows)
+    if page != "inventory-pick":
+        return
+    pid = next((pid for pid in products if inventory_product_token(pid) == args[0]), None)
+    if pid is None:
+        return send_menu(cid, "المنتج غير متاح. افتح الأقسام من جديد.", [back])
+    if draft is None:
+        draft = {"id": str(uuid.uuid4()), "product_id": pid, "open": False}
+        save_inventory_draft(cid, draft)
+    if draft["product_id"] != pid:
+        return send_menu(cid, "كمّل أو ألغِ الدفعة السابقة أولًا.", inventory_buttons(draft))
+    status, result = inventory_request(cid, draft, "begin", product_id=pid)
+    if status != 200:
+        return send_menu(cid, "تعذر فتح الدفعة. أعد المحاولة أو ألغِ الدفعة.",
+                         [[button("إعادة المحاولة", callback_data=f"owner:inventory-pick:{args[0]}")], *inventory_buttons(draft)[1:]])
+    draft["open"] = True
+    save_inventory_draft(cid, draft)
+    return send_menu(cid, f"{result.get('name', pid)}\nأرسل كل حساب في سطر. تقدر ترسل أكثر من رسالة. "
+                     "إذا خلصت اضغط «حفظ الحسابات» أو اكتب «تم».", inventory_buttons(draft))
+
+
+def handle_inventory_message(cid, text):
+    draft = inventory_draft(cid)
+    if not draft or not draft.get("open") or not text:
+        return False
+    if text in ("/done", "تم", "تمام", "أوكي", "اوكي"):
+        finish_inventory(cid, draft, "finish")
+        return True
+    if text == "/cancel":
+        finish_inventory(cid, draft, "cancel")
+        return True
+    if text.startswith("/"):
+        return False
+    units = [line.strip() for line in text.splitlines() if line.strip()]
+    if not units or any(len(unit) > 2000 or re.search(r"[\x00-\x1f\x7f]", unit) for unit in units):
+        send_menu(cid, "خلّ كل حساب في سطر بطول 2000 حرف أو أقل.", inventory_buttons(draft))
+        return True
+    added = 0
+    for offset in range(0, len(units), 100):
+        status, result = inventory_request(cid, draft, "append", units=units[offset:offset + 100])
+        if status != 200:
+            send_menu(cid, "تعذر حفظ الرسالة كاملة. تقدر تعيد إرسالها، والحسابات المكررة ما تُحسب.", inventory_buttons(draft))
+            return True
+        added += result["added"]
+    send_menu(cid, f"أضيف {added} حساب لهذه الدفعة. إجمالي الدفعة: {result['batch_count']}. "
+              "أرسل دفعة ثانية أو اضغط «حفظ الحسابات».", inventory_buttons(draft))
+    return True
+
+
 def owner_catalog_action(cid, value):
     actions = value.removeprefix(OWNER_PREFIX).split(":")
     page = actions[0]
     back = [button("↩️ لوحة التحكم", callback_data="admin")]
+    if page == "inventory" or page.startswith("inventory-"):
+        return inventory_action(cid, page, actions[1:])
     if page == "orders":
         send_menu(cid, "حالات الطلب: بانتظار الدفع، ثم مدفوع، ثم تم التنفيذ بعد تسليم كل وحدات الطلب. منتجات البوت المعروضة هنا ما فيها تسليم تلقائي مربوط حاليًا.", [
             [button("صور التحويلات", callback_data="owner:receipts")],
@@ -544,6 +690,8 @@ def owner_catalog_action(cid, value):
     if page == "receipts":
         owner_receipts(cid, actions[1:])
         return
+    if page in ("receipt-approve", "receipt-reject"):
+        return review_receipt(cid, actions[1:], page == "receipt-approve")
     if page in ("credit", "credit-edit", "credit-confirm"):
         owner_wallet_credit(cid, page, actions[1:])
         return
@@ -762,17 +910,58 @@ def send_receipt_photo(cid, receipt):
     caption = (f"🧾 طلب شحن رصيد #{receipt['id']}\n{method}\n"
                f"معرّف العميل: {receipt['cid']}")
     with db() as connection:
-        credit = connection.execute("SELECT phase,cents FROM receipt_wallet_credits WHERE receipt_id=?",
-                                    (receipt["id"],)).fetchone()
+        record = connection.execute(
+            "SELECT v.outcome,c.phase,c.cents FROM external_receipts r "
+            "LEFT JOIN receipt_reviews v ON v.receipt_id=r.id "
+            "LEFT JOIN receipt_wallet_credits c ON c.receipt_id=r.id WHERE r.id=?", (receipt["id"],),
+        ).fetchone()
     rows = []
-    if credit and credit["phase"] == "credited":
-        caption += f"\nتمت إضافة {usd_amount(credit['cents'])} للمحفظة."
+    rid = receipt["id"]
+    if record["phase"] == "credited":
+        caption += f"\nتمت إضافة {usd_amount(record['cents'])} للمحفظة."
+    elif record["outcome"] == "rejected":
+        caption += "\nتم رفض الإيصال."
+    elif record["outcome"] == "approved":
+        caption += "\nتم قبول الإيصال. بانتظار إضافة الرصيد يدويًا."
+        rows.append([button("➕ إضافة رصيد يدويًا", callback_data=f"owner:credit:{rid}", style="success")])
     else:
-        caption += "\nبانتظار مراجعة التحويل"
-        rows.append([button("➕ إضافة رصيد", callback_data=f"owner:credit:{receipt['id']}", style="success")])
-        rows.append([topup_requests_button()])
+        caption += "\nبانتظار مراجعة الإيصال."
+        rows.append([
+            button("✅ قبول", callback_data=f"owner:receipt-approve:{rid}", style="success"),
+            button("❌ رفض", callback_data=f"owner:receipt-reject:{rid}", style="danger"),
+        ])
+    rows.append([topup_requests_button()])
     telegram("sendPhoto", chat_id=cid, photo=receipt["photo_id"], caption=caption, protect_content=True,
              reply_markup={"inline_keyboard": rows} if rows else None)
+
+
+def review_receipt(cid, args, approved):
+    if len(args) != 1 or not re.fullmatch(r"[1-9][0-9]{0,17}", args[0]):
+        return
+    receipt_id = int(args[0])
+    outcome = "approved" if approved else "rejected"
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        receipt = connection.execute("SELECT * FROM external_receipts WHERE id=?", (receipt_id,)).fetchone()
+        if not receipt:
+            return
+        inserted = connection.execute(
+            "INSERT OR IGNORE INTO receipt_reviews(receipt_id,admin_id,outcome,reviewed_at) VALUES (?,?,?,?)",
+            (receipt_id, cid, outcome, int(time.time())),
+        ).rowcount
+    if inserted:
+        language, _ = preference(receipt["cid"])
+        if approved:
+            text = localized(language, f"قُبل إيصال الشحن #{receipt_id}. بانتظار إضافة الرصيد من الإدارة.",
+                             f"Top-up receipt #{receipt_id} was approved. Your balance will be added by an admin.")
+        else:
+            text = localized(language, f"رُفض إيصال الشحن #{receipt_id}. تواصل مع الدعم للاستفسار.",
+                             f"Top-up receipt #{receipt_id} was declined. Contact support if you have questions.")
+        try:
+            telegram("sendMessage", chat_id=receipt["cid"], text=text)
+        except TelegramError as error:
+            print("Receipt review notification unavailable:", error.code, flush=True)
+    return send_receipt_photo(cid, receipt)
 
 
 def owner_topups(cid, args):
@@ -837,11 +1026,14 @@ def owner_wallet_credit(cid, action, args):
     receipt_id = int(args[0])
     with db() as connection:
         receipt = connection.execute(
-            "SELECT r.cid, c.phase, c.cents FROM external_receipts r "
-            "LEFT JOIN receipt_wallet_credits c ON r.id=c.receipt_id WHERE r.id=?", (receipt_id,),
+            "SELECT r.cid, c.phase, c.cents, v.outcome FROM external_receipts r "
+            "LEFT JOIN receipt_wallet_credits c ON r.id=c.receipt_id "
+            "LEFT JOIN receipt_reviews v ON r.id=v.receipt_id WHERE r.id=?", (receipt_id,),
         ).fetchone()
     if not receipt:
         return
+    if receipt["outcome"] != "approved":
+        return owner_receipts(cid, [str(receipt_id)])
     if receipt["phase"] == "credited":
         return send_menu(cid, f"تمت إضافة {usd_amount(receipt['cents'])} للإيصال #{receipt_id} سابقًا.", [])
     if action != "credit-confirm":
@@ -952,7 +1144,7 @@ def keyboard(cid):
     rows.extend([
         [button(localized(language, "💳 المحفظة", "💳 Wallet"), web_app={"url": store_link(view="wallet")}, style="primary"),
          button(localized(language, "🧾 طلباتي", "🧾 My orders"), web_app={"url": store_link(view="orders")})],
-        [button(localized(language, "➕ شحن الرصيد", "➕ Top up"), web_app={"url": store_link(view="wallet")}, style="success"),
+        [button(localized(language, "➕ شحن الرصيد", "➕ Top up"), callback_data=EXTERNAL_PAYMENT_MENU, style="success"),
          button(localized(language, "💬 الدعم", "💬 Support"), url=SUPPORT_URL)],
         [external_payments],
         [language_button],
@@ -1261,15 +1453,19 @@ def process_update(update):
         hint = localized(language, "لوحة التحكم غير مفعّلة لهذا الحساب.", "The admin panel is not enabled for this account.")
         details = f"{label}: <code>{cid}</code>"
         return send_menu(cid, f"{hint}\n{details}" if command == "/admin" else details, [], parse_mode="HTML")
+    is_admin_message = cid in admin_ids() and message.get("from", {}).get("id") == cid
+    if is_admin_message:
+        if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
+            return
+        if handle_inventory_message(cid, text):
+            return
     if command == "/cancel" and cancel_receipt_prompt(cid):
         language, _ = preference(cid)
         send_menu(cid, localized(language, "تم إلغاء إرفاق الصورة.", "Receipt upload canceled."), [])
         return
-    if cid in admin_ids() and message.get("from", {}).get("id") == cid:
+    if is_admin_message:
         if command == "/botadmin":
             icon_panel(cid)
-            return
-        if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
             return
         if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return
@@ -1279,6 +1475,9 @@ def process_update(update):
         cancel_receipt_prompt(cid)
         language = start_keyboard(cid, message.get("from", {}).get("language_code"))
         args = text.split(maxsplit=1)
+        if len(args) == 2 and args[1] == "topup":
+            external_payments_menu(cid, language)
+            return
         if len(args) == 2 and args[1].startswith("receipt-"):
             method = args[1].removeprefix("receipt-")
             if method in RECEIPT_METHODS:

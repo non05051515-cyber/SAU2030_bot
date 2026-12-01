@@ -181,6 +181,19 @@ class NotificationTests(unittest.TestCase):
             self.assertEqual(send.call_args.args[0], "sendPhoto")
             self.assertEqual(send.call_args.kwargs["photo"], "receipt")
 
+    def test_rejected_receipt_leaves_queue_and_cannot_credit(self):
+        with patch.object(n, "telegram") as send, patch.object(n, "store_request") as wallet:
+            n.prompt_receipt(11, "en", "pay-bep")
+            n.handle_external_receipt(11, {"message_id": 19, "from": {"id": 11},
+                                          "photo": [{"file_id": "receipt"}]})
+            n.owner_catalog_action(n.ADMIN_ID, "owner:receipt-reject:1")
+            self.assertIn("تم رفض الإيصال", send.call_args.kwargs["caption"])
+            self.assertIn("(0)", n.topup_requests_button()["text"])
+            n.owner_catalog_action(n.ADMIN_ID, "owner:receipt-approve:1")
+            n.owner_catalog_action(n.ADMIN_ID, "owner:credit:1")
+            self.assertIn("تم رفض الإيصال", send.call_args.kwargs["caption"])
+            wallet.assert_not_called()
+
     def test_owner_credits_the_receipt_customer_once_after_confirmation(self):
         owner = {"id": n.ADMIN_ID}
         owner_chat = {"type": "private", "id": n.ADMIN_ID}
@@ -189,10 +202,12 @@ class NotificationTests(unittest.TestCase):
             n.prompt_receipt(12, "ar", "pay-binance")
             n.handle_external_receipt(12, {"message_id": 9, "from": customer, "photo": [{"file_id": "receipt"}]})
             self.assertTrue(n.deliver_receipt_alert())
-            self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "owner:credit:1")
+            self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "owner:receipt-approve:1")
             def click(value):
                 n.process_update({"callback_query": {"id": "credit", "from": owner, "data": value,
                                                      "message": {"chat": owner_chat}}})
+            click("owner:receipt-approve:1")
+            api.assert_not_called()
             send.return_value = {"message_id": 80}
             click("owner:credit:1")
             n.process_update({"message": {"message_id": 81, "from": owner, "chat": owner_chat, "text": "٦٫٥٠",
@@ -214,6 +229,29 @@ class NotificationTests(unittest.TestCase):
                 n.process_update({"callback_query": {"id": "credit", "from": {"id": cid}, "data": "owner:credit-confirm:1:650",
                                                      "message": {"chat": {"id": cid, "type": "private"}}}})
             api.assert_not_called()
+
+    def test_owner_can_append_multiple_account_messages_then_finish_the_batch(self):
+        catalog = {"categories": [{"id": "gpt", "name": "ChatGPT"}],
+                   "products": {"gpt": {"category": "gpt", "name": ["ChatGPT", "ChatGPT"]}}}
+        results = [(200, catalog), (200, {"name": "ChatGPT"}),
+                   (200, {"added": 2, "batch_count": 2}), (200, {"added": 1, "batch_count": 3}),
+                   (200, {"batch_count": 3, "product_count": 3})]
+        with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "12"}), patch.object(
+            n, "store_request", side_effect=results
+        ) as api, patch.object(n, "telegram") as send:
+            cid = 12
+            n.process_update({"callback_query": {
+                "id": "pick", "from": {"id": cid},
+                "data": "owner:inventory-pick:" + n.inventory_product_token("gpt"),
+                "message": {"chat": {"id": cid, "type": "private"}},
+            }})
+            for mid, text in enumerate(("code-one\ncode-two", "code-three", "تم"), start=10):
+                n.process_update({"message": {"chat": {"id": cid, "type": "private"},
+                                             "from": {"id": cid}, "message_id": mid, "text": text}})
+            self.assertEqual([call.args[1]["operation"] for call in api.call_args_list[1:]],
+                             ["begin", "append", "append", "finish"])
+            self.assertIsNone(n.inventory_draft(cid))
+            self.assertIn("3 حساب", send.call_args.kwargs["text"])
 
     def test_admin_command_opens_shared_panel_or_shows_only_the_callers_id(self):
         with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "12"}), patch.object(n, "telegram") as send:
@@ -249,6 +287,8 @@ class NotificationTests(unittest.TestCase):
             self.assertCountEqual(recipients, [n.ADMIN_ID, partner, n.ADMIN_ID, partner])
             self.assertFalse(n.deliver_receipt_alert())
 
+            click(n.ADMIN_ID, "owner:receipt-approve:1")
+            click(partner, "owner:receipt-approve:2")
             send.return_value = {"message_id": 80}
             click(n.ADMIN_ID, "owner:credit:1")
             click(partner, "owner:credit:2")
@@ -339,7 +379,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual([item["callback_data"] for row in rows for item in row],
-                             ["owner:topups", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                             ["owner:topups", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})
