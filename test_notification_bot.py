@@ -99,6 +99,43 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(rows[-1][0]["callback_data"], "ramzoon:home")
         self.assertEqual(n.icon_labels("en")["pay-binance"], "Binance Pay")
 
+    def test_supplied_icons_only_augment_button_fields_in_both_languages(self):
+        def menus(language, enabled):
+            n.subscribe(n.ADMIN_ID, enabled, language)
+            rows = n.keyboard(n.ADMIN_ID)["inline_keyboard"]
+            rows += n.owner_product_rows("canva", language)
+            with patch.object(n, "send_menu") as send:
+                n.external_payments_menu(n.ADMIN_ID, language)
+            return rows + send.call_args.args[2]
+
+        for language in ("en", "ar"):
+            for enabled in (False, True):
+                with self.subTest(language=language, enabled=enabled):
+                    with patch.object(n, "DEFAULT_BUTTON_ICONS", {}):
+                        original = menus(language, enabled)
+                    decorated = menus(language, enabled)
+                    strip_icons = lambda rows: [[{k: v for k, v in item.items()
+                                                  if k != "icon_custom_emoji_id"}
+                                                 for item in row] for row in rows]
+                    self.assertEqual(strip_icons(decorated), strip_icons(original))
+                    found = {item.get("icon_custom_emoji_id") for row in decorated for item in row}
+                    expected = set(n.DEFAULT_BUTTON_ICONS.values()) - {
+                        n.DEFAULT_BUTTON_ICONS["enable" if enabled else "disable"]}
+                    self.assertTrue(expected.issubset(found))
+
+    def test_icon_upgrade_preserves_label_presence_and_later_owner_edits(self):
+        marker = "button-icons:2026-12-01"
+        with n.db() as db:
+            db.execute("DELETE FROM bot_state WHERE key=?", (marker,))
+            db.execute("INSERT INTO bot_state VALUES (?,?)", (n.BOT_ICON_PREFIX + "pay-binance", "old"))
+        n.setup()
+        self.assertEqual(n.bot_icons()["pay-binance"], "5224584208118217907")
+        self.assertNotIn("language", n.bot_icons())
+        with n.db() as db:
+            db.execute("UPDATE bot_state SET value='123' WHERE key=?", (n.BOT_ICON_PREFIX + "pay-binance",))
+        n.setup()
+        self.assertEqual(n.bot_icons()["pay-binance"], "123")
+
     def test_selecting_payment_shows_exact_copy_text_and_accepts_receipt_without_second_step(self):
         method = "pay-bep"
         payment_address = "0x" + "01" * 20

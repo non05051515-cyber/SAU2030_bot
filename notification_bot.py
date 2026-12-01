@@ -263,6 +263,14 @@ def setup():
             "INSERT OR IGNORE INTO receipt_admin_alerts(receipt_id,admin_id,status,retry_at) "
             "SELECT id,?,alert_status,retry_at FROM external_receipts", (ADMIN_ID,),
         )
+        # Replace previously configured IDs once without changing which labels
+        # already omit a text emoji. Subsequent owner edits remain supported.
+        if not connection.execute("SELECT 1 FROM bot_state WHERE key='button-icons:2026-12-01'").fetchone():
+            connection.executemany(
+                "UPDATE bot_state SET value=? WHERE key=?",
+                [(icon_id, BOT_ICON_PREFIX + key) for key, icon_id in DEFAULT_BUTTON_ICONS.items()],
+            )
+            connection.execute("INSERT INTO bot_state VALUES ('button-icons:2026-12-01','1')")
         migrated = connection.execute(
             "SELECT 1 FROM bot_state WHERE key='legacy_subscribers_imported'"
         ).fetchone()
@@ -322,6 +330,7 @@ def store_link(product_id=None, **params):
 
 
 SYSTEM_ICON_LABELS = {
+    "dashboard": "لوحة التحكم",
     "store": "موقع الميني",
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
@@ -336,6 +345,35 @@ SYSTEM_ICON_LABELS = {
 BOT_ICON_PREFIX = "bot-icons:"
 ICON_PROMPT_PREFIX = "icon-prompt:"
 BOT_ICON_PROMPT = "أيقونة زر «{}»\nرد على هذه الرسالة بإيموجي مخصص واحد من باقة تيليجرام."
+
+# IDs supplied by the owner from MacOSiOSepack and AppLogosEmoji.
+# Keep these as strings; button icons are independent of the button's text.
+DEFAULT_BUTTON_ICONS = {
+    "canva-1y": "5474432789417835465",
+    "canva-3y": "5474329658663125395",
+    "store": "5472182471367868489",
+    "enable": "5474501216836794365",
+    "disable": "5474622107281277759",
+    "language": "5474509720872040883",
+    "order-guide": "5474495332731600765",
+    "coupon": "5472172090431913848",
+    "orders": "5474272406749068028",
+    "topup": "5474134881896250356",
+    "support": "5474616145866667581",
+    "pay-binance": "5224584208118217907",
+    "pay-bybit": "5222030905895319476",
+    "pay-bep": "5251589807129262518",
+    "pay-tron": "5251399166415894427",
+    "pay-ton": "5215297505276755176",
+    "dashboard": "5474189599779603647",
+}
+
+
+def apply_button_icon(item, key, saved):
+    icon_id = saved.get(key) or DEFAULT_BUTTON_ICONS.get(key)
+    if icon_id:
+        item["icon_custom_emoji_id"] = icon_id
+    return item
 
 
 def bot_icons():
@@ -983,8 +1021,7 @@ def external_payments_menu(cid, language):
     rows = []
     for key, name, fallback in EXTERNAL_PAYMENT_METHODS:
         item = button(name if key in icons else f"{fallback} {name}", callback_data=PAYMENT_DETAILS_PREFIX + key)
-        if key in icons:
-            item["icon_custom_emoji_id"] = icons[key]
+        apply_button_icon(item, key, icons)
         rows.append([item])
     rows.extend([
         [button(localized(language, "📎 إرفاق صورة التحويل", "📎 Attach transfer receipt"), callback_data=RECEIPT_MENU)],
@@ -1339,8 +1376,7 @@ def keyboard(cid):
     support = button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)
     for item, key in ((coupon, "coupon"), (orders, "orders"), (topup, "topup"), (support, "support"),
                       (order_guide, "order-guide"), (store, "store")):
-        if key in overrides:
-            item["icon_custom_emoji_id"] = overrides[key]
+        apply_button_icon(item, key, overrides)
     rows.extend([
         [coupon, orders],
         [topup, support],
@@ -1350,7 +1386,10 @@ def keyboard(cid):
         [notification],
     ])
     if cid in admin_ids():
-        rows.append([button("لوحة التحكم", callback_data="admin", style="danger")])
+        rows.append([apply_button_icon(button("لوحة التحكم", callback_data="admin", style="danger"),
+                                       "dashboard", overrides)])
+    apply_button_icon(notification, "disable" if enabled else "enable", overrides)
+    apply_button_icon(language_button, "language", overrides)
     return {"inline_keyboard": rows}
 
 
@@ -1417,8 +1456,7 @@ def owner_product_rows(category, language):
         title = product_title(key, language, shortened=True)
         item = button(f"{title} · {product.price}", callback_data=product.action,
                       style="success" if owner_stock(key) else "danger")
-        if key in icons:
-            item["icon_custom_emoji_id"] = icons[key]
+        apply_button_icon(item, key, icons)
         rows.append([item])
     return rows
 
