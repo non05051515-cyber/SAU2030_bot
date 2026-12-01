@@ -32,6 +32,7 @@ STORE_URL = os.getenv("STOREFRONT_URL", "").rstrip("/")
 ADMIN_ID = int(os.getenv("NOTIFICATIONS_ADMIN_ID", "8386371522"))
 BOT_USERNAME = ""
 MINI_APP_READY = False
+PROFILE_READY = False
 MAX_BODY = 16000
 CHATGPT_CATEGORY = "ramzoon:chatgpt"
 APPLE_PAY_PRODUCT = "gpt"
@@ -1666,7 +1667,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self.respond(200, {"status": "ok", "mode": "notifications", "bot": BOT_USERNAME,
-                                      "mini_app": MINI_APP_READY, "shared_admin_enabled": len(admin_ids()) > 1})
+                                      "mini_app": MINI_APP_READY, "profile_ready": PROFILE_READY,
+                                      "shared_admin_enabled": len(admin_ids()) > 1})
         if self.path == "/internal/notifications" and self.authenticated():
             with db() as connection:
                 pending = connection.execute("SELECT count(*) FROM deliveries WHERE status='pending'").fetchone()[0]
@@ -1694,8 +1696,29 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(202, {"queued": True, "id": data["id"]})
 
 
+def sync_profile():
+    name = "Ai Digital"
+    arabic = "Ai Digital | اشتراكات رقمية وأدوات الذكاء الاصطناعي. تصفّح المنتجات وتابع طلباتك وتوفّر المخزون."
+    english = "Ai Digital | Digital subscriptions and AI tools. Browse products and follow your orders and stock updates."
+    ready = True
+    for locale, bio in (("", arabic), ("ar", arabic), ("en", english)):
+        for method, field, value in (("Name", "name", name),
+                                     ("ShortDescription", "short_description", bio),
+                                     ("Description", "description", bio)):
+            try:
+                current = telegram("getMy" + method, language_code=locale)
+                if current.get(field) != value:
+                    telegram("setMy" + method, language_code=locale, **{field: value})
+                    current = telegram("getMy" + method, language_code=locale)
+                ready = ready and current.get(field) == value
+            except TelegramError as error:
+                print(f"Telegram profile update failed: {method} ({error.code})", flush=True)
+                ready = False
+    return ready
+
+
 def main():
-    global BOT_USERNAME, MINI_APP_READY
+    global BOT_USERNAME, MINI_APP_READY, PROFILE_READY
     if not os.getenv("BOT_TOKEN") or len(os.getenv("STOCK_NOTIFICATIONS_SECRET", "")) < 24:
         raise RuntimeError("Notification service credentials are missing")
     if not STORE_URL.startswith("https://"):
@@ -1706,16 +1729,7 @@ def main():
     if BOT_USERNAME.lower() != "sau2030_bot":
         raise RuntimeError("Notification mode is restricted to SAU2030_bot")
     telegram("deleteWebhook", drop_pending_updates=False)
-    profile = (
-        ("setMyName", {"name": "رمزون | RAMZOON"}),
-        ("setMyDescription", {"description": "تصفّح أقسام رمزون واطلب من البوت أو الميني آب. تابع إشعارات المخزون من نفس المحادثة."}),
-        ("setMyShortDescription", {"short_description": "رمزون — الأقسام والطلبات وإشعارات المخزون"}),
-    )
-    for method, params in profile:
-        try:
-            telegram(method, **params)
-        except TelegramError as error:
-            print(f"Telegram profile update failed: {method} ({error.code})", flush=True)
+    PROFILE_READY = sync_profile()
     telegram("setMyCommands", commands=[
         {"command": "start", "description": "ابدأ — القائمة الرئيسية | Start — Main menu"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
