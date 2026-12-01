@@ -41,6 +41,11 @@ CHATGPT_GO_PRICE = "$2.50"
 TELEGRAM_APPLE_PAY_TITLE = "ChatGPT Plus · Apple Pay"
 TELEGRAM_APPLE_PAY_PRICE = "$5.49"
 TELEGRAM_APPLE_PAY_STOCK = 14
+OWNER_PRODUCTS = {
+    "apple": (TELEGRAM_APPLE_PAY_TITLE, TELEGRAM_APPLE_PAY_PRICE, SHOW_TELEGRAM_APPLE_PAY),
+    "go": (CHATGPT_GO_TITLE, CHATGPT_GO_PRICE, SHOW_CHATGPT_GO),
+}
+OWNER_PREFIX = "owner:"
 CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
@@ -173,7 +178,8 @@ def store_link(product_id=None, **params):
 
 
 BOT_ICON_LABELS = {
-    "chatgpt": "قسم شات جي بي تي",
+    **{key: f"قسم {ar}" for key, ar, _ in FOX_CATEGORIES},
+    **{key: product[0] for key, product in OWNER_PRODUCTS.items()},
     "store": "افتح المتجر",
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
@@ -198,12 +204,12 @@ def icon_panel(cid):
           "callback_data": f"{BOT_ICON_PREFIX}choose:{key}"}]
         for key, label in BOT_ICON_LABELS.items()
     ]
-    telegram("sendMessage", chat_id=cid, text="🎛️ لوحة البوت\nاختر الزر اللي تبي تغيّر أيقونته.",
-             reply_markup={"inline_keyboard": rows})
+    rows.append([button("↩️ لوحة التحكم", callback_data="admin")])
+    send_menu(cid, "اختر القسم أو المنتج اللي تبي تغيّر أيقونته.", rows)
 
 
 def handle_icon_callback(callback, cid, value):
-    if cid != ADMIN_ID or callback.get("message", {}).get("chat", {}).get("type") != "private":
+    if not owner_callback_allowed(callback, cid):
         telegram("answerCallbackQuery", callback_query_id=callback["id"], text="هذه اللوحة للمالك فقط.")
         return
     telegram("answerCallbackQuery", callback_query_id=callback["id"])
@@ -216,6 +222,7 @@ def handle_icon_callback(callback, cid, value):
                  reply_markup={"inline_keyboard": [
                      [{"text": "اختيار أيقونة", "callback_data": f"{BOT_ICON_PREFIX}set:{key}"}],
                      [{"text": "إرجاع الأيقونة الأصلية", "callback_data": f"{BOT_ICON_PREFIX}reset:{key}"}],
+                     [{"text": "↩️ الأيقونات", "callback_data": BOT_ICON_PREFIX + "open"}],
                  ]})
     elif action == "set" and key in BOT_ICON_LABELS:
         telegram("sendMessage", chat_id=cid, text=BOT_ICON_PROMPT.format(BOT_ICON_LABELS[key]),
@@ -310,6 +317,153 @@ def send_menu(cid, text, rows, **options):
         telegram("sendMessage", chat_id=cid, text=text, reply_markup={"inline_keyboard": fallback}, **options)
 
 
+def owner_callback_allowed(callback, cid):
+    chat = callback.get("message", {}).get("chat", {})
+    return cid == ADMIN_ID and chat.get("type") == "private" and chat.get("id") == cid
+
+
+def owner_setting(key, fallback=""):
+    with db() as connection:
+        row = connection.execute("SELECT value FROM bot_state WHERE key=?", (OWNER_PREFIX + key,)).fetchone()
+    return row["value"] if row else fallback
+
+
+def category_title(key, ar, en, language):
+    return owner_setting(f"title:{language}:{key}", localized(language, ar, en))
+
+
+def owner_stock(product):
+    baseline = TELEGRAM_APPLE_PAY_STOCK if product == "apple" else 0
+    return int(owner_setting(f"stock:{product}", str(baseline)))
+
+
+def stock_line(language, quantity):
+    if not quantity:
+        return localized(language, "🔴 نفدت الكمية", "🔴 Out of stock")
+    return localized(language, f"🟢 الكمية {quantity}", f"🟢 Stock {quantity}")
+
+
+def owner_panel(cid):
+    rows = [
+        [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
+        [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
+         button("📂 تعديل قسم", callback_data="owner:sections:title")],
+        [button("🎨 الأيقونات", callback_data=BOT_ICON_PREFIX + "open"),
+         button("🧾 الطلبات والتسليم", callback_data="owner:orders")],
+        [button("↩️ القائمة الرئيسية", callback_data="ramzoon:home")],
+    ]
+    return send_menu(cid, "لوحة تحكم المالك", rows)
+
+
+def owner_edit_prompt(setting, language, item):
+    if setting == "stock" and item in OWNER_PRODUCTS:
+        title = OWNER_PRODUCTS[item][0]
+        return f"مخزون «{title}»\nأرسل إجمالي الكمية المتوفرة للبيع. أرسل 0 إذا نفدت."
+    language_label = localized(language, "العربية", "English")
+    if setting == "desc" and item in OWNER_PRODUCTS:
+        return f"وصف «{OWNER_PRODUCTS[item][0]}» ({language_label})\nأرسل الوصف الجديد (حتى 500 حرف). أرسل /reset لمسح الوصف."
+    if setting == "title":
+        for key, ar, en in FOX_CATEGORIES:
+            if key == item:
+                return f"اسم قسم «{localized(language, ar, en)}» ({language_label})\nأرسل الاسم الجديد (حتى 32 حرفًا). أرسل /reset لإرجاع الاسم الأصلي."
+    return None
+
+
+def owner_catalog_action(cid, value):
+    actions = value.removeprefix(OWNER_PREFIX).split(":")
+    page = actions[0]
+    back = [button("↩️ لوحة التحكم", callback_data="admin")]
+    if page == "orders":
+        send_menu(cid, "حالات الطلب: بانتظار الدفع، ثم مدفوع، ثم تم التنفيذ بعد تسليم كل وحدات الطلب. منتجات البوت المعروضة هنا ما فيها تسليم تلقائي مربوط حاليًا.", [
+            [button("إدارة طلبات الميني آب", web_app={"url": STORE_URL + "/admin"})], back,
+        ])
+        return
+    if page == "sections" and len(actions) == 2 and actions[1] in ("stock", "desc", "title"):
+        setting = actions[1]
+        rows = [[button(category_title(key, ar, en, "ar"), callback_data=f"owner:category:{setting}:{key}")]
+                for key, ar, en in FOX_CATEGORIES]
+        send_menu(cid, "اختر القسم.", rows + [back])
+        return
+    if page == "category" and len(actions) == 3:
+        _, setting, key = actions
+        if not any(key == category[0] for category in FOX_CATEGORIES):
+            return
+        back = [button("↩️ الأقسام", callback_data=f"owner:sections:{setting}")]
+        if setting == "title":
+            rows = owner_language_rows(setting, key)
+        elif setting in ("stock", "desc"):
+            if key != "chatgpt":
+                send_menu(cid, "ما فيه منتجات في هذا القسم تُدار من داخل البوت حاليًا.", [back])
+                return
+            rows = []
+            for product, (title, _, _) in OWNER_PRODUCTS.items():
+                if setting == "stock":
+                    action = f"owner:edit:stock:ar:{product}"
+                    title = f"{title} · {owner_stock(product)}"
+                else:
+                    action = f"owner:desc:{product}"
+                rows.append([button(title, callback_data=action)])
+        else:
+            return
+        send_menu(cid, "اختر اللغة." if setting == "title" else "اختر المنتج.", rows + [back])
+        return
+    if page == "desc" and len(actions) == 2 and actions[1] in OWNER_PRODUCTS:
+        rows = owner_language_rows("desc", actions[1])
+        rows.append([button("↩️ المنتجات", callback_data="owner:category:desc:chatgpt")])
+        send_menu(cid, "اختر لغة الوصف.", rows)
+        return
+    if page == "edit" and len(actions) == 4 and actions[2] in ("ar", "en"):
+        prompt = owner_edit_prompt(*actions[1:])
+        if prompt:
+            telegram("sendMessage", chat_id=cid, text=prompt, reply_markup={"force_reply": True})
+
+
+def owner_language_rows(setting, item):
+    return [[button("العربية", callback_data=f"owner:edit:{setting}:ar:{item}"),
+             button("English", callback_data=f"owner:edit:{setting}:en:{item}")]]
+
+
+def handle_owner_edit_reply(cid, message, text):
+    reply = message.get("reply_to_message", {})
+    sender = reply.get("from", {})
+    if not BOT_USERNAME or not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
+        return False
+    prompts = {
+        owner_edit_prompt("stock", "ar", product): (f"stock:{product}", "stock")
+        for product in OWNER_PRODUCTS
+    }
+    for language in ("ar", "en"):
+        for product in OWNER_PRODUCTS:
+            prompts[owner_edit_prompt("desc", language, product)] = (f"desc:{language}:{product}", "desc")
+        for category, _, _ in FOX_CATEGORIES:
+            prompts[owner_edit_prompt("title", language, category)] = (f"title:{language}:{category}", "title")
+    if reply.get("text") not in prompts:
+        return False
+    key, setting = prompts[reply["text"]]
+    limit = 32 if setting == "title" else 500
+    reset = setting != "stock" and text == "/reset"
+    if setting == "stock":
+        valid = text.isdecimal() and len(text) <= 7 and int(text) <= 1000000
+        if valid:
+            text = str(int(text))
+    else:
+        valid = bool(text) and len(text) <= limit and (setting != "title" or "\n" not in text)
+    if not valid:
+        send_menu(cid, "الإدخال غير صالح. رد على رسالة الطلب الأصلية بالقيمة الصحيحة.", [])
+        return True
+    with db() as connection:
+        if reset:
+            connection.execute("DELETE FROM bot_state WHERE key=?", (OWNER_PREFIX + key,))
+        else:
+            connection.execute(
+                "INSERT INTO bot_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (OWNER_PREFIX + key, text),
+            )
+    confirmation = f"تم حفظ المخزون المعروض: {text}." if setting == "stock" else "تم حفظ التعديل."
+    send_menu(cid, confirmation, [[button("↩️ لوحة التحكم", callback_data="admin")]])
+    return True
+
+
 def keyboard(cid):
     language, enabled = preference(cid)
     english = language == "en"
@@ -317,10 +471,11 @@ def keyboard(cid):
     overrides = bot_icons()
     categories = []
     for key, ar, en in FOX_CATEGORIES:
-        item = button(en if english else ar, callback_data=CHATGPT_CATEGORY if key == "chatgpt" else CATEGORY_PREFIX + key)
+        item = button(category_title(key, ar, en, language),
+                      callback_data=CHATGPT_CATEGORY if key == "chatgpt" else CATEGORY_PREFIX + key)
         if key == "youtube":
             item["style"] = "danger"
-        icon = overrides.get("chatgpt") if key == "chatgpt" else None
+        icon = overrides.get(key)
         if icon or icons.get(key):
             item["icon_custom_emoji_id"] = icon or icons[key]
         categories.append(item)
@@ -346,11 +501,7 @@ def keyboard(cid):
         [notification],
     ])
     if cid == ADMIN_ID:
-        rows.extend([
-            [button("لوحة الإدارة", callback_data="admin", style="primary"),
-             button("🎛️ أيقونات البوت", callback_data=BOT_ICON_PREFIX + "open")],
-            [button("⚙️ إدارة متجر رمزون", web_app={"url": STORE_URL + "/admin"})],
-        ])
+        rows.append([button("لوحة التحكم", callback_data="admin", style="primary")])
     return {"inline_keyboard": rows}
 
 
@@ -416,7 +567,7 @@ def show_category(cid, language, key):
         if category != key:
             continue
         status, catalog = store_request("/api/catalog")
-        title = localized(language, ar, en)
+        title = category_title(key, ar, en, language)
         if status != 200:
             title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
         elif not any(product.get("category") == key for product in catalog.get("products", {}).values()):
@@ -426,32 +577,37 @@ def show_category(cid, language, key):
 
 
 def show_telegram_apple_pay(cid, language, *, show_products=False):
-    stock = localized(language, f"الكمية {TELEGRAM_APPLE_PAY_STOCK}",
-                      f"Stock {TELEGRAM_APPLE_PAY_STOCK}")
-    stock_indicator = "🟢" if TELEGRAM_APPLE_PAY_STOCK > 0 else "🔴"
+    quantity = owner_stock("apple")
+    status = stock_line(language, quantity) if quantity else localized(language, "🔴 الكمية 0", "🔴 Stock 0")
     terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
     rows = []
     if show_products:
-        apple_pay_style = "success" if TELEGRAM_APPLE_PAY_STOCK > 0 else "danger"
-        rows.extend([
-            [button(f"{TELEGRAM_APPLE_PAY_TITLE} · {TELEGRAM_APPLE_PAY_PRICE}",
-                    callback_data=SHOW_TELEGRAM_APPLE_PAY, style=apple_pay_style)],
-            [button(f"{CHATGPT_GO_TITLE} · {CHATGPT_GO_PRICE}",
-                    callback_data=SHOW_CHATGPT_GO, style="danger")],
-        ])
+        icons = bot_icons()
+        for key, product_stock in (("apple", quantity), ("go", owner_stock("go"))):
+            title, price, action = OWNER_PRODUCTS[key]
+            item = button(f"{title} · {price}", callback_data=action,
+                          style="success" if product_stock else "danger")
+            if key in icons:
+                item["icon_custom_emoji_id"] = icons[key]
+            rows.append([item])
     back_target = "ramzoon:home" if show_products else CHATGPT_CATEGORY
     rows.append([
         button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=back_target),
         button(localized(language, "فتح في الميني آب", "Open in Mini App"),
                web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
     ])
-    text = f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {stock_indicator} {stock}\n{terms}"
+    text = f"{TELEGRAM_APPLE_PAY_TITLE}\n{TELEGRAM_APPLE_PAY_PRICE} · {status}\n{terms}"
+    description = owner_setting(f"desc:{language}:apple")
+    if description:
+        text += "\n\n" + description
     return send_menu(cid, text, rows)
 
 
 def show_chatgpt_go(cid, language):
-    status = localized(language, "نفدت الكمية", "Out of stock")
-    text = f"{CHATGPT_GO_TITLE}\n{CHATGPT_GO_PRICE} · 🔴 {status}"
+    text = f"{CHATGPT_GO_TITLE}\n{CHATGPT_GO_PRICE} · {stock_line(language, owner_stock('go'))}"
+    description = owner_setting(f"desc:{language}:go")
+    if description:
+        text += "\n\n" + description
     back = button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CHATGPT_CATEGORY)
     return send_menu(cid, text, [[back]])
 
@@ -544,6 +700,16 @@ def process_update(update):
         if value.startswith(BOT_ICON_PREFIX):
             handle_icon_callback(callback, cid, value)
             return
+        if value == "admin" or value.startswith(OWNER_PREFIX):
+            if not owner_callback_allowed(callback, cid):
+                telegram("answerCallbackQuery", callback_query_id=callback["id"], text="هذه اللوحة للمالك فقط.")
+                return
+            telegram("answerCallbackQuery", callback_query_id=callback["id"])
+            if value == "admin":
+                owner_panel(cid)
+            else:
+                owner_catalog_action(cid, value)
+            return
         language, enabled = preference(cid)
         if value.startswith("ramzoon:"):
             telegram("answerCallbackQuery", callback_query_id=callback["id"])
@@ -593,9 +759,9 @@ def process_update(update):
             icon_panel(cid)
             return
         if command == "/admin":
-            legacy_admin().action(LegacyAdminTelegram(), cid, "admin")
+            owner_panel(cid)
             return
-        if handle_icon_reply(message, cid):
+        if handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
             return
         if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return

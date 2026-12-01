@@ -129,6 +129,48 @@ class NotificationTests(unittest.TestCase):
             n.show_telegram_apple_pay(12, "ar")
         self.assertIn("🔴 الكمية 0", send.call_args.kwargs["text"])
 
+    def test_owner_panel_requires_the_owner_private_chat(self):
+        callback = {"id": "admin", "from": {"id": n.ADMIN_ID}, "data": "admin",
+                    "message": {"chat": {"id": n.ADMIN_ID, "type": "private"}}}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": callback})
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            self.assertEqual([item["callback_data"] for row in rows for item in row],
+                             ["owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                              n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
+            send.reset_mock()
+            n.process_update({"callback_query": {**callback, "from": {"id": 12}}})
+            send.assert_called_once_with("answerCallbackQuery", callback_query_id="admin",
+                                         text="هذه اللوحة للمالك فقط.")
+
+    def test_owner_stock_edit_changes_public_product_availability(self):
+        owner = {"id": n.ADMIN_ID}
+        chat = {"id": n.ADMIN_ID, "type": "private"}
+        callback = {"id": "stock", "from": owner, "data": "owner:edit:stock:ar:go",
+                    "message": {"chat": chat}}
+        with patch.object(n, "BOT_USERNAME", "SAU2030_bot"), patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": callback})
+            prompt = send.call_args.kwargs["text"]
+            self.assertEqual(send.call_args.kwargs["reply_markup"], {"force_reply": True})
+            reply = {"from": {"is_bot": True, "username": "SAU2030_bot"}, "text": prompt}
+            n.process_update({"message": {"from": owner, "chat": chat, "text": "٣", "reply_to_message": reply}})
+            self.assertEqual(n.owner_stock("go"), 3)
+            n.show_category(11, "en", "chatgpt")
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            self.assertEqual(rows[1][0]["style"], "success")
+            n.show_chatgpt_go(11, "en")
+            self.assertIn("🟢 Stock 3", send.call_args.kwargs["text"])
+
+    def test_owner_edits_category_name_and_product_description(self):
+        with patch.object(n, "BOT_USERNAME", "SAU2030_bot"), patch.object(n, "telegram") as send:
+            for setting, item, value in (("title", "chatgpt", "AI Chat"), ("desc", "apple", "Owner description")):
+                prompt = n.owner_edit_prompt(setting, "en", item)
+                reply = {"from": {"is_bot": True, "username": "SAU2030_bot"}, "text": prompt}
+                self.assertTrue(n.handle_owner_edit_reply(n.ADMIN_ID, {"reply_to_message": reply}, value))
+            self.assertEqual(n.keyboard(11)["inline_keyboard"][0][0]["text"], "AI Chat")
+            n.show_telegram_apple_pay(11, "en")
+            self.assertIn("Owner description", send.call_args.kwargs["text"])
+
     def test_same_chat_confirmation_reuses_order_id(self):
         callback = {"id": "callback", "from": {"id": 11}, "data": n.CONFIRM_ORDER + "395",
                     "message": {"message_id": 24, "chat": {"id": 11, "type": "private"}}}
