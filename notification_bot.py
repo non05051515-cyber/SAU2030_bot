@@ -562,6 +562,9 @@ def button(text, **action):
 
 
 def send_menu(cid, text, rows, **options):
+    if os.getenv("DISABLE_MINI_APP", "0") == "1":
+        rows = [[item for item in row if "web_app" not in item] for row in rows]
+        rows = [row for row in rows if row]
     if not rows:
         return telegram("sendMessage", chat_id=cid, text=text, **options)
     try:
@@ -1451,6 +1454,9 @@ def keyboard(cid):
                                        "dashboard", overrides)])
     apply_button_icon(notification, "disable" if enabled else "enable", overrides)
     apply_button_icon(language_button, "language", overrides)
+    if os.getenv("DISABLE_MINI_APP", "0") == "1":
+        rows = [[item for item in row if "web_app" not in item] for row in rows]
+        rows = [row for row in rows if row]
     return {"inline_keyboard": rows}
 
 
@@ -1462,6 +1468,8 @@ def welcome(cid, *, include_greeting=True):
     if not include_greeting:
         text = localized(language, "اختر قسمًا لتصفح المنتجات، أو افتح موقع الميني.",
                          "Choose a category to browse products, or open the Mini App.")
+    if os.getenv("DISABLE_MINI_APP", "0") == "1":
+        text = localized(language, "اختر قسمًا لتصفح المنتجات.", "Choose a category to browse products.")
     send_menu(cid, text, keyboard(cid)["inline_keyboard"])
 
 
