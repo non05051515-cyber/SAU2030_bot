@@ -1,4 +1,7 @@
 import json
+from email.parser import BytesParser
+from email.policy import default
+from io import BytesIO
 import sqlite3
 import tempfile
 import unittest
@@ -80,6 +83,45 @@ class NotificationTests(unittest.TestCase):
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
         self.assertIn("https://store.example/", [button["web_app"]["url"]
                                                 for row in rows for button in row if "web_app" in button])
+
+    def test_start_sends_banner_then_welcome_then_product_menu(self):
+        for cid, greeting in ((98, "Welcome to Ai Digital"), (12, "أهلًا بك في Ai Digital")):
+            with self.subTest(cid=cid), patch.object(n, "telegram") as send:
+                n.process_update({"message": {"from": {"id": cid},
+                                              "chat": {"id": cid, "type": "private"}, "text": "/start"}})
+                self.assertEqual([call.args[0] for call in send.call_args_list],
+                                 ["sendPhoto", "sendMessage", "sendMessage"])
+                photo, welcome, menu = [call.kwargs for call in send.call_args_list]
+                self.assertEqual(photo["photo"].name, "welcome_banner.png")
+                self.assertTrue(photo["photo"].read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+                self.assertIn(greeting, welcome["text"])
+                self.assertIn("keyboard", welcome["reply_markup"])
+                self.assertEqual(menu["reply_markup"], n.keyboard(cid))
+                send.reset_mock()
+                n.process_update({"callback_query": {"id": "back", "from": {"id": cid},
+                                                     "data": "ramzoon:home"}})
+                self.assertNotIn("sendPhoto", [call.args[0] for call in send.call_args_list])
+
+    def test_local_banner_is_uploaded_as_multipart_and_existing_photos_use_json(self):
+        photo = Path(n.__file__).with_name("welcome_banner.png")
+        with patch.dict(n.os.environ, {"BOT_TOKEN": "test-token"}), patch.object(
+                n.urllib.request, "urlopen", return_value=BytesIO(b'{"ok":true,"result":{"message_id":7}}')) as request:
+            self.assertEqual(n.telegram("sendPhoto", chat_id=11, photo=photo), {"message_id": 7})
+        sent = request.call_args.args[0]
+        self.assertTrue(sent.full_url.endswith("/sendPhoto"))
+        message = BytesParser(policy=default).parsebytes(
+            ("Content-Type: " + sent.get_header("Content-type") + "\r\n\r\n").encode() + sent.data)
+        parts = {part.get_param("name", header="content-disposition"): part for part in message.iter_parts()}
+        self.assertEqual(parts["chat_id"].get_payload(decode=True), b"11")
+        self.assertEqual(parts["photo"].get_filename(), "welcome_banner.png")
+        self.assertEqual(parts["photo"].get_content_type(), "image/png")
+        self.assertEqual(parts["photo"].get_payload(decode=True), photo.read_bytes())
+        with patch.dict(n.os.environ, {"BOT_TOKEN": "test-token"}), patch.object(
+                n.urllib.request, "urlopen", return_value=BytesIO(b'{"ok":true,"result":{}}')) as request:
+            n.telegram("sendPhoto", chat_id=11, photo="existing-file-id")
+        sent = request.call_args.args[0]
+        self.assertEqual(sent.get_header("Content-type"), "application/json")
+        self.assertEqual(json.loads(sent.data)["photo"], "existing-file-id")
 
     def test_external_payment_methods_use_detail_callbacks_and_owner_icons(self):
         self.assertTrue(any(item.get("callback_data") == n.EXTERNAL_PAYMENT_MENU

@@ -126,10 +126,30 @@ class TelegramError(Exception):
 
 
 def telegram(method, **params):
+    if isinstance(params.get("photo"), Path):
+        photo = params["photo"]
+        boundary = "telegram-" + uuid.uuid4().hex
+        parts = []
+        for key, value in params.items():
+            if key == "photo":
+                continue
+            parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n'
+                          + (value if isinstance(value, str) else json.dumps(value)) + "\r\n").encode())
+        parts.extend([
+            (f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; '
+             f'filename="{photo.name}"\r\nContent-Type: image/png\r\n\r\n').encode(),
+            photo.read_bytes(),
+            f"\r\n--{boundary}--\r\n".encode(),
+        ])
+        data = b"".join(parts)
+        content_type = "multipart/form-data; boundary=" + boundary
+    else:
+        data = json.dumps(params).encode()
+        content_type = "application/json"
     request = urllib.request.Request(
         "https://api.telegram.org/bot" + os.environ["BOT_TOKEN"] + "/" + method,
-        data=json.dumps(params).encode(),
-        headers={"Content-Type": "application/json"},
+        data=data,
+        headers={"Content-Type": content_type},
     )
     try:
         with urllib.request.urlopen(request, timeout=40) as response:
@@ -1393,18 +1413,21 @@ def keyboard(cid):
     return {"inline_keyboard": rows}
 
 
-def welcome(cid):
+def welcome(cid, *, include_greeting=True):
     language, _ = preference(cid)
     text = localized(language,
         "👋 يا هلا بك في رمزون!\n\nاختر قسمًا لتصفح المنتجات، أو افتح متجر رمزون.",
         "👋 Welcome to Ramzoon!\n\nChoose a category to browse products, or open the Ramzoon store.")
+    if not include_greeting:
+        text = localized(language, "اختر قسمًا لتصفح المنتجات، أو افتح موقع الميني.",
+                         "Choose a category to browse products, or open the Mini App.")
     send_menu(cid, text, keyboard(cid)["inline_keyboard"])
 
 
-def send_start_keyboard(cid, language):
+def send_start_keyboard(cid, language, *, text=None):
     telegram(
         "sendMessage", chat_id=cid,
-        text=localized(language, "اضغط «ابدأ» أسفل المحادثة للرجوع للقائمة الرئيسية.", "Tap Start below the chat to return to the main menu."),
+        text=text if text is not None else localized(language, "اضغط «ابدأ» أسفل المحادثة للرجوع للقائمة الرئيسية.", "Tap Start below the chat to return to the main menu."),
         reply_markup={
             "keyboard": [[button(localized(language, *START_LABELS))]],
             "is_persistent": True, "resize_keyboard": True,
@@ -1412,11 +1435,12 @@ def send_start_keyboard(cid, language):
     )
 
 
-def start_keyboard(cid):
+def start_keyboard(cid, *, show_hint=True):
     with db() as connection:
         connection.execute("INSERT OR IGNORE INTO subscribers(cid,language,enabled) VALUES (?,'en',1)", (cid,))
     language, _ = preference(cid)
-    send_start_keyboard(cid, language)
+    if show_hint:
+        send_start_keyboard(cid, language)
     return language
 
 
@@ -1867,7 +1891,10 @@ def process_update(update):
         return
     if command == "/start":
         cancel_receipt_prompt(cid)
-        language = start_keyboard(cid)
+        language = start_keyboard(cid, show_hint=False)
+        telegram("sendPhoto", chat_id=cid, photo=Path(__file__).with_name("welcome_banner.png"))
+        send_start_keyboard(cid, language, text=localized(
+            language, "👋 أهلًا بك في Ai Digital!", "👋 Welcome to Ai Digital!"))
         args = text.split(maxsplit=1)
         if len(args) == 2 and args[1] == "topup":
             external_payments_menu(cid, language)
@@ -1880,6 +1907,8 @@ def process_update(update):
         if text.split()[1:] == ["applepay"]:
             show_apple_pay(cid, language)
             return
+        welcome(cid, include_greeting=False)
+        return
     elif command == "/stop":
         subscribe(cid, False)
     elif command == "/language":
