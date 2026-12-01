@@ -516,8 +516,8 @@ class NotificationTests(unittest.TestCase):
         with patch.object(n, "telegram") as send:
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-            self.assertEqual([item["callback_data"] for row in rows for item in row],
-                             ["owner:offers", "owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+            self.assertEqual([item["callback_data"] for row in rows for item in row if "callback_data" in item],
+                             ["owner:offers", "owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:manage-products", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})
