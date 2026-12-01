@@ -1250,6 +1250,17 @@ def process_update(update):
         welcome(cid)
         return
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
+    if command in ("/admin", "/myid"):
+        if message.get("from", {}).get("id") != cid:
+            return
+        if command == "/admin" and cid in admin_ids():
+            owner_panel(cid)
+            return
+        language, _ = preference(cid)
+        label = localized(language, "رقم حسابك في تيليجرام", "Your Telegram user ID")
+        hint = localized(language, "لوحة التحكم غير مفعّلة لهذا الحساب.", "The admin panel is not enabled for this account.")
+        details = f"{label}: <code>{cid}</code>"
+        return send_menu(cid, f"{hint}\n{details}" if command == "/admin" else details, [], parse_mode="HTML")
     if command == "/cancel" and cancel_receipt_prompt(cid):
         language, _ = preference(cid)
         send_menu(cid, localized(language, "تم إلغاء إرفاق الصورة.", "Receipt upload canceled."), [])
@@ -1257,9 +1268,6 @@ def process_update(update):
     if cid in admin_ids() and message.get("from", {}).get("id") == cid:
         if command == "/botadmin":
             icon_panel(cid)
-            return
-        if command == "/admin":
-            owner_panel(cid)
             return
         if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
             return
@@ -1458,7 +1466,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self.respond(200, {"status": "ok", "mode": "notifications", "bot": BOT_USERNAME, "mini_app": MINI_APP_READY})
+            return self.respond(200, {"status": "ok", "mode": "notifications", "bot": BOT_USERNAME,
+                                      "mini_app": MINI_APP_READY, "shared_admin_enabled": len(admin_ids()) > 1})
         if self.path == "/internal/notifications" and self.authenticated():
             with db() as connection:
                 pending = connection.execute("SELECT count(*) FROM deliveries WHERE status='pending'").fetchone()[0]

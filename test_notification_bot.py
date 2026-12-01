@@ -215,6 +215,17 @@ class NotificationTests(unittest.TestCase):
                                                      "message": {"chat": {"id": cid, "type": "private"}}}})
             api.assert_not_called()
 
+    def test_admin_command_opens_shared_panel_or_shows_only_the_callers_id(self):
+        with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "12"}), patch.object(n, "telegram") as send:
+            def command(cid, text):
+                n.process_update({"message": {"chat": {"id": cid, "type": "private"}, "from": {"id": cid},
+                                              "message_id": 99, "text": text}})
+                return send.call_args.kwargs
+            self.assertIn("لوحة تحكم", command(12, "/admin")["text"])
+            self.assertIn("<code>11</code>", command(11, "/admin")["text"])
+            self.assertNotIn("12", command(11, "/admin")["text"])
+            self.assertIn("<code>12</code>", command(12, "/myid")["text"])
+
     def test_co_admin_shares_receipts_wallet_status_and_panel_access(self):
         partner = 7777
         with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": str(partner)}), patch.object(
