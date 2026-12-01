@@ -16,6 +16,7 @@ class NotificationTests(unittest.TestCase):
             patch.object(n, "DATA", self.root),
             patch.object(n, "DATABASE", self.root / "notifications.sqlite3"),
             patch.object(n, "STORE_URL", "https://store.example"),
+            patch.dict(n.os.environ, {"STORE_STATE_PATH": str(self.root / "storefront.sqlite3")}),
         ]
         for item in self.patches:
             item.start()
