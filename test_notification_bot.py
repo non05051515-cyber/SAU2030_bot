@@ -81,6 +81,22 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("https://store.example/", [button["web_app"]["url"]
                                                 for row in rows for button in row if "web_app" in button])
 
+    def test_external_payment_methods_use_outbound_links_and_owner_icons(self):
+        self.assertTrue(any(item.get("callback_data") == n.EXTERNAL_PAYMENT_MENU
+                            for row in n.keyboard(11)["inline_keyboard"] for item in row))
+        with n.db() as db:
+            db.execute("INSERT INTO bot_state VALUES (?,?)", (n.BOT_ICON_PREFIX + "pay-binance", "123"))
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": {"id": "payments", "from": {"id": 11},
+                                                 "data": n.EXTERNAL_PAYMENT_MENU}})
+        rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+        self.assertEqual([row[0]["url"].split("#")[1] for row in rows[:-1]],
+                         ["pay-binance", "pay-bybit", "pay-bep", "pay-tron", "pay-ton"])
+        self.assertEqual(rows[0][0]["icon_custom_emoji_id"], "123")
+        self.assertFalse(any("web_app" in row[0] for row in rows))
+        self.assertEqual(rows[-1][0]["callback_data"], "ramzoon:home")
+        self.assertEqual(n.icon_labels("en")["pay-binance"], "Binance Pay")
+
     def test_fox_category_grid_and_owner_panel(self):
         rows = n.keyboard(11)["inline_keyboard"]
         self.assertEqual([button["text"] for button in rows[0]], ["ChatGPT", "Gemini", "Canva"])
