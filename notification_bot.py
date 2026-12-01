@@ -16,6 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
 
+import chain_topups
+
 
 class OwnerProduct(NamedTuple):
     title: str
@@ -162,6 +164,7 @@ def setup():
                 phase TEXT NOT NULL CHECK(phase IN ('entering','ready','applying','credited'))
             );
         """)
+        chain_topups.prepare(connection)
         migrated = connection.execute(
             "SELECT 1 FROM bot_state WHERE key='legacy_subscribers_imported'"
         ).fetchone()
@@ -578,8 +581,15 @@ def handle_owner_edit_reply(cid, message, text):
 def external_payments_menu(cid, language):
     icons = bot_icons()
     rows = []
+    origin = os.getenv("EXTERNAL_TOPUP_ORIGIN", "").rstrip("/")
+    has_automatic_method = False
     for key, name, fallback in EXTERNAL_PAYMENT_METHODS:
-        item = button(name if key in icons else f"{fallback} {name}", url=f"{EXTERNAL_PAYMENT_PAGE}#{key}")
+        auto_url = chain_topups.new_link(origin, cid, key, language)
+        title = name if key in icons else f"{fallback} {name}"
+        if auto_url:
+            has_automatic_method = True
+            title += localized(language, " • تلقائي", " • Automatic")
+        item = button(title, url=auto_url or f"{EXTERNAL_PAYMENT_PAGE}#{key}")
         if key in icons:
             item["icon_custom_emoji_id"] = icons[key]
         rows.append([item])
@@ -587,6 +597,11 @@ def external_payments_menu(cid, language):
         [button(localized(language, "📎 إرفاق صورة التحويل", "📎 Attach transfer receipt"), callback_data=RECEIPT_MENU)],
         [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home")],
     ])
+    if has_automatic_method:
+        return send_menu(cid, localized(
+            language, "طرق الدفع الخارجية. الطرق المعلّمة «تلقائي» تضيف الرصيد بعد التحقق من التحويل.",
+            "External payments. Automatic methods credit your wallet after transfer verification.",
+        ), rows)
     text = localized(
         language,
         "طرق الدفع الخارجية\nاختر طريقة لعرض بيانات الاستلام في الموقع الخارجي. التحويل ما يضيف رصيد تلقائيًا.",
@@ -595,13 +610,21 @@ def external_payments_menu(cid, language):
     return send_menu(cid, text, rows)
 
 
+def manual_receipt_available(method):
+    return not (os.getenv("EXTERNAL_TOPUP_ORIGIN", "").startswith("https://")
+                and chain_topups.configured_address(method))
+
+
 def receipt_menu(cid, language):
-    rows = [[button(name, callback_data=RECEIPT_PREFIX + key)] for key, name in RECEIPT_METHODS.items()]
+    rows = [[button(name, callback_data=RECEIPT_PREFIX + key)]
+            for key, name in RECEIPT_METHODS.items() if manual_receipt_available(key)]
     rows.append([button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=EXTERNAL_PAYMENT_MENU)])
     return send_menu(cid, localized(language, "اختر طريقة التحويل اللي استخدمتها.", "Which payment method did you use?"), rows)
 
 
 def prompt_receipt(cid, language, method):
+    if not manual_receipt_available(method):
+        return external_payments_menu(cid, language)
     name = RECEIPT_METHODS[method]
     with db() as connection:
         connection.execute(
@@ -1295,6 +1318,27 @@ def delivery_loop():
             time.sleep(5)
 
 
+def notify_topup(cid, cents, balance):
+    language, _ = preference(cid)
+    try:
+        telegram("sendMessage", chat_id=cid, text=localized(
+            language, f"تمت إضافة {usd_amount(cents)} لمحفظتك. رصيدك الآن {usd_amount(balance)}.",
+            f"{usd_amount(cents)} was credited to your wallet. New balance: {usd_amount(balance)}.",
+        ))
+    except TelegramError:
+        pass
+
+
+def topup_loop():
+    while True:
+        try:
+            worked = chain_topups.tick(db, store_request, notify_topup)
+            time.sleep(1 if worked else 5)
+        except Exception as error:
+            print("Top-up worker error:", type(error).__name__, flush=True)
+            time.sleep(10)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -1313,7 +1357,22 @@ class Handler(BaseHTTPRequestHandler):
             self.headers.get("Authorization", "").encode(), expected.encode()
         )
 
+    def external_topup(self, fields=None):
+        token = self.path.removeprefix("/external-topup/")
+        status, content = chain_topups.handle(db, token, fields)
+        body = content.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        if self.path.startswith("/external-topup/"):
+            return self.external_topup()
         if self.path == "/health":
             return self.respond(200, {"status": "ok", "mode": "notifications", "bot": BOT_USERNAME, "mini_app": MINI_APP_READY})
         if self.path == "/internal/notifications" and self.authenticated():
@@ -1324,6 +1383,18 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(404, {"error": "not_found"})
 
     def do_POST(self):
+        if self.path.startswith("/external-topup/"):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 256 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
+                    raise ValueError("Invalid payment form")
+                pairs = urllib.parse.parse_qsl(self.rfile.read(length).decode(), max_num_fields=1, strict_parsing=True)
+                fields = dict(pairs)
+                if fields.keys() not in ({"amount"}, {"txid"}):
+                    raise ValueError("Invalid payment fields")
+            except (UnicodeError, ValueError):
+                return self.respond(400, {"error": "invalid_form"})
+            return self.external_topup(fields)
         if self.path != "/stock-notifications":
             return self.respond(404, {"error": "not_found"})
         if not self.authenticated():
@@ -1380,6 +1451,7 @@ def main():
     server = ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler)
     threading.Thread(target=server.serve_forever, daemon=True, name="notification-http").start()
     threading.Thread(target=delivery_loop, daemon=True, name="notification-delivery").start()
+    threading.Thread(target=topup_loop, daemon=True, name="external-topups").start()
     with db() as connection:
         row = connection.execute("SELECT value FROM bot_state WHERE key='offset'").fetchone()
         offset = int(row["value"]) if row else 0
