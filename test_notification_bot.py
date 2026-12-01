@@ -230,6 +230,38 @@ class NotificationTests(unittest.TestCase):
                                                      "message": {"chat": {"id": cid, "type": "private"}}}})
             api.assert_not_called()
 
+    def test_activity_records_valid_customer_actions_once_without_message_contents(self):
+        customer = {"id": 21, "username": "sample_customer"}
+        chat = {"id": 21, "type": "private"}
+        with patch.object(n, "telegram") as send:
+            start = {"message": {"from": customer, "chat": chat, "message_id": 10,
+                                  "date": 1796076000, "text": "/start topup"}}
+            n.process_update(start)
+            for update_id, data in ((20, n.CHATGPT_CATEGORY), (21, n.PAYMENT_DETAILS_PREFIX + "pay-tron")):
+                update={"update_id": update_id,"callback_query": {"id": str(update_id), "from": customer,
+                        "message": {"chat": chat}, "data": data}}
+                n.process_update(update)
+                n.process_update(update)
+            n.process_update({"message": {"from": customer, "chat": chat, "message_id": 11,
+                                          "text": "PRIVATE MESSAGE BODY"}})
+            n.process_update({"message": {"from": customer, "chat": chat, "message_id": 12,
+                                          "photo": [{"file_id": "PRIVATE PHOTO"}]}})
+            with n.db() as db:
+                feed = db.execute("SELECT username,action,detail,occurred_at FROM customer_activity ORDER BY id").fetchall()
+            self.assertEqual([r["action"] for r in feed],
+                             ["أرسل /start", "فتح قسم", "فتح بيانات طريقة الشحن", "أرسل إيصال تحويل"])
+            self.assertEqual(feed[0]["occurred_at"], 1796076000)
+            self.assertEqual(feed[0]["username"], "sample_customer")
+            self.assertEqual(feed[-1]["detail"], "USDT · TRC-20")
+            n.process_update({"callback_query": {"id": "view", "from": customer,
+                             "message": {"chat": chat}, "data": "owner:activity"}})
+            self.assertEqual(send.call_args.args[0], "answerCallbackQuery")
+            admin_chat = {"id": n.ADMIN_ID, "type": "private"}
+            n.process_update({"callback_query": {"id": "view", "from": {"id": n.ADMIN_ID},
+                             "message": {"chat": admin_chat}, "data": "owner:activity:21"}})
+            self.assertIn("@sample_customer", send.call_args.kwargs["text"])
+            self.assertNotIn("PRIVATE", send.call_args.kwargs["text"])
+
     def test_owner_can_append_multiple_account_messages_then_finish_the_batch(self):
         catalog = {"categories": [{"id": "gpt", "name": "ChatGPT"}],
                    "products": {"gpt": {"category": "gpt", "name": ["ChatGPT", "ChatGPT"]}}}
@@ -379,7 +411,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual([item["callback_data"] for row in rows for item in row],
-                             ["owner:topups", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                             ["owner:topups", "owner:activity", "owner:inventory", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})

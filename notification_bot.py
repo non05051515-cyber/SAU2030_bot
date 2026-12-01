@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -46,6 +47,7 @@ FOX_CATEGORIES = (
     ("microsoft", "Microsoft 365", "Microsoft 365"),
 )
 CATEGORY_PREFIX = "ramzoon:category:"
+REFRESH_CATEGORY_PREFIX = "ramzoon:refresh-category:"
 SHOW_PRODUCT = "ramzoon:applepay"
 SHOW_TELEGRAM_APPLE_PAY = "ramzoon:applepay-29"
 SHOW_CHATGPT_GO = "ramzoon:chatgpt-go-3m"
@@ -94,6 +96,19 @@ PENDING_TOPUPS = (
     "WHERE (c.phase IS NULL OR c.phase!='credited') AND (v.outcome IS NULL OR v.outcome='approved')"
 )
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
+ACTIVITY_PAGE_SIZE = 8
+RIYADH_TIME = timezone(timedelta(hours=3))
+CUSTOMER_BUTTONS = {
+    EXTERNAL_PAYMENT_MENU: "فتح شحن الرصيد",
+    RECEIPT_MENU: "فتح إرفاق إيصال التحويل",
+    COUPON_MENU: "فتح كود خصم",
+    ORDER_GUIDE: "فتح طريقة الطلب",
+    "ramzoon:home": "رجع للقائمة الرئيسية",
+    "notifications:language": "بدّل لغة البوت",
+    "notifications:on": "فعّل الإشعارات",
+    "notifications:off": "أوقف الإشعارات",
+    "ads:stop": "أوقف الإشعارات",
+}
 
 
 class TelegramError(Exception):
@@ -154,6 +169,16 @@ def setup():
     with db() as connection:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.executescript("""
+            CREATE TABLE IF NOT EXISTS customer_activity (
+                id INTEGER PRIMARY KEY,
+                event_key TEXT NOT NULL UNIQUE,
+                cid INTEGER NOT NULL,
+                username TEXT NOT NULL,
+                action TEXT NOT NULL,
+                detail TEXT NOT NULL,
+                occurred_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS customer_activity_by_customer ON customer_activity(cid,id DESC);
             CREATE TABLE IF NOT EXISTS subscribers (
                 cid INTEGER PRIMARY KEY, language TEXT NOT NULL,
                 enabled INTEGER NOT NULL DEFAULT 1
@@ -521,6 +546,7 @@ def topup_requests_button():
 def owner_panel(cid):
     rows = [
         [topup_requests_button()],
+        [button("📊 نشاط البوت", callback_data="owner:activity", style="primary")],
         [button("➕ إضافة حسابات", callback_data="owner:inventory", style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
@@ -683,6 +709,8 @@ def owner_catalog_action(cid, value):
     actions = value.removeprefix(OWNER_PREFIX).split(":")
     page = actions[0]
     back = [button("↩️ لوحة التحكم", callback_data="admin")]
+    if page == "activity":
+        return owner_activity(cid, actions[1:])
     if page == "inventory" or page.startswith("inventory-"):
         return inventory_action(cid, page, actions[1:])
     if page == "orders":
@@ -898,6 +926,9 @@ def handle_external_receipt(cid, message):
                     "INSERT INTO receipt_admin_alerts(receipt_id,admin_id) VALUES (?,?)",
                     ((receipt_id, admin_id) for admin_id in admin_ids()),
                 )
+                record_customer_activity(connection, f"receipt:{receipt_id}", message["from"],
+                                         "أرسل إيصال تحويل", RECEIPT_METHODS.get(prompt["method"], ""),
+                                         message.get("date"))
                 connection.execute("DELETE FROM external_receipt_prompts WHERE cid=?", (cid,))
         else:
             receipt_id = receipt["id"]
@@ -1220,7 +1251,7 @@ def category_rows(language, key, catalog):
                             web_app={"url": store_link(category=key)})])
     rows.append([back,
                  button(localized(language, "🔄 تحديث", "🔄 Refresh"),
-                        callback_data=CATEGORY_PREFIX + key, style="primary")])
+                        callback_data=REFRESH_CATEGORY_PREFIX + key, style="primary")])
     return rows
 
 
@@ -1328,6 +1359,9 @@ def confirm_order(cid, language, callback, value):
     })
     if status == 200:
         order = response["order"]
+        with db() as connection:
+            record_customer_activity(connection, f"order:{order_id}", callback["from"],
+                                     "سجّل طلبًا", TELEGRAM_APPLE_PAY_TITLE)
         text = localized(language, "تم تسجيل طلبك", "Order request received") + (
             f" #{order['id'][:8]} · ${order['unit_cents']/100:.2f}\n"
             + localized(language, "بانتظار الدفع", "Awaiting payment"))
@@ -1373,6 +1407,142 @@ def legacy_owner_message(cid, message):
     ))
 
 
+def record_customer_activity(connection, event_key, user, action, detail="", occurred_at=None):
+    cid = user.get("id")
+    if type(cid) is not int or cid <= 0 or cid in admin_ids():
+        return
+    username = user.get("username") or ""
+    if not isinstance(username, str) or not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", username):
+        username = ""
+    if type(occurred_at) is not int or occurred_at <= 0:
+        occurred_at = int(time.time())
+    connection.execute(
+        "INSERT OR IGNORE INTO customer_activity(event_key,cid,username,action,detail,occurred_at) VALUES (?,?,?,?,?,?)",
+        (event_key, cid, username, action, detail[:100], occurred_at),
+    )
+
+
+def button_activity(value, language):
+    if value in CUSTOMER_BUTTONS:
+        return CUSTOMER_BUTTONS[value], ""
+    if value == CHATGPT_CATEGORY:
+        return "فتح قسم", category_title("chatgpt", "شات جي بي تي", "ChatGPT", language)
+    if value.startswith((CATEGORY_PREFIX, REFRESH_CATEGORY_PREFIX)):
+        refresh = value.startswith(REFRESH_CATEGORY_PREFIX)
+        key = value.removeprefix(REFRESH_CATEGORY_PREFIX if refresh else CATEGORY_PREFIX)
+        for category, ar, en in FOX_CATEGORIES:
+            if key == category:
+                return ("حدّث قسم" if refresh else "فتح قسم"), category_title(key, ar, en, language)
+    if value.startswith((PAYMENT_DETAILS_PREFIX, RECEIPT_PREFIX)):
+        prefix = PAYMENT_DETAILS_PREFIX if value.startswith(PAYMENT_DETAILS_PREFIX) else RECEIPT_PREFIX
+        name = RECEIPT_METHODS.get(value.removeprefix(prefix))
+        if name:
+            return ("فتح بيانات طريقة الشحن" if prefix == PAYMENT_DETAILS_PREFIX else "اختار إرفاق إيصال لطريقة الشحن"), name
+    if value in (SHOW_PRODUCT, SHOW_TELEGRAM_APPLE_PAY):
+        return "فتح منتج", product_title("apple", language)
+    if value == SHOW_CHATGPT_GO:
+        return "فتح منتج", product_title("go", language)
+    if value.startswith(OWNER_PRODUCT_PREFIX):
+        key = value.removeprefix(OWNER_PRODUCT_PREFIX)
+        if key in OWNER_PRODUCTS and OWNER_PRODUCTS[key].action == value:
+            return "فتح منتج", product_title(key, language)
+    if value.startswith(CONFIRM_ORDER) and re.fullmatch(r"[0-9]{1,8}", value.removeprefix(CONFIRM_ORDER)):
+        return "ضغط تأكيد الطلب", TELEGRAM_APPLE_PAY_TITLE
+    return None
+
+
+def record_button_activity(update, callback, cid, value, language):
+    if cid in admin_ids():
+        return
+    chat = callback.get("message", {}).get("chat", {})
+    if chat.get("type") != "private" or chat.get("id") != cid:
+        return
+    action = button_activity(value, language)
+    if action:
+        event_id = update.get("update_id")
+        event_key = f"update:{event_id}" if type(event_id) is int else f"callback:{callback['id']}"
+        with db() as connection:
+            record_customer_activity(connection, event_key, callback["from"], *action)
+
+
+def record_message_activity(message, command):
+    user = message.get("from", {})
+    cid = message["chat"]["id"]
+    if user.get("id") != cid or cid in admin_ids():
+        return
+    message_id = message.get("message_id")
+    if type(message_id) is not int:
+        return
+    text = (message.get("text") or "").strip()
+    detail = ""
+    if command == "/start":
+        action = "أرسل /start"
+        payload = text.partition(" ")[2].strip()
+        if payload == "topup":
+            detail = "شحن الرصيد"
+        elif payload == "applepay":
+            detail = TELEGRAM_APPLE_PAY_TITLE
+        elif payload.startswith("receipt-"):
+            name = RECEIPT_METHODS.get(payload.removeprefix("receipt-"))
+            if name:
+                detail = f"إرفاق إيصال · {name}"
+    elif text in START_LABELS:
+        action = "فتح القائمة الرئيسية"
+    elif command == "/language":
+        action = "طلب تبديل اللغة"
+    elif command == "/stop":
+        action = "طلب إيقاف الإشعارات"
+    else:
+        return
+    with db() as connection:
+        record_customer_activity(connection, f"message:{cid}:{message_id}", user, action, detail, message.get("date"))
+
+
+def owner_activity(cid, args):
+    if len(args) > 2 or any(not re.fullmatch(r"0|[1-9][0-9]{0,15}", part) for part in args):
+        return
+    customer = int(args[0]) if args else 0
+    cursor = int(args[1]) if len(args) == 2 else 0
+    where = []
+    params = []
+    if customer:
+        where.append("cid=?")
+        params.append(customer)
+    if cursor:
+        where.append("id<?")
+        params.append(cursor)
+    sql = "SELECT * FROM customer_activity"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    with db() as connection:
+        events = connection.execute(sql + " ORDER BY id DESC LIMIT ?", (*params, ACTIVITY_PAGE_SIZE + 1)).fetchall()
+    visible = events[:ACTIVITY_PAGE_SIZE]
+    title = f"نشاط العميل {customer}" if customer else "نشاط البوت"
+    lines = [f"<b>📊 {title}</b>", "التوقيت بتوقيت الرياض."]
+    if not visible:
+        lines.append("ما فيه نشاط مسجّل هنا إلى الآن.")
+    for event in visible:
+        stamp = datetime.fromtimestamp(event["occurred_at"], RIYADH_TIME).strftime("%Y-%m-%d %H:%M:%S")
+        identity = "@" + event["username"] if event["username"] else "بدون يوزر"
+        action = event["action"] + (f" · {event['detail']}" if event["detail"] else "")
+        lines.append(f"<b>{html.escape(identity)}</b> · <code>{event['cid']}</code>\n"
+                     f"{html.escape(action)}\n<code>{stamp}</code>")
+    buttons = []
+    if not customer:
+        customers = {}
+        for event in visible:
+            customers.setdefault(event["cid"], event)
+        for event in customers.values():
+            identity = "@" + event["username"] if event["username"] else str(event["cid"])
+            buttons.append([button(f"نشاط {identity}", callback_data=f"owner:activity:{event['cid']}")])
+    if len(events) > ACTIVITY_PAGE_SIZE:
+        buttons.append([button("الأقدم", callback_data=f"owner:activity:{customer}:{visible[-1]['id']}")])
+    buttons.append([button("تحديث", callback_data=f"owner:activity:{customer}"),
+                    button("كل النشاط" if customer else "لوحة التحكم",
+                           callback_data="owner:activity" if customer else "admin")])
+    return send_menu(cid, "\n\n".join(lines), buttons, parse_mode="HTML")
+
+
 def process_update(update):
     callback = update.get("callback_query")
     if callback:
@@ -1394,6 +1564,7 @@ def process_update(update):
                 owner_catalog_action(cid, value)
             return
         language, enabled = preference(cid)
+        record_button_activity(update, callback, cid, value, language)
         if value.startswith("ramzoon:"):
             telegram("answerCallbackQuery", callback_query_id=callback["id"])
             if value == CHATGPT_CATEGORY:
@@ -1422,8 +1593,8 @@ def process_update(update):
                 method = value.removeprefix(RECEIPT_PREFIX)
                 if method in RECEIPT_METHODS:
                     prompt_receipt(cid, language, method)
-            elif value.startswith(CATEGORY_PREFIX):
-                show_category(cid, language, value.removeprefix(CATEGORY_PREFIX))
+            elif value.startswith((CATEGORY_PREFIX, REFRESH_CATEGORY_PREFIX)):
+                show_category(cid, language, value.split(":", 2)[-1])
             elif value == SHOW_PRODUCT:
                 show_apple_pay(cid, language)
             elif value == SHOW_TELEGRAM_APPLE_PAY:
@@ -1465,11 +1636,12 @@ def process_update(update):
         return
     cid = message["chat"]["id"]
     text = str(message.get("text", "")).strip()
+    command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
+    record_message_activity(message, command)
     if text in START_LABELS:
         cancel_receipt_prompt(cid)
         welcome(cid)
         return
-    command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
     if command in ("/admin", "/myid"):
         if message.get("from", {}).get("id") != cid:
             return
