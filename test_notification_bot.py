@@ -81,7 +81,7 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("https://store.example/", [button["web_app"]["url"]
                                                 for row in rows for button in row if "web_app" in button])
 
-    def test_external_payment_methods_use_outbound_links_and_owner_icons(self):
+    def test_external_payment_methods_use_detail_callbacks_and_owner_icons(self):
         self.assertTrue(any(item.get("callback_data") == n.EXTERNAL_PAYMENT_MENU
                             for row in n.keyboard(11)["inline_keyboard"] for item in row))
         with n.db() as db:
@@ -90,13 +90,54 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": {"id": "payments", "from": {"id": 11},
                                                  "data": n.EXTERNAL_PAYMENT_MENU}})
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([row[0]["url"].split("#")[1] for row in rows[:-2]],
-                         ["pay-binance", "pay-bybit", "pay-bep", "pay-tron", "pay-ton"])
+        self.assertEqual([row[0]["callback_data"] for row in rows[:-2]],
+                         [n.PAYMENT_DETAILS_PREFIX + key for key in
+                          ("pay-binance", "pay-bybit", "pay-bep", "pay-tron", "pay-ton")])
         self.assertEqual(rows[-2][0]["callback_data"], n.RECEIPT_MENU)
         self.assertEqual(rows[0][0]["icon_custom_emoji_id"], "123")
         self.assertFalse(any("web_app" in row[0] for row in rows))
         self.assertEqual(rows[-1][0]["callback_data"], "ramzoon:home")
         self.assertEqual(n.icon_labels("en")["pay-binance"], "Binance Pay")
+
+    def test_selecting_payment_shows_exact_copy_text_and_accepts_receipt_without_second_step(self):
+        method = "pay-bep"
+        payment_address = "0x" + "01" * 20
+        callback = {
+            "id": "payment", "from": {"id": 11}, "data": n.PAYMENT_DETAILS_PREFIX + method,
+            "message": {"chat": {"id": 11, "type": "private"}},
+        }
+        with patch.object(n, "telegram") as send, patch.dict(n.os.environ, {"PAYMENT_USDT_BEP20": payment_address}):
+            n.process_update({"callback_query": callback})
+            card = send.call_args.kwargs
+            self.assertEqual(card["parse_mode"], "HTML")
+            self.assertIn(f"<pre>{payment_address}</pre>", card["text"])
+            self.assertEqual(card["reply_markup"]["inline_keyboard"][0][0]["copy_text"], {"text": payment_address})
+            self.assertTrue(n.handle_external_receipt(11, {
+                "message_id": 33, "from": {"id": 11}, "photo": [{"file_id": "transfer"}],
+            }))
+        with n.db() as db:
+            receipt = db.execute("SELECT method FROM external_receipts WHERE cid=11").fetchone()
+            self.assertEqual(receipt["method"], method)
+
+    def test_topup_queue_counts_only_uncredited_requests_and_is_owner_only(self):
+        with n.db() as db:
+            for i in range(1, 13):
+                db.execute("INSERT INTO external_receipts(cid,message_id,method,photo_id,received_at) VALUES(11,?,'pay-tron','photo',0)", (i,))
+            db.execute("INSERT INTO receipt_wallet_credits(receipt_id,cents,phase) VALUES(12,300,'credited')")
+        callback = {"id": "topups", "from": {"id": 11}, "data": "owner:topups",
+                    "message": {"chat": {"id": 11, "type": "private"}}}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": callback})
+            self.assertEqual(send.call_args.args[0], "answerCallbackQuery")
+            callback["from"]["id"] = n.ADMIN_ID
+            callback["message"]["chat"]["id"] = n.ADMIN_ID
+            n.process_update({"callback_query": callback})
+            card = send.call_args.kwargs
+            self.assertIn("11", card["text"])
+            rows = card["reply_markup"]["inline_keyboard"]
+            self.assertEqual(rows[0][0]["callback_data"], "owner:receipts:11")
+            self.assertEqual(rows[10][0]["callback_data"], "owner:topups:2")
+        self.assertIn("(11)", n.topup_requests_button()["text"])
 
     def test_external_receipt_is_saved_once_and_alerts_only_the_owner(self):
         identity = {"id": 12, "language_code": "ar"}
@@ -173,6 +214,42 @@ class NotificationTests(unittest.TestCase):
                 n.process_update({"callback_query": {"id": "credit", "from": {"id": cid}, "data": "owner:credit-confirm:1:650",
                                                      "message": {"chat": {"id": cid, "type": "private"}}}})
             api.assert_not_called()
+
+    def test_co_admin_shares_receipts_wallet_status_and_panel_access(self):
+        partner = 7777
+        with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": str(partner)}), patch.object(
+            n, "BOT_USERNAME", "SAU2030_bot"
+        ), patch.object(n, "telegram") as send, patch.object(n, "store_request") as credit:
+            def click(cid, data):
+                n.process_update({"callback_query": {"id": "test", "from": {"id": cid}, "data": data,
+                                                     "message": {"chat": {"type": "private", "id": cid}}}})
+
+            click(partner, "admin")
+            self.assertTrue(any(item.get("callback_data") == "owner:topups"
+                                for row in send.call_args.kwargs["reply_markup"]["inline_keyboard"] for item in row))
+            for cid in (11, 12):
+                n.prompt_receipt(cid, "ar", "pay-ton")
+                n.handle_external_receipt(cid, {"message_id": 9, "from": {"id": cid}, "photo": [{"file_id": "photo"}]})
+            recipients = []
+            for _ in range(4):
+                self.assertTrue(n.deliver_receipt_alert())
+                self.assertEqual(send.call_args.args[0], "sendPhoto")
+                recipients.append(send.call_args.kwargs["chat_id"])
+            self.assertCountEqual(recipients, [n.ADMIN_ID, partner, n.ADMIN_ID, partner])
+            self.assertFalse(n.deliver_receipt_alert())
+
+            send.return_value = {"message_id": 80}
+            click(n.ADMIN_ID, "owner:credit:1")
+            click(partner, "owner:credit:2")
+            for cid, amount in ((n.ADMIN_ID, "3"), (partner, "6")):
+                n.process_update({"message": {"message_id": 81, "from": {"id": cid},
+                                             "chat": {"type": "private", "id": cid}, "text": amount,
+                                             "reply_to_message": {"message_id": 80, "from": {"is_bot": True, "username": "SAU2030_bot"}}}})
+            credit.return_value = 200, {"receipt_id": "2", "cents": 600, "balance_cents": 600}
+            click(n.ADMIN_ID, "owner:credit-confirm:2:600")
+            click(partner, "owner:credit-confirm:2:600")
+            credit.assert_called_once_with("/internal/wallet/credit", {"receipt_id": "2", "telegram_id": "12", "cents": 600})
+            self.assertIn("(1)", n.topup_requests_button()["text"])
 
     def test_fox_category_grid_and_owner_panel(self):
         rows = n.keyboard(11)["inline_keyboard"]
@@ -251,7 +328,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual([item["callback_data"] for row in rows for item in row],
-                             ["owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                             ["owner:topups", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})

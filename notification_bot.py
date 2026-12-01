@@ -66,6 +66,7 @@ CONFIRM_ORDER = "ramzoon:order:"
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
 EXTERNAL_PAYMENT_PAGE = "https://ai-digital-payments.velvetyguppy1.chatgpt.site/"
 EXTERNAL_PAYMENT_MENU = "ramzoon:external-payments"
+PAYMENT_DETAILS_PREFIX = "ramzoon:payment:"
 RECEIPT_MENU = "ramzoon:receipts"
 RECEIPT_PREFIX = "ramzoon:receipt:"
 EXTERNAL_PAYMENT_METHODS = (
@@ -76,6 +77,17 @@ EXTERNAL_PAYMENT_METHODS = (
     ("pay-ton", "USDT · TON", "💎"),
 )
 RECEIPT_METHODS = {key: name for key, name, _ in EXTERNAL_PAYMENT_METHODS}
+PAYMENT_DETAILS = {
+    "pay-binance": (("Binance Pay ID", "PAYMENT_BINANCE_PAY_ID"),),
+    "pay-bybit": (("Bybit Pay ID", "PAYMENT_BYBIT_PAY_ID"),),
+    "pay-bep": (("BEP-20", "PAYMENT_USDT_BEP20"),),
+    "pay-tron": (("TRC-20", "PAYMENT_USDT_TRC20"),),
+    "pay-ton": (("TON", "PAYMENT_USDT_TON"), ("Memo", "PAYMENT_USDT_TON_MEMO")),
+}
+PENDING_TOPUPS = (
+    "FROM external_receipts r LEFT JOIN receipt_wallet_credits c ON c.receipt_id=r.id "
+    "WHERE (c.phase IS NULL OR c.phase!='credited')"
+)
 START_LABELS = ("🚀 ابدأ", "🚀 Start")
 
 
@@ -124,6 +136,14 @@ def load_json(path, fallback):
         return fallback
 
 
+def admin_ids():
+    configured = (
+        int(value) for entry in os.getenv("TELEGRAM_CO_ADMIN_USER_IDS", "").split(",")
+        if re.fullmatch(r"[1-9][0-9]{0,15}", value := entry.strip())
+    )
+    return (ADMIN_ID, *sorted({cid for cid in configured if cid < 2**52} - {ADMIN_ID}))
+
+
 def setup():
     DATA.mkdir(parents=True, exist_ok=True)
     with db() as connection:
@@ -162,6 +182,24 @@ def setup():
                 phase TEXT NOT NULL CHECK(phase IN ('entering','ready','applying','credited'))
             );
         """)
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS receipt_admin_alerts (
+                receipt_id INTEGER NOT NULL REFERENCES external_receipts(id),
+                admin_id INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                retry_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(receipt_id,admin_id)
+            );
+            CREATE TABLE IF NOT EXISTS receipt_credit_prompts (
+                admin_id INTEGER NOT NULL, prompt_id INTEGER NOT NULL,
+                receipt_id INTEGER NOT NULL UNIQUE REFERENCES external_receipts(id),
+                PRIMARY KEY(admin_id,prompt_id)
+            );
+        """)
+        connection.execute(
+            "INSERT OR IGNORE INTO receipt_admin_alerts(receipt_id,admin_id,status,retry_at) "
+            "SELECT id,?,alert_status,retry_at FROM external_receipts", (ADMIN_ID,),
+        )
         migrated = connection.execute(
             "SELECT 1 FROM bot_state WHERE key='legacy_subscribers_imported'"
         ).fetchone()
@@ -285,21 +323,31 @@ def handle_icon_callback(callback, cid, value):
             with db() as connection:
                 connection.execute(
                     "INSERT INTO bot_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                    (ICON_PROMPT_PREFIX + key, str(prompt["message_id"])),
+                    (f"{ICON_PROMPT_PREFIX}{cid}:{key}", str(prompt["message_id"])),
                 )
     elif action == "reset":
         with db() as connection:
-            connection.execute("DELETE FROM bot_state WHERE key IN (?,?)",
-                               (BOT_ICON_PREFIX + key, ICON_PROMPT_PREFIX + key))
+            connection.execute("DELETE FROM bot_state WHERE key IN (?,?,?)",
+                               (BOT_ICON_PREFIX + key, ICON_PROMPT_PREFIX + key, f"{ICON_PROMPT_PREFIX}{cid}:{key}"))
         icon_panel(cid)
 
 
-def icon_reply_key(reply):
+def icon_reply_key(cid, reply):
+    prefix = f"{ICON_PROMPT_PREFIX}{cid}:"
     with db() as connection:
         pending = connection.execute("SELECT key FROM bot_state WHERE key LIKE ? AND value=?",
-                                     (ICON_PROMPT_PREFIX + "%", str(reply.get("message_id")))).fetchone()
-    if pending:
-        return pending["key"].removeprefix(ICON_PROMPT_PREFIX)
+                                     (prefix + "%", str(reply.get("message_id")))).fetchone()
+        if pending:
+            return pending["key"].removeprefix(prefix)
+        if cid != ADMIN_ID:
+            return None
+        # The original owner's older prompts did not include a chat ID.
+        legacy = connection.execute(
+            "SELECT key FROM bot_state WHERE key LIKE ? AND key NOT LIKE ? AND value=?",
+            (ICON_PROMPT_PREFIX + "%", ICON_PROMPT_PREFIX + "%:%", str(reply.get("message_id"))),
+        ).fetchone()
+        if legacy:
+            return legacy["key"].removeprefix(ICON_PROMPT_PREFIX)
     # Recognize prompts sent by older releases before their message ID was saved.
     legacy_labels = {
         **{key: f"قسم {ar}" for key, ar, _ in FOX_CATEGORIES},
@@ -314,7 +362,7 @@ def handle_icon_reply(message, cid):
     sender = reply.get("from", {})
     if not BOT_USERNAME or not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
         return False
-    key = icon_reply_key(reply)
+    key = icon_reply_key(cid, reply)
     if key is None:
         return False
     language, _ = preference(cid)
@@ -346,7 +394,10 @@ def handle_icon_reply(message, cid):
             (BOT_ICON_PREFIX + key, icon_id),
         )
         connection.execute("DELETE FROM bot_state WHERE key=? AND value=?",
-                           (ICON_PROMPT_PREFIX + key, str(reply.get("message_id"))))
+                           (f"{ICON_PROMPT_PREFIX}{cid}:{key}", str(reply.get("message_id"))))
+        if cid == ADMIN_ID:
+            connection.execute("DELETE FROM bot_state WHERE key=? AND value=?",
+                               (ICON_PROMPT_PREFIX + key, str(reply.get("message_id"))))
     icon_panel(cid)
     return True
 
@@ -395,7 +446,7 @@ def send_menu(cid, text, rows, **options):
 
 def owner_callback_allowed(callback, cid):
     chat = callback.get("message", {}).get("chat", {})
-    return cid == ADMIN_ID and chat.get("type") == "private" and chat.get("id") == cid
+    return cid in admin_ids() and chat.get("type") == "private" and chat.get("id") == cid
 
 
 def owner_setting(key, fallback=""):
@@ -437,8 +488,20 @@ def stock_line(language, quantity):
     return localized(language, f"🟢 الكمية {quantity}", f"🟢 Stock {quantity}")
 
 
+def pending_topup_count(connection):
+    return connection.execute("SELECT count(*) " + PENDING_TOPUPS).fetchone()[0]
+
+
+def topup_requests_button():
+    with db() as connection:
+        count = pending_topup_count(connection)
+    return button(f"💰 طلبات شحن الرصيد ({count})", callback_data="owner:topups",
+                  **({"style": "primary"} if count else {}))
+
+
 def owner_panel(cid):
     rows = [
+        [topup_requests_button()],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
          button("📂 تعديل الأسماء", callback_data="owner:sections:title")],
@@ -474,6 +537,9 @@ def owner_catalog_action(cid, value):
             [button("صور التحويلات", callback_data="owner:receipts")],
             [button("إدارة طلبات الميني آب", web_app={"url": STORE_URL + "/admin"})], back,
         ])
+        return
+    if page == "topups":
+        owner_topups(cid, actions[1:])
         return
     if page == "receipts":
         owner_receipts(cid, actions[1:])
@@ -579,7 +645,7 @@ def external_payments_menu(cid, language):
     icons = bot_icons()
     rows = []
     for key, name, fallback in EXTERNAL_PAYMENT_METHODS:
-        item = button(name if key in icons else f"{fallback} {name}", url=f"{EXTERNAL_PAYMENT_PAGE}#{key}")
+        item = button(name if key in icons else f"{fallback} {name}", callback_data=PAYMENT_DETAILS_PREFIX + key)
         if key in icons:
             item["icon_custom_emoji_id"] = icons[key]
         rows.append([item])
@@ -589,10 +655,41 @@ def external_payments_menu(cid, language):
     ])
     text = localized(
         language,
-        "طرق الدفع الخارجية\nاختر طريقة لعرض بيانات الاستلام في الموقع الخارجي. التحويل ما يضيف رصيد تلقائيًا.",
-        "External payment methods\nChoose a method to view payment details on the website. Transfers do not automatically credit your balance.",
+        "طرق شحن الرصيد\nاختر طريقة، انسخ بيانات التحويل، وبعد التحويل أرسل صورة الإيصال للمراجعة.",
+        "Balance top-up\nChoose a method, copy the payment details, then send a transfer receipt for review.",
     )
     return send_menu(cid, text, rows)
+
+
+def payment_details(cid, language, method):
+    details = [(label, os.getenv(key, "").strip()) for label, key in PAYMENT_DETAILS[method]]
+    # The address or Pay ID is required. A TON memo is shown separately when configured.
+    has_details = bool(details[0][1]) and all(len(value) <= 256 for _, value in details)
+    rows = []
+    lines = [f"<b>{html.escape(RECEIPT_METHODS[method])}</b>"]
+    if has_details:
+        for label, value in details:
+            if not value:
+                continue
+            lines.extend([f"<b>{label}</b>", f"<pre>{html.escape(value)}</pre>"])
+            rows.append([button(localized(language, f"📋 نسخ {label}", f"📋 Copy {label}"),
+                                copy_text={"text": value}, style="primary")])
+    else:
+        rows.append([button(localized(language, "عرض بيانات التحويل", "View payment details"),
+                            url=f"{EXTERNAL_PAYMENT_PAGE}#{method}")])
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO external_receipt_prompts(cid,method) VALUES (?,?) "
+            "ON CONFLICT(cid) DO UPDATE SET method=excluded.method", (cid, method),
+        )
+    lines.append(localized(language, "بعد التحويل، أرسل صورة الإيصال هنا في المحادثة للمراجعة.",
+                           "After transferring, send a photo of the receipt in this chat for review."))
+    rows.extend([
+        [button(localized(language, "📎 إرسال صورة التحويل", "📎 Send transfer receipt"),
+                callback_data=RECEIPT_PREFIX + method)],
+        [button(localized(language, "↩️ طرق الدفع", "↩️ Payment methods"), callback_data=EXTERNAL_PAYMENT_MENU)],
+    ])
+    return send_menu(cid, "\n".join(lines), rows, parse_mode="HTML")
 
 
 def receipt_menu(cid, language):
@@ -642,6 +739,10 @@ def handle_external_receipt(cid, message):
                     "INSERT INTO external_receipts(cid,message_id,method,photo_id,received_at) VALUES (?,?,?,?,?)",
                     (cid, message_id, prompt["method"], photo_id, int(time.time())),
                 ).lastrowid
+                connection.executemany(
+                    "INSERT INTO receipt_admin_alerts(receipt_id,admin_id) VALUES (?,?)",
+                    ((receipt_id, admin_id) for admin_id in admin_ids()),
+                )
                 connection.execute("DELETE FROM external_receipt_prompts WHERE cid=?", (cid,))
         else:
             receipt_id = receipt["id"]
@@ -658,7 +759,7 @@ def handle_external_receipt(cid, message):
 
 def send_receipt_photo(cid, receipt):
     method = RECEIPT_METHODS.get(receipt["method"], receipt["method"])
-    caption = (f"🧾 صورة تحويل #{receipt['id']}\n{method}\n"
+    caption = (f"🧾 طلب شحن رصيد #{receipt['id']}\n{method}\n"
                f"معرّف العميل: {receipt['cid']}")
     with db() as connection:
         credit = connection.execute("SELECT phase,cents FROM receipt_wallet_credits WHERE receipt_id=?",
@@ -669,8 +770,29 @@ def send_receipt_photo(cid, receipt):
     else:
         caption += "\nبانتظار مراجعة التحويل"
         rows.append([button("➕ إضافة رصيد", callback_data=f"owner:credit:{receipt['id']}", style="success")])
+        rows.append([topup_requests_button()])
     telegram("sendPhoto", chat_id=cid, photo=receipt["photo_id"], caption=caption, protect_content=True,
              reply_markup={"inline_keyboard": rows} if rows else None)
+
+
+def owner_topups(cid, args):
+    if len(args) > 1 or (args and not re.fullmatch(r"[1-9][0-9]{0,17}", args[0])):
+        return
+    with db() as connection:
+        count = pending_topup_count(connection)
+        page_filter = " AND r.id<?" if args else ""
+        receipts = connection.execute(
+            "SELECT r.id,r.method " + PENDING_TOPUPS + page_filter + " ORDER BY r.id DESC LIMIT 11",
+            (int(args[0]),) if args else (),
+        ).fetchall()
+    rows = [[button(f"#{row['id']} · {RECEIPT_METHODS.get(row['method'], row['method'])}",
+                    callback_data=f"owner:receipts:{row['id']}")] for row in receipts[:10]]
+    if len(receipts) > 10:
+        rows.append([button("الطلبات الأقدم", callback_data=f"owner:topups:{receipts[9]['id']}")])
+    rows.append([button("↻ تحديث الطلبات", callback_data="owner:topups"),
+                 button("↩️ لوحة التحكم", callback_data="admin")])
+    title = f"طلبات شحن الرصيد بانتظار المراجعة: {count}" if count else "ما فيه طلبات شحن رصيد معلّقة."
+    return send_menu(cid, title, rows)
 
 
 def owner_receipts(cid, args):
@@ -732,11 +854,17 @@ def owner_wallet_credit(cid, action, args):
                           reply_markup={"force_reply": True})
         if isinstance(prompt, dict) and type(prompt.get("message_id")) is int:
             with db() as connection:
-                connection.execute(
-                    "INSERT INTO receipt_wallet_credits(receipt_id,prompt_id,phase) VALUES (?,?,'entering') "
-                    "ON CONFLICT(receipt_id) DO UPDATE SET prompt_id=excluded.prompt_id, cents=NULL, phase='entering' "
-                    "WHERE receipt_wallet_credits.phase IN ('entering','ready')", (receipt_id, prompt["message_id"]),
-                )
+                changed = connection.execute(
+                    "INSERT INTO receipt_wallet_credits(receipt_id,phase) VALUES (?,'entering') "
+                    "ON CONFLICT(receipt_id) DO UPDATE SET prompt_id=NULL, cents=NULL, phase='entering' "
+                    "WHERE receipt_wallet_credits.phase IN ('entering','ready')", (receipt_id,),
+                ).rowcount
+                if changed:
+                    connection.execute("DELETE FROM receipt_credit_prompts WHERE receipt_id=?", (receipt_id,))
+                    connection.execute(
+                        "INSERT INTO receipt_credit_prompts(admin_id,prompt_id,receipt_id) VALUES (?,?,?)",
+                        (cid, prompt["message_id"], receipt_id),
+                    )
         return
     cents = int(args[1])
     with db() as connection:
@@ -757,7 +885,7 @@ def owner_wallet_credit(cid, action, args):
         connection.execute("UPDATE receipt_wallet_credits SET phase='credited' WHERE receipt_id=? AND cents=?",
                            (receipt_id, cents))
     text = f"تمت إضافة {usd_amount(cents)} لمحفظة العميل. الرصيد الآن {usd_amount(result['balance_cents'])}."
-    return send_menu(cid, text, [[button("↩️ صور التحويلات", callback_data="owner:receipts")]])
+    return send_menu(cid, text, [[topup_requests_button()]])
 
 
 def handle_wallet_credit_reply(cid, message, text):
@@ -766,9 +894,12 @@ def handle_wallet_credit_reply(cid, message, text):
     if not BOT_USERNAME or not sender.get("is_bot") or sender.get("username", "").lower() != BOT_USERNAME.lower():
         return False
     with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT c.receipt_id,r.cid FROM receipt_wallet_credits c JOIN external_receipts r ON c.receipt_id=r.id "
-            "WHERE c.prompt_id=? AND c.phase='entering'", (reply.get("message_id"),),
+            "LEFT JOIN receipt_credit_prompts p ON p.receipt_id=c.receipt_id WHERE c.phase='entering' "
+            "AND ((p.admin_id=? AND p.prompt_id=?) OR (p.admin_id IS NULL AND ? AND c.prompt_id=?))",
+            (cid, reply.get("message_id"), cid == ADMIN_ID, reply.get("message_id")),
         ).fetchone()
         if not row:
             return False
@@ -776,8 +907,8 @@ def handle_wallet_credit_reply(cid, message, text):
         cents = int(number[1]) * 100 + int((number[2] or "").ljust(2, "0")) if number else 0
         if 1 <= cents <= 10_000_000:
             updated = connection.execute(
-                "UPDATE receipt_wallet_credits SET cents=?,phase='ready' WHERE receipt_id=? AND prompt_id=? AND phase='entering'",
-                (cents, row["receipt_id"], reply["message_id"]),
+                "UPDATE receipt_wallet_credits SET cents=?,phase='ready' WHERE receipt_id=? AND phase='entering'",
+                (cents, row["receipt_id"]),
             ).rowcount
         else:
             updated = False
@@ -828,7 +959,7 @@ def keyboard(cid):
         [store],
         [notification],
     ])
-    if cid == ADMIN_ID:
+    if cid in admin_ids():
         rows.append([button("لوحة التحكم", callback_data="admin", style="primary")])
     return {"inline_keyboard": rows}
 
@@ -1064,6 +1195,10 @@ def process_update(update):
                 show_category(cid, language, "chatgpt")
             elif value == EXTERNAL_PAYMENT_MENU:
                 external_payments_menu(cid, language)
+            elif value.startswith(PAYMENT_DETAILS_PREFIX):
+                method = value.removeprefix(PAYMENT_DETAILS_PREFIX)
+                if method in RECEIPT_METHODS and callback.get("message", {}).get("chat", {}).get("type") == "private":
+                    payment_details(cid, language, method)
             elif value == RECEIPT_MENU:
                 receipt_menu(cid, language)
             elif value.startswith(RECEIPT_PREFIX):
@@ -1119,9 +1254,7 @@ def process_update(update):
         language, _ = preference(cid)
         send_menu(cid, localized(language, "تم إلغاء إرفاق الصورة.", "Receipt upload canceled."), [])
         return
-    if not command.startswith("/") and handle_external_receipt(cid, message):
-        return
-    if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
+    if cid in admin_ids() and message.get("from", {}).get("id") == cid:
         if command == "/botadmin":
             icon_panel(cid)
             return
@@ -1132,6 +1265,8 @@ def process_update(update):
             return
         if command not in ("/start", "/stop", "/language") and legacy_owner_message(cid, message):
             return
+    if not command.startswith("/") and handle_external_receipt(cid, message):
+        return
     if command == "/start":
         cancel_receipt_prompt(cid)
         language = start_keyboard(cid, message.get("from", {}).get("language_code"))
@@ -1262,16 +1397,19 @@ def deliver_one():
 
 
 def deliver_receipt_alert():
+    recipients = admin_ids()
+    placeholders = ",".join("?" for _ in recipients)
     with db() as connection:
         receipt = connection.execute(
-            "SELECT * FROM external_receipts WHERE alert_status='pending' AND retry_at<=? ORDER BY id LIMIT 1",
-            (int(time.time()),),
+            "SELECT r.*,a.admin_id FROM receipt_admin_alerts a JOIN external_receipts r ON r.id=a.receipt_id "
+            f"WHERE a.status='pending' AND a.retry_at<=? AND a.admin_id IN ({placeholders}) "
+            "ORDER BY r.id,a.admin_id LIMIT 1", (int(time.time()), *recipients),
         ).fetchone()
     if not receipt:
         return False
     status, retry_at = "sent", 0
     try:
-        send_receipt_photo(ADMIN_ID, receipt)
+        send_receipt_photo(receipt["admin_id"], receipt)
     except TelegramError as error:
         if error.code in (400, 403):
             status = "unavailable"
@@ -1279,8 +1417,13 @@ def deliver_receipt_alert():
             status = "pending"
             retry_at = int(time.time()) + max(15, min(error.retry_after, 3600))
     with db() as connection:
-        connection.execute("UPDATE external_receipts SET alert_status=?,retry_at=? WHERE id=?",
-                           (status, retry_at, receipt["id"]))
+        connection.execute(
+            "UPDATE receipt_admin_alerts SET status=?,retry_at=? WHERE receipt_id=? AND admin_id=?",
+            (status, retry_at, receipt["id"], receipt["admin_id"]),
+        )
+        if receipt["admin_id"] == ADMIN_ID:
+            connection.execute("UPDATE external_receipts SET alert_status=?,retry_at=? WHERE id=?",
+                               (status, retry_at, receipt["id"]))
     return True
 
 
