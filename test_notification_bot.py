@@ -111,6 +111,24 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(english[0]["text"], "📢 What's new")
         self.assertIsNone(n.telegram_link("https://t.me.invalid/example"))
 
+    def test_outline_icons_keep_existing_button_labels_and_actions(self):
+        n.write_state("appearance:labels:language", {"ar": "اختر لغتك", "en": "Choose language"})
+        n.subscribe(n.ADMIN_ID, True, "en")
+        before = n.keyboard(n.ADMIN_ID, custom_icons=False)["inline_keyboard"]
+        after = n.keyboard(n.ADMIN_ID)["inline_keyboard"]
+        self.assertEqual(len(before), len(after))
+        for plain_row, styled_row in zip(before, after):
+            self.assertEqual(len(plain_row), len(styled_row))
+            for plain, styled in zip(plain_row, styled_row):
+                self.assertEqual({k: v for k, v in plain.items() if k != "text"},
+                                 {k: v for k, v in styled.items() if k not in ("text", "icon_custom_emoji_id")})
+                self.assertEqual(styled["text"], plain["text"].split(" ", 1)[1]
+                                 if "icon_custom_emoji_id" in styled else plain["text"])
+        self.assertEqual(after[2][0]["icon_custom_emoji_id"], n.DEFAULT_BUTTON_ICONS["language"])
+        with n.db() as connection:
+            connection.execute("INSERT INTO bot_state VALUES ('bot-icons:language','1234')")
+        self.assertEqual(n.keyboard(n.ADMIN_ID)["inline_keyboard"][2][0]["icon_custom_emoji_id"], "1234")
+
     def test_new_users_start_in_english_and_language_choice_survives_restart_command(self):
         cid = 12345
         start = {"chat": {"id": cid, "type": "private"},

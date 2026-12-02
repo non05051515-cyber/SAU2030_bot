@@ -182,6 +182,14 @@ def store_link(product_id=None):
     return STORE_URL + ("/?product=" + urllib.parse.quote(product_id, safe="") if product_id else "/")
 
 
+# Outline icons from the Telegram iOS Icons and Telegram Premium packs.
+DEFAULT_BUTTON_ICONS = {
+    "language": "5789624264424428455",
+    "enable": "6039486778597970865",
+    "disable": "6039569594157371705",
+    "admin": "5904258298764334001",
+}
+
 BOT_ICON_LABELS = {
     "stock-buy": "شراء الآن في إعلان المخزون",
     "store": "افتح المتجر",
@@ -558,7 +566,7 @@ def appearance_button(key, language, icons, **options):
 
 def keyboard(cid, custom_icons=True):
     language, enabled = preference(cid)
-    icons = bot_icons() if custom_icons else {}
+    icons = {**DEFAULT_BUTTON_ICONS, **bot_icons()} if custom_icons else {}
     subscription = "disable" if enabled else "enable"
     rows = [
         [appearance_button("store", language, icons, web_app={"url": store_link()}, style="primary")],
