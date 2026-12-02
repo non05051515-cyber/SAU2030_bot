@@ -114,11 +114,6 @@ def setup():
                 cid INTEGER PRIMARY KEY, language TEXT NOT NULL,
                 enabled INTEGER NOT NULL DEFAULT 1
             );
-            CREATE TABLE IF NOT EXISTS customer_activity (
-                cid INTEGER PRIMARY KEY,
-                last_active INTEGER NOT NULL,
-                last_start INTEGER NOT NULL DEFAULT 0
-            );
             CREATE TABLE IF NOT EXISTS events (
                 id TEXT PRIMARY KEY, payload TEXT NOT NULL,
                 received_at INTEGER NOT NULL
@@ -355,52 +350,11 @@ def set_menu_label(label):
     })
 
 
-def record_customer_activity(cid, timestamp=None, started=False):
-    if cid in mini_admin_ids():
-        return
-    now = int(time.time())
-    seen = min(timestamp, now) if isinstance(timestamp, int) and timestamp > 0 else now
-    with db() as connection:
-        connection.execute("""INSERT INTO customer_activity(cid,last_active,last_start) VALUES (?,?,?)
-            ON CONFLICT(cid) DO UPDATE SET last_active=MAX(last_active,excluded.last_active),
-                last_start=MAX(last_start,excluded.last_start)""", (cid, seen, seen if started else 0))
-
-
-def activity_panel(cid):
-    day = 24 * 60 * 60
-    riyadh_offset = 3 * 60 * 60
-    today = (int(time.time()) + riyadh_offset) // day * day - riyadh_offset
-    staff = sorted(mini_admin_ids())
-    placeholders = ",".join("?" for _ in staff)
-    with db() as connection:
-        stats = connection.execute(f"""WITH customers AS (
-                SELECT cid FROM subscribers UNION SELECT cid FROM customer_activity
-            )
-            SELECT count(*) AS total,
-                count(CASE WHEN last_start>=? THEN 1 END) AS starts_today,
-                count(CASE WHEN last_active>=? THEN 1 END) AS active_today,
-                count(CASE WHEN last_active>=? THEN 1 END) AS active_week
-            FROM customers LEFT JOIN customer_activity USING(cid)
-            WHERE cid NOT IN ({placeholders})
-        """, (today, today, today - 6 * day, *staff)).fetchone()
-    text = ("📊 نشاط البوت\n\n"
-            f"إجمالي حسابات العملاء المعروفة: {stats['total']:,}\n"
-            f"ضغطوا /start اليوم: {stats['starts_today']:,}\n"
-            f"تفاعلوا مع البوت اليوم: {stats['active_today']:,}\n"
-            f"تفاعلوا خلال آخر 7 أيام: {stats['active_week']:,}\n\n"
-            "الأعداد لحسابات مختلفة، واليوم محسوب بتوقيت الرياض.")
-    return send_menu(cid, text, [
-        [button("🔄 تحديث", callback_data="admin:activity")],
-        [button("↩️ لوحة التحكم", callback_data="admin")],
-    ])
-
-
 def admin_panel(cid):
     edit = {**mini_admin_button(cid, False), "text": "✏️ تعديل المنتجات وإعدادات المتجر"}
     rows = [
         [button("➕ إضافة منتج", callback_data="product"), button("📦 إضافة مخزون", callback_data="stock:open")],
         [edit],
-        [button("📊 نشاط البوت", callback_data="admin:activity")],
     ]
     if cid == ADMIN_ID:
         rows.append([button("🎛️ لوحة البوت", callback_data="manage:appearance")])
@@ -414,8 +368,6 @@ def handle_store_admin(callback, cid, value):
         return telegram("answerCallbackQuery", callback_query_id=callback["id"], text="لوحة خاصة بالمشرف.")
     telegram("answerCallbackQuery", callback_query_id=callback["id"])
     action, *args = value.split(":")
-    if value == "admin:activity":
-        return activity_panel(cid)
     if action == "admin":
         return admin_panel(cid)
     if action in ("stock", "product"):
@@ -699,9 +651,6 @@ def process_update(update):
         if not isinstance(cid, int) or cid <= 0:
             return
         value = callback.get("data", "")
-        chat = callback.get("message", {}).get("chat", {})
-        if chat.get("type") == "private" and chat.get("id") == cid and not callback["from"].get("is_bot"):
-            record_customer_activity(cid)
         if value in ("admin", "admin:activity", "product") or value.startswith(("manage:", "stock:", "product:")):
             return handle_store_admin(callback, cid, value)
         if value.startswith(BOT_ICON_PREFIX):
@@ -726,9 +675,6 @@ def process_update(update):
     cid = message["chat"]["id"]
     text = str(message.get("text", "")).strip()
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
-    sender = message.get("from", {})
-    if sender.get("id") == cid and not sender.get("is_bot"):
-        record_customer_activity(cid, message.get("date"), started=command == "/start")
     if command in ("/admin", "/myid") or (command == "/start" and text.split()[1:] == ["admin"]):
         if message.get("from", {}).get("id") != cid:
             return
