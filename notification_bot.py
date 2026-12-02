@@ -272,7 +272,7 @@ def handle_icon_reply(message, cid):
     return False
 
 
-def mini_admin_button(cid, english):
+def mini_admin_button(cid, english, receipt=None):
     url = STORE_URL + "/admin"
     bot_id = os.getenv("BOT_TOKEN", "").partition(":")[0]
     secret = os.getenv("STOCK_NOTIFICATIONS_SECRET", "")
@@ -280,6 +280,8 @@ def mini_admin_button(cid, english):
         context = f"{bot_id}.{cid}.{int(time.time())}"
         signature = hmac.digest(secret.encode(), f"telegram-admin-launch:v1:{context}".encode(), "sha256").hex()
         url += f"?tg_admin={context}.{signature}"
+    if receipt:
+        url += ("&" if "?" in url else "?") + urllib.parse.urlencode({"review": receipt})
     return {"text": "⚙️ Administration" if english else "⚙️ لوحة التحكم", "web_app": {"url": url}}
 
 
@@ -508,6 +510,66 @@ def delivery_loop():
             time.sleep(5)
 
 
+def website_topup_request(route, body):
+    request = urllib.request.Request(
+        STORE_URL + "/internal/topups/" + route,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "User-Agent": "AiDigitalBot/1.0",
+                 "Authorization": "Bearer " + os.environ["STOCK_NOTIFICATIONS_SECRET"]},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=8) as response:
+        return json.load(response)
+
+
+def website_topup_config():
+    keys = {"binance": "PAYMENT_BINANCE_PAY_ID", "bybit": "PAYMENT_BYBIT_PAY_ID",
+            "bep20": "PAYMENT_USDT_BEP20", "trc20": "PAYMENT_USDT_TRC20", "ton": "PAYMENT_USDT_TON"}
+    methods = []
+    for method, variable in keys.items():
+        address = os.getenv(variable, "").strip()
+        if address:
+            methods.append({"id": method, "address": address})
+    memo = os.getenv("PAYMENT_USDT_TON_MEMO", "").strip()
+    if memo and methods and methods[-1]["id"] == "ton":
+        methods[-1]["memo"] = memo
+    bot_id = os.environ["BOT_TOKEN"].partition(":")[0]
+    return {"bot_id": bot_id, "methods": methods}
+
+
+def send_website_topup_alerts():
+    alerts = website_topup_request("alerts", {"operation": "list"}).get("topups", [])
+    for alert in alerts:
+        receipt = alert["id"]
+        key = "website-topup-alert:" + receipt
+        with db() as connection:
+            already_sent = connection.execute("SELECT 1 FROM bot_state WHERE key=?", (key,)).fetchone()
+        if not already_sent:
+            button = mini_admin_button(ADMIN_ID, False, receipt)
+            button["text"] = "فتح الإيصال • قبول أو رفض"
+            telegram("sendMessage", chat_id=ADMIN_ID,
+                     text=f"💳 وصل إيصال تحويل من الموقع\nالعميل: {alert['telegram_id']}\nطريقة الدفع: {alert['name']}",
+                     reply_markup={"inline_keyboard": [[button]]}, protect_content=True)
+            with db() as connection:
+                connection.execute("INSERT OR IGNORE INTO bot_state(key,value) VALUES (?,'sent')", (key,))
+        website_topup_request("alerts", {"operation": "ack", "id": receipt})
+        with db() as connection:
+            connection.execute("DELETE FROM bot_state WHERE key=?", (key,))
+
+
+def website_topup_loop():
+    next_sync = 0
+    while True:
+        try:
+            if time.monotonic() >= next_sync:
+                website_topup_request("config", website_topup_config())
+                next_sync = time.monotonic() + 120
+            send_website_topup_alerts()
+        except (OSError, ValueError, TelegramError) as error:
+            print("Website top-up retry:", type(error).__name__, flush=True)
+        time.sleep(12)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -592,6 +654,7 @@ def main():
     server = ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler)
     threading.Thread(target=server.serve_forever, daemon=True, name="notification-http").start()
     threading.Thread(target=delivery_loop, daemon=True, name="notification-delivery").start()
+    threading.Thread(target=website_topup_loop, daemon=True, name="website-topup-alerts").start()
     with db() as connection:
         row = connection.execute("SELECT value FROM bot_state WHERE key='offset'").fetchone()
         offset = int(row["value"]) if row else 0

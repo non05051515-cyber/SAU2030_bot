@@ -132,6 +132,30 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"message": {**visitor, "from": {"id": 99}, "text": "/myid"}})
             send.assert_not_called()
 
+    def test_website_topup_config_only_exports_receive_details_and_bot_identifier(self):
+        with patch.dict(n.os.environ, {"BOT_TOKEN": "123:fake-token", "PAYMENT_USDT_TRC20": "fake-wallet",
+                                       "PAYMENT_BANK_ACCOUNT": "not-published", "BINANCE_API_SECRET": "not-published"},
+                        clear=True):
+            self.assertEqual(n.website_topup_config(), {
+                "bot_id": "123", "methods": [{"id": "trc20", "address": "fake-wallet"}],
+            })
+
+    def test_website_topup_alert_opens_the_admin_receipt_and_retries_ack_without_resending(self):
+        receipt = "9fdbf436-b6a4-4432-8ea2-f2aa21c82d61"
+        alerts = {"topups": [{"id": receipt, "name": "USDT · TRC-20", "telegram_id": "12"}]}
+        with patch.object(n, "website_topup_request", side_effect=[alerts, OSError(), alerts, {"ok": True}]), \
+             patch.object(n, "telegram") as send, \
+             patch.dict(n.os.environ, {"BOT_TOKEN": "123:fake-token", "STOCK_NOTIFICATIONS_SECRET": "fixture-secret-over-24-bytes"}):
+            with self.assertRaises(OSError):
+                n.send_website_topup_alerts()
+            n.send_website_topup_alerts()
+        send.assert_called_once()
+        self.assertEqual(send.call_args.kwargs["chat_id"], n.ADMIN_ID)
+        url = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"]
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        self.assertEqual(query["review"], [receipt])
+        self.assertTrue(query["tg_admin"][0].startswith(f"123.{n.ADMIN_ID}."))
+
     def test_old_checkout_callback_redirects_to_store(self):
         with patch.object(n, "telegram") as send:
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11}, "data": "buy:gpt"}})
