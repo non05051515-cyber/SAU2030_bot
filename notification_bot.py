@@ -1519,10 +1519,10 @@ def start_keyboard(cid, *, show_hint=True):
 
 
 def store_request(path, body=None):
-    headers = {}
+    headers = {"User-Agent": "AiDigitalBot/1.0"}
     if body is not None:
-        headers = {"Content-Type": "application/json",
-                   "Authorization": "Bearer " + os.environ["STOCK_NOTIFICATIONS_SECRET"]}
+        headers.update({"Content-Type": "application/json",
+                        "Authorization": "Bearer " + os.environ["STOCK_NOTIFICATIONS_SECRET"]})
     request = urllib.request.Request(STORE_URL + path, headers=headers,
                                      data=json.dumps(body).encode() if body is not None else None)
     try:

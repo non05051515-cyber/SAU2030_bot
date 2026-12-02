@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 import notification_bot as n
 
+store_request = n.store_request
+
 
 class NotificationTests(unittest.TestCase):
     def setUp(self):
@@ -53,6 +55,21 @@ class NotificationTests(unittest.TestCase):
         for item in reversed(self.patches):
             item.stop()
         self.temp.cleanup()
+
+    def test_store_http_requests_identify_the_bot_and_preserve_internal_auth(self):
+        with patch.dict(n.os.environ, {"STOCK_NOTIFICATIONS_SECRET": "test-store-secret"}), \
+             patch.object(n.urllib.request, "urlopen") as open_url:
+            for path, body in (("/api/catalog", None), ("/internal/catalog/products", {"id": "demo"})):
+                with self.subTest(path=path):
+                    response = BytesIO(b'{"ok":true}')
+                    response.status = 200
+                    open_url.return_value = response
+                    self.assertEqual(store_request(path, body), (200, {"ok": True}))
+                    request = open_url.call_args.args[0]
+                    self.assertEqual(request.get_header("User-agent"), "AiDigitalBot/1.0")
+                    self.assertEqual(request.get_header("Authorization"),
+                                     "Bearer test-store-secret" if body is not None else None)
+                    self.assertEqual(request.get_method(), "POST" if body is not None else "GET")
 
     def test_legacy_opt_out_is_respected_and_event_is_idempotent(self):
         self.assertEqual(n.preference(11), ("en", True))
