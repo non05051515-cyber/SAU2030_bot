@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import NamedTuple
 import balance_checkout
 import offer_campaigns
+import telegram_product_admin
 
 
 class OwnerProduct(NamedTuple):
@@ -648,7 +649,7 @@ def owner_panel(cid):
         [button("📊 نشاط البوت", callback_data="owner:activity", style="primary"),
          button("🗒 الملاحظات", callback_data="owner:notes")],
         [button("📦 إضافة مخزون", callback_data="owner:inventory", style="success")],
-        [button("➕ إضافة منتجات", web_app={"url": STORE_URL + "/admin"}, style="success")],
+        [button("➕ إضافة منتجات", callback_data=telegram_product_admin.ACTION, style="success")],
         [button("🗂 إدارة منتجات الأقسام", callback_data="owner:manage-products", style="success")],
         [button("📦 مخزون المنتجات", callback_data="owner:sections:stock", style="success")],
         [button("📝 تعديل الوصف", callback_data="owner:sections:desc"),
@@ -965,6 +966,8 @@ def owner_catalog_action(cid, value):
         return owner_notes(cid, actions[1:])
     if page == "inventory" or page.startswith("inventory-"):
         return inventory_action(cid, page, actions[1:])
+    if page == "add-product":
+        return telegram_product_admin.action(sys.modules[__name__], cid, actions[1:])
     if page == "manage-products":
         if len(actions) == 1:
             language, _ = preference(cid)
@@ -976,7 +979,8 @@ def owner_catalog_action(cid, value):
         if not any(key == category[0] for category in FOX_CATEGORIES):
             return
         return send_menu(cid, "إدارة القسم: " + key + "\nاختر إدارة المنتجات أو التصنيفات من لوحة المتجر.",
-                         [[button("إدارة المنتجات والتصنيفات", web_app={"url": STORE_URL + "/admin"}, style="success")],
+                         [[button("➕ إضافة منتج للقسم", callback_data=telegram_product_admin.ACTION + ":category:" + ("gpt" if key == "chatgpt" else key), style="success")],
+                          [button("إدارة المنتجات والتصنيفات", web_app={"url": STORE_URL + "/admin"}, style="success")],
                           [button("↩️ الأقسام", callback_data="owner:manage-products")], back])
     if page == "orders":
         send_menu(cid, "يظهر الطلب «مدفوع» بعد الخصم من الرصيد، ويصبح «تم التسليم» بعد إرسال بيانات المنتج للعميل.", [
@@ -1973,6 +1977,8 @@ def process_update(update):
         if handle_note_reply(cid, message, text):
             return
         if handle_wallet_credit_reply(cid, message, text) or handle_owner_edit_reply(cid, message, text) or handle_icon_reply(message, cid):
+            return
+        if telegram_product_admin.reply(sys.modules[__name__], cid, message, text):
             return
         if handle_inventory_message(cid, text):
             return
