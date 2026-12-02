@@ -20,6 +20,7 @@ BOT_USERNAME = ""
 MINI_APP_READY = False
 MAX_BODY = 16000
 
+START_LABELS = ("🚀 ابدأ", "🚀 Start")
 
 class TelegramError(Exception):
     def __init__(self, code, retry_after=0):
@@ -284,6 +285,20 @@ def welcome(cid):
         telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid, custom_icons=False))
 
 
+def send_start_keyboard(cid):
+    language, _ = preference(cid)
+    english = language == "en"
+    telegram(
+        "sendMessage", chat_id=cid,
+        text=("Tap Start to return to the main menu." if english else "اضغط «ابدأ» للرجوع إلى القائمة الرئيسية."),
+        reply_markup={
+            "keyboard": [[{"text": START_LABELS[english]}]],
+            "is_persistent": True,
+            "resize_keyboard": True,
+        },
+    )
+
+
 def process_update(update):
     callback = update.get("callback_query")
     if callback:
@@ -302,13 +317,17 @@ def process_update(update):
         elif value == "notifications:language":
             subscribe(cid, enabled, "ar" if language == "en" else "en")
         telegram("answerCallbackQuery", callback_query_id=callback["id"])
+        if value == "notifications:language":
+            send_start_keyboard(cid)
         welcome(cid)
         return
     message = update.get("message", {})
     if message.get("chat", {}).get("type") != "private":
         return
     cid = message["chat"]["id"]
-    text = str(message.get("text", ""))
+    text = str(message.get("text", "")).strip()
+    if text in START_LABELS:
+        return welcome(cid)
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
@@ -317,13 +336,18 @@ def process_update(update):
         if handle_icon_reply(message, cid):
             return
     if command == "/start":
-        language = message.get("from", {}).get("language_code", "ar")
-        subscribe(cid, True, "en" if language.startswith("en") else "ar")
+        telegram_language = message.get("from", {}).get("language_code") or "ar"
+        language = "en" if telegram_language.startswith("en") else "ar"
+        with db() as connection:
+            connection.execute("INSERT OR IGNORE INTO subscribers(cid,language,enabled) VALUES (?,?,1)",
+                               (cid, language))
+        send_start_keyboard(cid)
     elif command == "/stop":
         subscribe(cid, False)
     elif command == "/language":
         language, enabled = preference(cid)
         subscribe(cid, enabled, "ar" if language == "en" else "en")
+        send_start_keyboard(cid)
     welcome(cid)
 
 

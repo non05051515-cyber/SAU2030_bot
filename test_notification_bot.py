@@ -73,6 +73,32 @@ class NotificationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             n.validate_event({**self.event, "stock": 1})
 
+    def test_start_installs_persistent_button_and_press_reopens_existing_menu(self):
+        message = {"chat": {"id": 12, "type": "private"}, "from": {"id": 12, "language_code": "en"}}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"message": {**message, "text": "/start"}})
+            self.assertEqual(send.call_count, 2)
+            self.assertEqual(send.call_args_list[0].kwargs["reply_markup"], {
+                "keyboard": [[{"text": "🚀 ابدأ"}]], "resize_keyboard": True, "is_persistent": True,
+            })
+            self.assertEqual(send.call_args.kwargs["reply_markup"], n.keyboard(12))
+            send.reset_mock()
+            n.process_update({"message": {**message, "text": "🚀 ابدأ"}})
+            send.assert_called_once()
+            self.assertEqual(send.call_args.kwargs["reply_markup"], n.keyboard(12))
+        self.assertEqual(n.preference(12), ("ar", False))
+
+    def test_start_button_uses_language_and_works_only_in_private(self):
+        message = {"chat": {"id": 13, "type": "private"}, "from": {"id": 13, "language_code": "en"}}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"message": {**message, "text": "/start"}})
+            self.assertEqual(send.call_args_list[0].kwargs["reply_markup"]["keyboard"], [[{"text": "🚀 Start"}]])
+            n.process_update({"message": {**message, "text": "/language"}})
+            self.assertEqual(send.call_args_list[-2].kwargs["reply_markup"]["keyboard"], [[{"text": "🚀 ابدأ"}]])
+            send.reset_mock()
+            n.process_update({"message": {**message, "chat": {"id": -99, "type": "group"}, "text": "🚀 Start"}})
+            send.assert_not_called()
+
     def test_old_checkout_callback_redirects_to_store(self):
         with patch.object(n, "telegram") as send:
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11}, "data": "buy:gpt"}})
