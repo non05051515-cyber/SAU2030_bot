@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 import urllib.error
@@ -12,6 +13,9 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import telegram_product_admin
+import telegram_stock_admin
 
 DATA = Path(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "/data"))
 DATABASE = DATA / "soqid-notifications.sqlite3"
@@ -178,6 +182,7 @@ def store_link(product_id=None):
 
 
 BOT_ICON_LABELS = {
+    "stock-buy": "شراء الآن في إعلان المخزون",
     "store": "افتح المتجر",
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
@@ -297,6 +302,87 @@ def open_mini_admin(cid):
                     reply_markup={"inline_keyboard": [[mini_admin_button(cid, english)]]})
 
 
+def read_state(key):
+    with db() as connection:
+        row = connection.execute("SELECT value FROM bot_state WHERE key=?", (key,)).fetchone()
+    return json.loads(row["value"]) if row else None
+
+
+def write_state(key, value):
+    with db() as connection:
+        if value is None:
+            connection.execute("DELETE FROM bot_state WHERE key=?", (key,))
+        else:
+            connection.execute("""INSERT INTO bot_state(key,value) VALUES (?,?)
+                ON CONFLICT(key) DO UPDATE SET value=excluded.value""", (key, json.dumps(value)))
+
+
+def button(text, **options):
+    return {"text": text, **options}
+
+
+def send_menu(cid, text, rows):
+    return telegram("sendMessage", chat_id=cid, text=text, reply_markup={"inline_keyboard": rows})
+
+
+def usd_amount(cents):
+    return f"${cents // 100}.{cents % 100:02d}"
+
+
+def set_menu_label(label):
+    telegram("setChatMenuButton", menu_button={
+        "type": "web_app", "text": label, "web_app": {"url": store_link()}
+    })
+
+
+def admin_panel(cid):
+    edit = {**mini_admin_button(cid, False), "text": "✏️ تعديل المنتجات وإعدادات المتجر"}
+    rows = [
+        [button("➕ إضافة منتج", callback_data="product"), button("📦 إضافة مخزون", callback_data="stock:open")],
+        [edit],
+    ]
+    if cid == ADMIN_ID:
+        rows.extend([[button("🏷️ تغيير اسم زر المتجر", callback_data="manage:menu")],
+                     [button("🎨 أيقونات البوت والإعلانات", callback_data=BOT_ICON_PREFIX + "open")]])
+    return send_menu(cid, "لوحة التحكم · Ai Digital", rows)
+
+
+def handle_store_admin(callback, cid, value):
+    if (cid not in mini_admin_ids()
+            or callback.get("message", {}).get("chat", {}).get("type") != "private"
+            or callback["message"]["chat"].get("id") != cid):
+        return telegram("answerCallbackQuery", callback_query_id=callback["id"], text="لوحة خاصة بالمشرف.")
+    telegram("answerCallbackQuery", callback_query_id=callback["id"])
+    action, *args = value.split(":")
+    if action == "admin":
+        return admin_panel(cid)
+    if action in ("stock", "product"):
+        module = telegram_stock_admin if action == "stock" else telegram_product_admin
+        return module.action(sys.modules[__name__], cid, args)
+    if value == "manage:menu" and cid == ADMIN_ID:
+        prompt = telegram("sendMessage", chat_id=cid, text="رد باسم زر المتجر الجديد، من 1 إلى 32 حرفًا.",
+                          reply_markup={"force_reply": True})
+        write_state("store-menu-prompt", prompt["message_id"])
+
+
+def update_menu_label(cid, message, text):
+    target = read_state("store-menu-prompt")
+    if not target or message.get("reply_to_message", {}).get("message_id") != target:
+        return False
+    if not 1 <= len(text) <= 32 or any(ord(char) < 32 for char in text):
+        telegram("sendMessage", chat_id=cid, text="أرسل اسمًا من 1 إلى 32 حرفًا في سطر واحد.")
+        return True
+    try:
+        set_menu_label(text)
+    except TelegramError:
+        telegram("sendMessage", chat_id=cid, text="تعذر تحديث الزر. جرّب اسمًا أقصر.")
+        return True
+    write_state("store-menu-label", text)
+    write_state("store-menu-prompt", None)
+    admin_panel(cid)
+    return True
+
+
 def keyboard(cid, custom_icons=True):
     language, enabled = preference(cid)
     english = language == "en"
@@ -312,14 +398,14 @@ def keyboard(cid, custom_icons=True):
         icons = bot_icons()
         for row, key in zip(rows, ("store", "disable" if enabled else "enable", "language")):
             if key in icons:
-                button = row[0]
-                button["text"] = button["text"].split(" ", 1)[1]
-                button["icon_custom_emoji_id"] = icons[key]
+                action_button = row[0]
+                action_button["text"] = action_button["text"].split(" ", 1)[1]
+                action_button["icon_custom_emoji_id"] = icons[key]
     if cid == ADMIN_ID:
         rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
                       "callback_data": BOT_ICON_PREFIX + "open"}])
     if cid in mini_admin_ids():
-        rows.append([mini_admin_button(cid, english)])
+        rows.append([button("⚙️ Administration" if english else "⚙️ لوحة التحكم", callback_data="admin")])
     return {"inline_keyboard": rows}
 
 
@@ -349,6 +435,8 @@ def process_update(update):
         if not isinstance(cid, int) or cid <= 0:
             return
         value = callback.get("data", "")
+        if value in ("admin", "product") or value.startswith(("manage:", "stock:", "product:")):
+            return handle_store_admin(callback, cid, value)
         if value.startswith(BOT_ICON_PREFIX):
             handle_icon_callback(callback, cid, value)
             return
@@ -373,7 +461,14 @@ def process_update(update):
             return
         if command == "/myid":
             return telegram("sendMessage", chat_id=cid, text=f"Telegram ID: {cid}")
-        return open_mini_admin(cid)
+        return admin_panel(cid) if cid in mini_admin_ids() else open_mini_admin(cid)
+    if cid in mini_admin_ids() and message.get("from", {}).get("id") == cid:
+        if cid == ADMIN_ID and update_menu_label(cid, message, text):
+            return
+        if telegram_stock_admin.reply(sys.modules[__name__], cid, message, text):
+            return
+        if telegram_product_admin.reply(sys.modules[__name__], cid, message, text):
+            return
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
             icon_panel(cid)
@@ -435,19 +530,19 @@ def queue_event(data):
 def notification(data, language):
     english = language == "en"
     title = html.escape(data["name"][1 if english else 0])
-    amount = "$" + format(data["price_cents"] / 100, ".2f")
+    amount = "$" + usd_amount(data["price_cents"])[1:]
     text = (
-        f"📦 <b>New stock at Ramzoon</b>\n\n<b>{title}</b>\n➕ Added: {data['added']}\n"
-        f"Available now: {data['stock']}\n💵 Price: {amount}"
+        f"📦 <b>Ai Digital · Stock update</b>\n\n<b>{title}</b>\n➕ Added: {data['added']}\n"
+        f"✅ Available now: {data['stock']}\n💵 Price: {amount}"
         if english else
-        f"📦 <b>دفعة جديدة في رمزون</b>\n\n<b>{title}</b>\n➕ تمت الإضافة: {data['added']}\n"
-        f"الكمية المتوفرة حاليًا: {data['stock']}\n💵 السعر: {amount}"
+        f"📦 <b>Ai Digital · دفعة جديدة</b>\n\n<b>{title}</b>\n➕ تمت الإضافة: {data['added']}\n"
+        f"✅ الكمية المتوفرة حاليًا: {data['stock']}\n💵 السعر: {amount}"
     )
     return {
         "text": text,
         "parse_mode": "HTML",
         "reply_markup": {"inline_keyboard": [
-            [{"text": "🛍️ Open product" if english else "🛍️ افتح المنتج", "style": "primary", "web_app": {"url": store_link(data["product_id"])}}],
+            [{"text": "🛒 Buy now" if english else "🛒 شراء الآن", "style": "primary", "web_app": {"url": store_link(data["product_id"])}}],
             [{"text": "Stop notifications" if english else "إيقاف الإشعارات", "callback_data": "notifications:off"}],
         ]},
     }
@@ -464,6 +559,19 @@ def send_stock_announcement(cid, data, language):
         except TelegramError as error:
             if error.code != 400:
                 raise
+    custom_icon = bot_icons().get("stock-buy")
+    if custom_icon:
+        action = card["reply_markup"]["inline_keyboard"][0][0]
+        fallback = action["text"]
+        action["text"] = fallback.split(" ", 1)[1]
+        action["icon_custom_emoji_id"] = custom_icon
+        try:
+            return telegram("sendMessage", chat_id=cid, **card)
+        except TelegramError as error:
+            if error.code != 400:
+                raise
+            action.pop("icon_custom_emoji_id")
+            action["text"] = fallback
     return telegram("sendMessage", chat_id=cid, **card)
 
 
@@ -510,6 +618,32 @@ def delivery_loop():
             time.sleep(5)
 
 
+def store_request(path, body=None):
+    headers = {"User-Agent": "AiDigitalBot/1.0"}
+    if body is not None:
+        headers.update({"Content-Type": "application/json",
+                        "Authorization": "Bearer " + os.environ["STOCK_NOTIFICATIONS_SECRET"]})
+    request = urllib.request.Request(STORE_URL + path, data=None if body is None else json.dumps(body).encode(),
+                                     headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+    except (OSError, ValueError):
+        return 503, {}
+
+
+def pull_stock_announcements():
+    status, result = store_request("/internal/stock-events", {})
+    if status != 200:
+        return
+    for item in result.get("events", []):
+        event = validate_event(item)
+        queue_event(event)
+        store_request("/internal/stock-events", {"ack": event["id"]})
+
+
 def website_topup_request(route, body):
     request = urllib.request.Request(
         STORE_URL + "/internal/topups/" + route,
@@ -534,7 +668,7 @@ def website_topup_config():
     if memo and methods and methods[-1]["id"] == "ton":
         methods[-1]["memo"] = memo
     bot_id = os.environ["BOT_TOKEN"].partition(":")[0]
-    return {"bot_id": bot_id, "methods": methods}
+    return {"bot_id": bot_id, "methods": methods, "admin_ids": [str(cid) for cid in sorted(mini_admin_ids())]}
 
 
 def send_website_topup_alerts():
@@ -565,6 +699,7 @@ def website_topup_loop():
                 website_topup_request("config", website_topup_config())
                 next_sync = time.monotonic() + 120
             send_website_topup_alerts()
+            pull_stock_announcements()
         except (OSError, ValueError, TelegramError) as error:
             print("Website top-up retry:", type(error).__name__, flush=True)
         time.sleep(12)
@@ -644,9 +779,7 @@ def main():
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
         {"command": "language", "description": "اللغة | Language"},
     ])
-    telegram("setChatMenuButton", menu_button={
-        "type": "web_app", "text": "🛍️ افتح متجر رمزون", "web_app": {"url": store_link()}
-    })
+    set_menu_label(read_state("store-menu-label") or "🛍️ افتح متجر رمزون")
     menu = telegram("getChatMenuButton")
     MINI_APP_READY = menu.get("type") == "web_app" and menu.get("web_app", {}).get("url") == store_link()
     if not MINI_APP_READY:
