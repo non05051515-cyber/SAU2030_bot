@@ -524,6 +524,45 @@ class NotificationTests(unittest.TestCase):
             n.show_telegram_apple_pay(12, "ar")
         self.assertIn("غير متوفر 🔴", send.call_args.kwargs["text"])
 
+    def test_adding_product_works_in_private_panel_with_mini_app_disabled(self):
+        owner = {"id": n.ADMIN_ID}
+        chat = {"id": n.ADMIN_ID, "type": "private"}
+        next_message = iter(range(100, 150))
+
+        def telegram(method, **params):
+            return {"message_id": next(next_message)}
+
+        def store(path, body=None):
+            if path == "/internal/catalog/products":
+                return 200, {"id": body["id"], "category": body["category"]}
+            return self.mock_store_request(path, body)
+
+        def click(value):
+            n.process_update({"callback_query": {"id": "admin", "from": owner, "data": value,
+                                                  "message": {"chat": chat}}})
+
+        with patch.dict(n.os.environ, {"DISABLE_MINI_APP": "1"}), \
+             patch.object(n, "telegram", side_effect=telegram) as send, \
+             patch.object(n, "store_request", side_effect=store) as request:
+            click("admin")
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            add = next(item for row in rows for item in row if item["text"] == "➕ إضافة منتجات")
+            click(add["callback_data"])
+            self.assertIn("اختر قسم", send.call_args.kwargs["text"])
+            click("owner:add-product:category:gpt")
+            for text in ("منتج اختبار", "٥٫٤٩", "وصف المنتج", "تخطي"):
+                draft = n.telegram_product_admin.load(n, n.ADMIN_ID)
+                n.process_update({"message": {"chat": chat, "from": owner, "text": text,
+                    "reply_to_message": {"message_id": draft["prompt_id"], "from": {"is_bot": True}}}})
+            draft = n.telegram_product_admin.load(n, n.ADMIN_ID)
+            click("owner:add-product:save:" + draft["id"])
+            self.assertIn("تمت إضافة المنتج", send.call_args.kwargs["text"])
+            request.assert_called_with("/internal/catalog/products", {
+                "id": draft["id"], "category": "gpt", "title": "منتج اختبار",
+                "description": "وصف المنتج", "price_cents": 549, "image": "", "admin_id": str(n.ADMIN_ID),
+            })
+            self.assertIsNone(n.telegram_product_admin.load(n, n.ADMIN_ID))
+
     def test_owner_panel_requires_the_owner_private_chat(self):
         callback = {"id": "admin", "from": {"id": n.ADMIN_ID}, "data": "admin",
                     "message": {"chat": {"id": n.ADMIN_ID, "type": "private"}}}
@@ -531,7 +570,7 @@ class NotificationTests(unittest.TestCase):
             n.process_update({"callback_query": callback})
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual([item["callback_data"] for row in rows for item in row if "callback_data" in item],
-                             ["owner:offers", "owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:manage-products", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
+                             ["owner:offers", "owner:topups", "owner:activity", "owner:notes", "owner:inventory", "owner:add-product", "owner:manage-products", "owner:sections:stock", "owner:sections:desc", "owner:sections:title",
                               n.BOT_ICON_PREFIX + "open", "owner:orders", "ramzoon:home"])
             send.reset_mock()
             n.process_update({"callback_query": {**callback, "from": {"id": 12}}})
