@@ -81,10 +81,29 @@ class NotificationTests(unittest.TestCase):
     def test_admin_button_launches_telegram_for_owner_and_allowed_partner(self):
         with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "11,not-a-user"}):
             for cid in (n.ADMIN_ID, 11):
-                self.assertEqual(n.keyboard(cid)["inline_keyboard"][-1][0]["web_app"]["url"],
-                                 "https://store.example/admin")
-            self.assertFalse(any(button.get("web_app", {}).get("url", "").endswith("/admin")
+                self.assertEqual(n.keyboard(cid)["inline_keyboard"][-1][0]["callback_data"], "admin")
+            self.assertFalse(any(button.get("callback_data") == "admin"
                                  for row in n.keyboard(12)["inline_keyboard"] for button in row))
+
+    def test_only_owner_can_rename_the_telegram_web_app_button(self):
+        chat = {"id": n.ADMIN_ID, "type": "private"}
+        call = {"id": "1", "from": {"id": n.ADMIN_ID}, "message": {"chat": chat}, "data": "manage:menu"}
+        with patch.object(n, "telegram", return_value={"message_id": 55}) as send:
+            n.process_update({"callback_query": call})
+            n.process_update({"message": {"chat": chat, "from": {"id": n.ADMIN_ID},
+                "reply_to_message": {"message_id": 55}, "text": "متجر Ai Digital"}})
+            send.assert_any_call("setChatMenuButton", menu_button={"type": "web_app",
+                "text": "متجر Ai Digital", "web_app": {"url": "https://store.example/"}})
+            self.assertEqual(n.read_state("store-menu-label"), "متجر Ai Digital")
+            self.assertIsNone(n.read_state("store-menu-prompt"))
+
+    def test_stock_outbox_retry_does_not_create_a_second_delivery(self):
+        result = (200, {"events": [self.event]})
+        with patch.object(n, "store_request", side_effect=[result, (503, {}), result, (200, {"ok": True})]):
+            n.pull_stock_announcements()
+            n.pull_stock_announcements()
+        with n.db() as connection:
+            self.assertEqual(connection.execute("SELECT count(*) FROM deliveries").fetchone()[0], 1)
 
     def test_mini_admin_requires_fresh_signed_telegram_data_and_admin_id(self):
         def signed_query(cid, timestamp):
@@ -120,7 +139,7 @@ class NotificationTests(unittest.TestCase):
             for command in ("/admin", "/start admin"):
                 owner = {"chat": {"id": n.ADMIN_ID, "type": "private"}, "from": {"id": n.ADMIN_ID}, "text": command}
                 n.process_update({"message": owner})
-                button = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]
+                button = send.call_args.kwargs["reply_markup"]["inline_keyboard"][1][0]
                 self.assertEqual(button["web_app"]["url"], "https://store.example/admin")
             visitor = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}, "text": "/admin"}
             n.process_update({"message": visitor})
@@ -138,6 +157,7 @@ class NotificationTests(unittest.TestCase):
                         clear=True):
             self.assertEqual(n.website_topup_config(), {
                 "bot_id": "123", "methods": [{"id": "trc20", "address": "fake-wallet"}],
+                "admin_ids": [str(n.ADMIN_ID)],
             })
 
     def test_website_topup_alert_opens_the_admin_receipt_and_retries_ack_without_resending(self):
