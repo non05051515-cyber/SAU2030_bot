@@ -101,6 +101,23 @@ class NotificationTests(unittest.TestCase):
             self.assertFalse(n.verified_mini_admin(owner + "&user=invalid"))
             self.assertFalse(n.verified_mini_admin(owner.replace("test-query", "altered-query")))
 
+    def test_admin_entry_handles_private_commands_and_site_deep_link(self):
+        with patch.object(n, "telegram") as send:
+            for command in ("/admin", "/start admin"):
+                owner = {"chat": {"id": n.ADMIN_ID, "type": "private"}, "from": {"id": n.ADMIN_ID}, "text": command}
+                n.process_update({"message": owner})
+                button = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]
+                self.assertEqual(button["web_app"]["url"], "https://store.example/admin")
+            visitor = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}, "text": "/admin"}
+            n.process_update({"message": visitor})
+            self.assertNotIn("reply_markup", send.call_args.kwargs)
+            self.assertIn("42", send.call_args.kwargs["text"])
+            n.process_update({"message": {**visitor, "text": "/myid"}})
+            self.assertEqual(send.call_args.kwargs["text"], "Telegram ID: 42")
+            send.reset_mock()
+            n.process_update({"message": {**visitor, "from": {"id": 99}, "text": "/myid"}})
+            send.assert_not_called()
+
     def test_old_checkout_callback_redirects_to_store(self):
         with patch.object(n, "telegram") as send:
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11}, "data": "buy:gpt"}})

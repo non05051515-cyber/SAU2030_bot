@@ -272,6 +272,23 @@ def handle_icon_reply(message, cid):
     return False
 
 
+def mini_admin_button(english):
+    return {"text": "⚙️ Administration" if english else "⚙️ لوحة التحكم",
+            "web_app": {"url": STORE_URL + "/admin"}}
+
+
+def open_mini_admin(cid):
+    english = preference(cid)[0] == "en"
+    if cid not in mini_admin_ids():
+        text = (f"This Telegram account is not registered as a store admin. Your Telegram ID: {cid}"
+                if english else f"حساب تيليجرام هذا غير مسجّل كمشرف للمتجر. رقم حسابك في تيليجرام: {cid}")
+        return telegram("sendMessage", chat_id=cid, text=text)
+    text = ("Open the panel with your Telegram account." if english
+            else "اضغط الزر لفتح لوحة التحكم بحساب تيليجرام الحالي.")
+    return telegram("sendMessage", chat_id=cid, text=text,
+                    reply_markup={"inline_keyboard": [[mini_admin_button(english)]]})
+
+
 def keyboard(cid, custom_icons=True):
     language, enabled = preference(cid)
     english = language == "en"
@@ -294,8 +311,7 @@ def keyboard(cid, custom_icons=True):
         rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
                       "callback_data": BOT_ICON_PREFIX + "open"}])
     if cid in mini_admin_ids():
-        rows.append([{"text": "⚙️ Store administration" if english else "⚙️ لوحة تحكم المتجر",
-                      "web_app": {"url": STORE_URL + "/admin"}}])
+        rows.append([mini_admin_button(english)])
     return {"inline_keyboard": rows}
 
 
@@ -342,8 +358,14 @@ def process_update(update):
     if message.get("chat", {}).get("type") != "private":
         return
     cid = message["chat"]["id"]
-    text = str(message.get("text", ""))
+    text = str(message.get("text", "")).strip()
     command = text.split(maxsplit=1)[0].split("@")[0] if text else ""
+    if command in ("/admin", "/myid") or (command == "/start" and text.split()[1:] == ["admin"]):
+        if message.get("from", {}).get("id") != cid:
+            return
+        if command == "/myid":
+            return telegram("sendMessage", chat_id=cid, text=f"Telegram ID: {cid}")
+        return open_mini_admin(cid)
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
             icon_panel(cid)
@@ -549,6 +571,8 @@ def main():
     telegram("setMyShortDescription", short_description="رمزون — إشعارات المخزون ورابط المتجر")
     telegram("setMyCommands", commands=[
         {"command": "start", "description": "المتجر والإشعارات | Store and notifications"},
+        {"command": "admin", "description": "لوحة التحكم | Administration"},
+        {"command": "myid", "description": "رقم حساب تيليجرام | Telegram ID"},
         {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
         {"command": "language", "description": "اللغة | Language"},
     ])
