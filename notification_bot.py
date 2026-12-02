@@ -7,6 +7,7 @@ import re
 import sqlite3
 import sys
 import threading
+import traceback
 import time
 import urllib.error
 import urllib.parse
@@ -24,6 +25,7 @@ STORE_URL = os.getenv("STOREFRONT_URL", "").rstrip("/")
 ADMIN_ID = int(os.getenv("NOTIFICATIONS_ADMIN_ID", "8386371522"))
 BOT_USERNAME = ""
 MINI_APP_READY = False
+POLLING_STATUS = {"last_success": 0, "last_error": None}
 MAX_BODY = 16000
 
 
@@ -999,7 +1001,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self.respond(200, {"status": "ok", "mode": "notifications", "bot": BOT_USERNAME, "mini_app": MINI_APP_READY})
+            return self.respond(200, {"status": "ok", "mode": "notifications", "bot": BOT_USERNAME, "mini_app": MINI_APP_READY, "polling": POLLING_STATUS})
         if self.path == "/internal/notifications" and self.authenticated():
             with db() as connection:
                 pending = connection.execute("SELECT count(*) FROM deliveries WHERE status='pending'").fetchone()[0]
@@ -1064,6 +1066,7 @@ def main():
     while True:
         try:
             updates = telegram("getUpdates", offset=offset, timeout=25, allowed_updates=["message", "callback_query"])
+            POLLING_STATUS["last_success"] = int(time.time())
             for update in updates:
                 try:
                     process_update(update)
@@ -1077,7 +1080,11 @@ def main():
                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(offset),)
                     )
         except Exception as error:
-            print("Notification polling retry:", type(error).__name__, flush=True)
+            frames = traceback.extract_tb(error.__traceback__)
+            POLLING_STATUS["last_error"] = {"type": type(error).__name__,
+                "code": getattr(error, "code", None),
+                "frames": [f"{Path(frame.filename).name}:{frame.lineno}:{frame.name}" for frame in frames[-4:]]}
+            print("Notification polling retry:", json.dumps(POLLING_STATUS["last_error"]), flush=True)
             time.sleep(3)
 
 
