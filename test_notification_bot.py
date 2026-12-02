@@ -165,6 +165,24 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(n.current_label("store", "en"), n.BUTTON_LABELS["store"][2])
         self.assertEqual(n.current_label("store", "ar"), n.BUTTON_LABELS["store"][1])
 
+    def test_owner_can_rename_store_from_a_plain_message_with_a_mixed_language_label(self):
+        cid = n.ADMIN_ID
+        chat = {"id": cid, "type": "private"}
+        update = {"id": "edit", "from": {"id": cid}, "message": {"chat": chat}, "data": "manage:labels:store"}
+        with patch.object(n, "telegram", return_value={"message_id": 55}) as send, \
+             patch("chatgpt_extension.translate_text") as translate:
+            n.process_update({"callback_query": update})
+            n.process_update({"message": {"chat": chat, "from": {"id": cid}, "text": "موقع Ai Digital الرسمي"}})
+            translate.return_value = "Open Ai Digital Website"
+            n.process_update({"message": {"chat": chat, "from": {"id": cid}, "text": "افتح موقع Ai Digital"}})
+            self.assertEqual(n.current_label("store", "ar"), "افتح موقع Ai Digital")
+            self.assertEqual(n.current_label("store", "en"), "Open Ai Digital Website")
+            self.assertEqual(translate.call_count, 1)
+            self.assertEqual(send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"],
+                             "https://store.example/")
+        self.assertIsNone(n.read_state("appearance-prompt"))
+        self.assertEqual(n.english_button_label("موقع Ai Digital"), "Ai Digital Website")
+
     def test_only_owner_can_edit_welcome_and_photo_is_sent_before_the_message(self):
         for cid in (11, n.ADMIN_ID):
             chat = {"id": cid, "type": "private"}

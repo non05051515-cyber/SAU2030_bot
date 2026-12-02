@@ -369,6 +369,8 @@ def handle_store_admin(callback, cid, value):
     if action == "admin":
         return admin_panel(cid)
     if action in ("stock", "product"):
+        if cid == ADMIN_ID:
+            write_state("appearance-prompt", None)
         module = telegram_stock_admin if action == "stock" else telegram_product_admin
         return module.action(sys.modules[__name__], cid, args)
     if action == "manage" and cid == ADMIN_ID and value != "manage:menu":
@@ -398,7 +400,7 @@ def update_menu_label(cid, message, text):
 
 
 BUTTON_LABELS = {
-    "store": ("🛍️", "افتح متجر رمزون", "Open Ramzoon"),
+    "store": ("🛍️", "موقع Ai Digital", "Ai Digital Website"),
     "enable": ("🔔", "تفعيل الإشعارات", "Enable notifications"),
     "disable": ("🔕", "إيقاف الإشعارات", "Stop notifications"),
     "language": ("🌐", "اللغة", "Language"),
@@ -449,7 +451,7 @@ def handle_appearance_action(cid, args):
     instruction = None
     if kind == "labels" and fields and fields[-1] in BUTTON_LABELS:
         fields = [fields[-1]]
-        instruction = "رد باسم الزر بالعربي، إلى 40 حرفًا. تُضاف ترجمته الإنجليزية تلقائيًا. أرسل /reset لاسترجاع الاسمين الأصليين."
+        instruction = "أرسل اسم الزر الجديد في المحادثة، إلى 40 حرفًا. تُضاف ترجمته الإنجليزية تلقائيًا. أرسل /reset لاسترجاع الاسمين الأصليين."
     elif kind == "welcome" and fields in (["ar"], ["en"]):
         instruction = "رد برسالة الترحيب الجديدة، إلى 2000 حرف. أرسل /reset لاسترجاع الرسالة الأصلية."
     elif kind == "photo" and not fields:
@@ -459,7 +461,7 @@ def handle_appearance_action(cid, args):
     if instruction:
         prompt = telegram("sendMessage", chat_id=cid, text=instruction + " أرسل /cancel للإلغاء.",
                           reply_markup={"force_reply": True})
-        write_state("appearance-prompt", {"id": prompt["message_id"], "key": ":".join(["appearance", kind, *fields]), "kind": kind})
+        write_state("appearance-prompt", {"id": prompt["message_id"], "key": ":".join(["appearance", kind, *fields]), "kind": kind, "opened_at": int(time.time())})
 
 
 def telegram_link(text):
@@ -486,7 +488,13 @@ def english_button_label(text):
         if key != "language":
             terms[arabic] = english
     terms["اللغة"] = "Language"
-    rendered = terms.get(text) or catalog_language.offline(text)
+    # Translate the storefront word locally while preserving a Latin-script brand.
+    website = re.fullmatch(r"(?:موقع|افتح موقع)\s+([A-Za-z][A-Za-z0-9 .&-]*)", text)
+    if website:
+        prefix = "Open " if text.startswith("افتح ") else ""
+        rendered = f"{prefix}{website[1].strip()} Website"
+    else:
+        rendered = terms.get(text) or catalog_language.offline(text)
     if not rendered:
         from chatgpt_extension import translate_text
 
@@ -517,10 +525,17 @@ def save_button_labels(key, text):
 
 def update_appearance(cid, message, text):
     prompt = read_state("appearance-prompt")
-    if not prompt or message.get("reply_to_message", {}).get("message_id") != prompt["id"]:
+    if not prompt:
+        return False
+    reply = message.get("reply_to_message")
+    kind = prompt["kind"]
+    if reply:
+        if reply.get("message_id") != prompt["id"]:
+            return False
+    elif (kind != "labels" or not text or (text.startswith("/") and text not in ("/cancel", "/reset"))
+          or int(time.time()) - prompt.get("opened_at", 0) > 900):
         return False
     key = prompt["key"]
-    kind = prompt["kind"]
     if text == "/cancel":
         write_state("appearance-prompt", None)
         appearance_panel(cid)
@@ -529,7 +544,7 @@ def update_appearance(cid, message, text):
     if kind == "labels":
         confirmation = save_button_labels(key, text)
         if not confirmation:
-            telegram("sendMessage", chat_id=cid, text="تعذرت ترجمة الاسم أو كان أطول من 40 حرفًا. رد على رسالة الإعداد باسم أقصر أو أعد المحاولة.")
+            telegram("sendMessage", chat_id=cid, text="تعذّر حفظ الاسم. أرسل اسمًا من 1 إلى 40 حرفًا في رسالة جديدة، أو أرسل /cancel للإلغاء.")
             return True
     elif text == "/reset":
         write_state(key, None)
@@ -547,7 +562,10 @@ def update_appearance(cid, message, text):
         write_state(key, value)
     write_state("appearance-prompt", None)
     telegram("sendMessage", chat_id=cid, text=confirmation)
-    appearance_panel(cid)
+    if kind == "labels" and key.rsplit(":", 1)[-1] == "store":
+        welcome(cid, include_photo=False)
+    else:
+        appearance_panel(cid)
     return True
 
 
@@ -670,6 +688,7 @@ def process_update(update):
             return
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
+            write_state("appearance-prompt", None)
             appearance_panel(cid)
             return
         if handle_icon_reply(message, cid):
