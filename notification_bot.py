@@ -3,6 +3,7 @@ import hmac
 import html
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -26,6 +27,37 @@ class TelegramError(Exception):
         super().__init__("Telegram request failed")
         self.code = code
         self.retry_after = retry_after
+
+
+def mini_admin_ids():
+    partners = os.getenv("TELEGRAM_CO_ADMIN_USER_IDS", "").split(",")
+    return {ADMIN_ID, *(int(value) for entry in partners
+                        if re.fullmatch(r"[1-9][0-9]{0,15}", value := entry.strip())
+                        and int(value) < 2**52)}
+
+
+def verified_mini_admin(init_data):
+    token = os.getenv("BOT_TOKEN", "")
+    if not token or not isinstance(init_data, str) or len(init_data) > 12000:
+        return False
+    try:
+        fields = urllib.parse.parse_qsl(init_data, strict_parsing=True, max_num_fields=32, errors="strict")
+        data = dict(fields)
+        if len(data) != len(fields):
+            return False
+        expected = data.pop("hash")
+        timestamp = int(data["auth_date"])
+        now = int(time.time())
+        if not re.fullmatch(r"[0-9a-f]{64}", expected) or not now - 3600 <= timestamp <= now + 60:
+            return False
+        check = "\n".join(f"{key}={value}" for key, value in sorted(data.items()))
+        secret = hmac.digest(b"WebAppData", token.encode(), "sha256")
+        if not hmac.compare_digest(hmac.digest(secret, check.encode(), "sha256").hex(), expected):
+            return False
+        user = json.loads(data["user"])
+        return isinstance(user, dict) and type(user.get("id")) is int and user["id"] in mini_admin_ids()
+    except (KeyError, ValueError):
+        return False
 
 
 def telegram(method, **params):
@@ -261,7 +293,9 @@ def keyboard(cid, custom_icons=True):
     if cid == ADMIN_ID:
         rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
                       "callback_data": BOT_ICON_PREFIX + "open"}])
-        rows.append([{"text": "⚙️ Store administration" if english else "⚙️ لوحة تحكم المتجر", "url": STORE_URL + "/admin"}])
+    if cid in mini_admin_ids():
+        rows.append([{"text": "⚙️ Store administration" if english else "⚙️ لوحة تحكم المتجر",
+                      "web_app": {"url": STORE_URL + "/admin"}}])
     return {"inline_keyboard": rows}
 
 
@@ -475,7 +509,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(404, {"error": "not_found"})
 
     def do_POST(self):
-        if self.path != "/stock-notifications":
+        if self.path not in ("/stock-notifications", "/internal/telegram-admin"):
             return self.respond(404, {"error": "not_found"})
         if not self.authenticated():
             return self.respond(401, {"error": "unauthorized"})
@@ -483,7 +517,11 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_BODY:
                 return self.respond(413, {"error": "invalid_length"})
-            data = validate_event(json.loads(self.rfile.read(length)))
+            data = json.loads(self.rfile.read(length))
+            if self.path == "/internal/telegram-admin":
+                allowed = isinstance(data, dict) and verified_mini_admin(data.get("init_data"))
+                return self.respond(200 if allowed else 403, {"authorized": allowed})
+            data = validate_event(data)
             if self.headers.get("X-Notification-Dry-Run") == "1":
                 return self.respond(200, {"validated": True})
             queue_event(data)

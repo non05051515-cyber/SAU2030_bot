@@ -1,6 +1,9 @@
+import hmac
 import json
 import sqlite3
 import tempfile
+import time
+import urllib.parse
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -72,6 +75,31 @@ class NotificationTests(unittest.TestCase):
         self.assertIn("&lt;test&gt;", card["text"])
         with self.assertRaises(ValueError):
             n.validate_event({**self.event, "stock": 1})
+
+    def test_admin_button_launches_telegram_for_owner_and_allowed_partner(self):
+        with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "11,not-a-user"}):
+            for cid in (n.ADMIN_ID, 11):
+                self.assertEqual(n.keyboard(cid)["inline_keyboard"][-1][0]["web_app"]["url"],
+                                 "https://store.example/admin")
+            self.assertFalse(any(button.get("web_app", {}).get("url", "").endswith("/admin")
+                                 for row in n.keyboard(12)["inline_keyboard"] for button in row))
+
+    def test_mini_admin_requires_fresh_signed_telegram_data_and_admin_id(self):
+        def signed_query(cid, timestamp):
+            data = {"user": json.dumps({"id": cid}), "auth_date": str(timestamp), "query_id": "test-query"}
+            check = "\n".join(f"{key}={value}" for key, value in sorted(data.items()))
+            secret = hmac.digest(b"WebAppData", b"fake-bot-token", "sha256")
+            return urllib.parse.urlencode({**data, "hash": hmac.digest(secret, check.encode(), "sha256").hex()})
+
+        now = int(time.time())
+        with patch.dict(n.os.environ, {"BOT_TOKEN": "fake-bot-token", "TELEGRAM_CO_ADMIN_USER_IDS": "11"}):
+            owner = signed_query(n.ADMIN_ID, now)
+            self.assertTrue(n.verified_mini_admin(owner))
+            self.assertTrue(n.verified_mini_admin(signed_query(11, now)))
+            self.assertFalse(n.verified_mini_admin(signed_query(12, now)))
+            self.assertFalse(n.verified_mini_admin(signed_query(n.ADMIN_ID, now - 3601)))
+            self.assertFalse(n.verified_mini_admin(owner + "&user=invalid"))
+            self.assertFalse(n.verified_mini_admin(owner.replace("test-query", "altered-query")))
 
     def test_old_checkout_callback_redirects_to_store(self):
         with patch.object(n, "telegram") as send:
