@@ -97,6 +97,53 @@ class NotificationTests(unittest.TestCase):
             self.assertEqual(n.read_state("store-menu-label"), "متجر Ai Digital")
             self.assertIsNone(n.read_state("store-menu-prompt"))
 
+    def test_bot_appearance_adds_channel_and_edits_a_localized_button(self):
+        chat = {"id": n.ADMIN_ID, "type": "private"}
+        with patch.object(n, "telegram", return_value={"message_id": 55}):
+            for action, value in (("labels:ar:channel", "جديد المتجر"), ("links:channel", "@fixture_channel")):
+                n.process_update({"callback_query": {"id": "edit", "from": {"id": n.ADMIN_ID},
+                    "message": {"chat": chat}, "data": "manage:" + action}})
+                n.process_update({"message": {"chat": chat, "from": {"id": n.ADMIN_ID},
+                    "reply_to_message": {"message_id": 55}, "text": value}})
+        arabic = [item for row in n.keyboard(12)["inline_keyboard"] for item in row if "url" in item]
+        english = [item for row in n.keyboard(11)["inline_keyboard"] for item in row if "url" in item]
+        self.assertEqual(arabic, [{"text": "📢 جديد المتجر", "url": "https://t.me/fixture_channel"}])
+        self.assertEqual(english[0]["text"], "📢 Store channel")
+        self.assertIsNone(n.telegram_link("https://t.me.invalid/example"))
+
+    def test_only_owner_can_edit_welcome_and_photo_is_sent_before_the_message(self):
+        for cid in (11, n.ADMIN_ID):
+            chat = {"id": cid, "type": "private"}
+            with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "11"}), \
+                 patch.object(n, "telegram", return_value={"message_id": 55}):
+                for action, content in (("welcome:ar", {"text": "أهلًا بك في Ai Digital"}),
+                                        ("photo", {"photo": [{"file_id": "fixture-photo"}]})):
+                    n.process_update({"callback_query": {"id": "edit", "from": {"id": cid},
+                        "message": {"chat": chat}, "data": "manage:" + action}})
+                    n.process_update({"message": {"chat": chat, "from": {"id": cid},
+                        "reply_to_message": {"message_id": 55}, **content}})
+            self.assertEqual(n.read_state("appearance:photo"), "fixture-photo" if cid == n.ADMIN_ID else None)
+        with patch.object(n, "telegram") as send:
+            n.welcome(12)
+            self.assertEqual([call.args[0] for call in send.call_args_list], ["sendPhoto", "sendMessage"])
+            self.assertEqual(send.call_args_list[0].kwargs["photo"], "fixture-photo")
+            self.assertIn("أهلًا بك في Ai Digital", send.call_args.kwargs["text"])
+        with patch.object(n, "telegram") as send:
+            n.welcome(12, include_photo=False)
+            send.assert_called_once()
+
+    def test_animated_channel_icon_is_preserved_and_has_a_plain_fallback(self):
+        n.write_state("appearance:links:channel", "https://t.me/fixture_channel")
+        with n.db() as connection:
+            connection.execute("INSERT INTO bot_state VALUES ('bot-icons:channel','1234')")
+        first = [item for row in n.keyboard(12)["inline_keyboard"] for item in row if "url" in item]
+        self.assertEqual(first[0]["icon_custom_emoji_id"], "1234")
+        self.assertEqual(first[0]["text"], "قناة المتجر")
+        with patch.object(n, "telegram", side_effect=[n.TelegramError(400), None]) as send:
+            n.welcome(12)
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            self.assertIn([{"text": "📢 قناة المتجر", "url": "https://t.me/fixture_channel"}], rows)
+
     def test_stock_outbox_retry_does_not_create_a_second_delivery(self):
         result = (200, {"events": [self.event]})
         with patch.object(n, "store_request", side_effect=[result, (503, {}), result, (200, {"ok": True})]):
