@@ -14,6 +14,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import catalog_language
 import telegram_product_admin
 import telegram_stock_admin
 
@@ -148,7 +149,7 @@ def setup():
                 continue
             if cid <= 0:
                 continue
-            language = "en" if languages.get(str(cid)) == "en" else "ar"
+            language = "ar" if languages.get(str(cid)) == "ar" else "en"
             connection.execute(
                 "INSERT OR IGNORE INTO subscribers(cid,language,enabled) VALUES (?,?,?)",
                 (cid, language, int(bool(preferences.get(cid, 1)))),
@@ -163,7 +164,7 @@ def preference(cid):
         row = connection.execute(
             "SELECT language,enabled FROM subscribers WHERE cid=?", (cid,)
         ).fetchone()
-    return (row["language"], bool(row["enabled"])) if row else ("ar", False)
+    return (row["language"], bool(row["enabled"])) if row else ("en", False)
 
 
 def subscribe(cid, enabled, language=None):
@@ -392,7 +393,7 @@ BUTTON_LABELS = {
     "store": ("🛍️", "افتح متجر رمزون", "Open Ramzoon"),
     "enable": ("🔔", "تفعيل الإشعارات", "Enable notifications"),
     "disable": ("🔕", "إيقاف الإشعارات", "Stop notifications"),
-    "language": ("🌐", "English", "العربية"),
+    "language": ("🌐", "اللغة", "Language"),
     "channel": ("📢", "قناة المتجر", "Store channel"),
     "group": ("👥", "مجموعة المتجر", "Store group"),
     "settings": ("🎛️", "لوحة البوت", "Bot settings"),
@@ -421,15 +422,14 @@ def handle_appearance_action(cid, args):
         return appearance_panel(cid)
     if kind == "preview":
         return welcome(cid)
-    if kind in ("labels", "welcome") and not fields:
+    if kind == "welcome" and not fields:
         return send_menu(cid, "اختر نسخة اللغة التي تبي تعدلها.", [
             [button("العربية", callback_data=f"manage:{kind}:ar"),
              button("English", callback_data=f"manage:{kind}:en")], back,
         ])
-    if kind == "labels" and len(fields) == 1 and fields[0] in ("ar", "en"):
-        locale = fields[0]
-        return send_menu(cid, "اختر الزر الذي تبي تغيّر اسمه.", [
-            [button(current_label(key, locale), callback_data=f"manage:labels:{locale}:{key}")]
+    if kind == "labels" and (not fields or fields in (["ar"], ["en"])):
+        return send_menu(cid, "اختر الزر، ثم اكتب اسمه بالعربي. البوت يترجمه للإنجليزية تلقائيًا.", [
+            [button(current_label(key, "ar"), callback_data=f"manage:labels:{key}")]
             for key in BUTTON_LABELS
         ] + [back])
     if kind == "links" and not fields:
@@ -439,8 +439,9 @@ def handle_appearance_action(cid, args):
         ])
 
     instruction = None
-    if kind == "labels" and len(fields) == 2 and fields[0] in ("ar", "en") and fields[1] in BUTTON_LABELS:
-        instruction = "رد باسم الزر الجديد، إلى 40 حرفًا في سطر واحد. أرسل /reset لاسترجاع الاسم الأصلي."
+    if kind == "labels" and fields and fields[-1] in BUTTON_LABELS:
+        fields = [fields[-1]]
+        instruction = "رد باسم الزر بالعربي، إلى 40 حرفًا. تُضاف ترجمته الإنجليزية تلقائيًا. أرسل /reset لاسترجاع الاسمين الأصليين."
     elif kind == "welcome" and fields in (["ar"], ["en"]):
         instruction = "رد برسالة الترحيب الجديدة، إلى 2000 حرف. أرسل /reset لاسترجاع الرسالة الأصلية."
     elif kind == "photo" and not fields:
@@ -460,6 +461,52 @@ def telegram_link(text):
     return None
 
 
+def english_button_label(text):
+    # Keep short, common store labels available even if the translation service is down.
+    terms = {
+        "افتح المتجر": "Open store",
+        "فتح المتجر": "Open store",
+        "جديد المتجر": "What's new",
+        "جديد القناة": "Channel updates",
+        "قناتنا": "Our channel",
+        "مجموعتنا": "Our group",
+        "متجرنا": "Our store",
+        "تسوق الآن": "Shop now",
+        "الدعم": "Support",
+    }
+    for key, (_, arabic, english) in BUTTON_LABELS.items():
+        if key != "language":
+            terms[arabic] = english
+    terms["اللغة"] = "Language"
+    rendered = terms.get(text) or catalog_language.offline(text)
+    if not rendered:
+        from chatgpt_extension import translate_text
+
+        rendered = translate_text(text, "en", timeout=8).strip()
+    if (1 <= len(rendered) <= 40 and rendered.isprintable()
+            and not catalog_language.ARABIC.search(rendered)
+            and re.search(r"[A-Za-z]", rendered)):
+        return rendered
+    return None
+
+
+def save_button_labels(key, text):
+    key = key.rsplit(":", 1)[-1]
+    if text == "/reset":
+        with db() as connection:
+            connection.execute("DELETE FROM bot_state WHERE key IN (?,?,?)", (
+                f"appearance:labels:{key}", f"appearance:labels:ar:{key}", f"appearance:labels:en:{key}",
+            ))
+        return "تم استرجاع الاسمين الأصليين ✅"
+    if not 1 <= len(text) <= 40 or not text.isprintable():
+        return None
+    english = english_button_label(text)
+    if not english:
+        return None
+    write_state(f"appearance:labels:{key}", {"ar": text, "en": english})
+    return f"تم حفظ اسم الزر ✅\nالعربي: {text}\nEnglish: {english}"
+
+
 def update_appearance(cid, message, text):
     prompt = read_state("appearance-prompt")
     if not prompt or message.get("reply_to_message", {}).get("message_id") != prompt["id"]:
@@ -470,13 +517,17 @@ def update_appearance(cid, message, text):
         write_state("appearance-prompt", None)
         appearance_panel(cid)
         return True
-    if text == "/reset":
+    confirmation = "تم الحفظ ✅"
+    if kind == "labels":
+        confirmation = save_button_labels(key, text)
+        if not confirmation:
+            telegram("sendMessage", chat_id=cid, text="تعذرت ترجمة الاسم أو كان أطول من 40 حرفًا. رد على رسالة الإعداد باسم أقصر أو أعد المحاولة.")
+            return True
+    elif text == "/reset":
         write_state(key, None)
     else:
         value = None
-        if kind == "labels" and 1 <= len(text) <= 40 and text.isprintable():
-            value = text
-        elif kind == "welcome" and 1 <= len(text) <= 2000:
+        if kind == "welcome" and 1 <= len(text) <= 2000:
             value = text
         elif kind == "links":
             value = telegram_link(text)
@@ -487,13 +538,15 @@ def update_appearance(cid, message, text):
             return True
         write_state(key, value)
     write_state("appearance-prompt", None)
-    telegram("sendMessage", chat_id=cid, text="تم الحفظ ✅")
+    telegram("sendMessage", chat_id=cid, text=confirmation)
     appearance_panel(cid)
     return True
 
 
 def current_label(key, language):
-    return read_state(f"appearance:labels:{language}:{key}") or BUTTON_LABELS[key][2 if language == "en" else 1]
+    labels = read_state(f"appearance:labels:{key}") or {}
+    return (labels.get(language) or read_state(f"appearance:labels:{language}:{key}")
+            or BUTTON_LABELS[key][2 if language == "en" else 1])
 
 
 def appearance_button(key, language, icons, **options):
@@ -556,6 +609,13 @@ def welcome(cid, include_photo=True):
         telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid, custom_icons=False))
 
 
+def choose_language(cid):
+    return send_menu(cid, "Choose your language · اختر لغتك", [
+        [button("English", callback_data="notifications:language:en"),
+         button("العربية", callback_data="notifications:language:ar")],
+    ])
+
+
 def process_update(update):
     callback = update.get("callback_query")
     if callback:
@@ -568,13 +628,16 @@ def process_update(update):
         if value.startswith(BOT_ICON_PREFIX):
             handle_icon_callback(callback, cid, value)
             return
-        language, enabled = preference(cid)
+        _, enabled = preference(cid)
         if value in ("notifications:off", "ads:stop"):
             subscribe(cid, False)
         elif value == "notifications:on":
             subscribe(cid, True)
         elif value == "notifications:language":
-            subscribe(cid, enabled, "ar" if language == "en" else "en")
+            telegram("answerCallbackQuery", callback_query_id=callback["id"])
+            return choose_language(cid)
+        elif value in ("notifications:language:en", "notifications:language:ar"):
+            subscribe(cid, enabled, value.rsplit(":", 1)[-1])
         telegram("answerCallbackQuery", callback_query_id=callback["id"])
         welcome(cid, include_photo=False)
         return
@@ -604,13 +667,11 @@ def process_update(update):
         if handle_icon_reply(message, cid):
             return
     if command == "/start":
-        language = message.get("from", {}).get("language_code", "ar")
-        subscribe(cid, True, "en" if language.startswith("en") else "ar")
+        subscribe(cid, True)
     elif command == "/stop":
         subscribe(cid, False)
     elif command == "/language":
-        language, enabled = preference(cid)
-        subscribe(cid, enabled, "ar" if language == "en" else "en")
+        return choose_language(cid)
     welcome(cid, include_photo=command == "/start")
 
 
@@ -902,7 +963,7 @@ def main():
         raise RuntimeError("Notification mode is restricted to SAU2030_bot")
     telegram("deleteWebhook", drop_pending_updates=False)
     # The Telegram profile already exists. Restarting only needs to reconcile the menu.
-    label = read_state("store-menu-label") or "🛍️ افتح متجر رمزون"
+    label = read_state("store-menu-label") or "🛍️ Open store"
     menu = telegram("getChatMenuButton")
     if (menu.get("type") != "web_app" or menu.get("text") != label
             or menu.get("web_app", {}).get("url") != store_link()):
