@@ -19,7 +19,8 @@ class NotificationTests(unittest.TestCase):
             patch.object(n, "DATA", self.root),
             patch.object(n, "DATABASE", self.root / "notifications.sqlite3"),
             patch.object(n, "STORE_URL", "https://store.example"),
-            patch.dict(n.os.environ, {"STORE_STATE_PATH": str(self.root / "storefront.sqlite3")}),
+            patch.dict(n.os.environ, {"STORE_STATE_PATH": str(self.root / "storefront.sqlite3"),
+                                      "BOT_TOKEN": "", "STOCK_NOTIFICATIONS_SECRET": ""}),
         ]
         for item in self.patches:
             item.start()
@@ -101,6 +102,18 @@ class NotificationTests(unittest.TestCase):
             self.assertFalse(n.verified_mini_admin(signed_query(n.ADMIN_ID, now - 3601)))
             self.assertFalse(n.verified_mini_admin(owner + "&user=invalid"))
             self.assertFalse(n.verified_mini_admin(owner.replace("test-query", "altered-query")))
+
+    def test_admin_launch_identifies_the_bot_and_the_authorized_account(self):
+        secret = "fixture-secret-for-launch-check"
+        with patch.dict(n.os.environ, {"BOT_TOKEN": "333:fake-token", "STOCK_NOTIFICATIONS_SECRET": secret}), \
+             patch.object(n.time, "time", return_value=1700000000), patch.object(n, "telegram") as send:
+            n.open_mini_admin(n.ADMIN_ID)
+            url = send.call_args.kwargs["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"]
+            grant = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["tg_admin"][0]
+            payload = f"333.{n.ADMIN_ID}.1700000000"
+            signature = hmac.digest(secret.encode(), f"telegram-admin-launch:v1:{payload}".encode(), "sha256").hex()
+            self.assertEqual(grant, f"{payload}.{signature}")
+            self.assertNotIn("fake-token", url)
 
     def test_admin_entry_handles_private_commands_and_site_deep_link(self):
         with patch.object(n, "telegram") as send:

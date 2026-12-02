@@ -272,9 +272,15 @@ def handle_icon_reply(message, cid):
     return False
 
 
-def mini_admin_button(english):
-    return {"text": "⚙️ Administration" if english else "⚙️ لوحة التحكم",
-            "web_app": {"url": STORE_URL + "/admin"}}
+def mini_admin_button(cid, english):
+    url = STORE_URL + "/admin"
+    bot_id = os.getenv("BOT_TOKEN", "").partition(":")[0]
+    secret = os.getenv("STOCK_NOTIFICATIONS_SECRET", "")
+    if bot_id.isascii() and bot_id.isdecimal() and len(secret) >= 24:
+        context = f"{bot_id}.{cid}.{int(time.time())}"
+        signature = hmac.digest(secret.encode(), f"telegram-admin-launch:v1:{context}".encode(), "sha256").hex()
+        url += f"?tg_admin={context}.{signature}"
+    return {"text": "⚙️ Administration" if english else "⚙️ لوحة التحكم", "web_app": {"url": url}}
 
 
 def open_mini_admin(cid):
@@ -286,7 +292,7 @@ def open_mini_admin(cid):
     text = ("Open the panel with your Telegram account." if english
             else "اضغط الزر لفتح لوحة التحكم بحساب تيليجرام الحالي.")
     return telegram("sendMessage", chat_id=cid, text=text,
-                    reply_markup={"inline_keyboard": [[mini_admin_button(english)]]})
+                    reply_markup={"inline_keyboard": [[mini_admin_button(cid, english)]]})
 
 
 def keyboard(cid, custom_icons=True):
@@ -311,7 +317,7 @@ def keyboard(cid, custom_icons=True):
         rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
                       "callback_data": BOT_ICON_PREFIX + "open"}])
     if cid in mini_admin_ids():
-        rows.append([mini_admin_button(english)])
+        rows.append([mini_admin_button(cid, english)])
     return {"inline_keyboard": rows}
 
 
