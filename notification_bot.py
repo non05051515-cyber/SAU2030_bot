@@ -14,10 +14,12 @@ import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
+import balance_checkout
 import offer_campaigns
 
 
@@ -68,7 +70,11 @@ OWNER_PRODUCTS = {
                              OWNER_PRODUCT_PREFIX + "canva-3y", "canva", 12, "Canva Edu Pro 3Y"),
 }
 OWNER_PREFIX = "owner:"
-CONFIRM_ORDER = "ramzoon:order:"
+CONFIRM_ORDER = "ramzoon:order:"  # Older messages reopen the product instead of placing an order.
+OWNER_PRODUCT_IDS = {
+    "apple": "gpt", "go": "gpt-go", "canva-admin": "canva-edu-admin",
+    "canva-1y": "canva-edu-1y", "canva-3y": "canva-edu-3y",
+}
 SUPPORT_URL = "https://t.me/m7mmd2030_1"
 EXTERNAL_PAYMENT_PAGE = "https://ai-digital-payments.velvetyguppy1.chatgpt.site/"
 EXTERNAL_PAYMENT_MENU = "ramzoon:external-payments"
@@ -121,10 +127,11 @@ CUSTOMER_BUTTONS = {
 
 
 class TelegramError(Exception):
-    def __init__(self, code, retry_after=0):
+    def __init__(self, code, retry_after=0, *, not_modified=False):
         super().__init__("Telegram request failed")
         self.code = code
         self.retry_after = retry_after
+        self.not_modified = not_modified
 
 
 def telegram(method, **params):
@@ -167,6 +174,7 @@ def telegram(method, **params):
         raise TelegramError(
             body.get("error_code", 0),
             body.get("parameters", {}).get("retry_after", 0),
+            not_modified=body.get("error_code") == 400 and "message is not modified" in body.get("description", "").lower(),
         )
     return body.get("result")
 
@@ -285,6 +293,7 @@ def setup():
             "INSERT OR IGNORE INTO receipt_admin_alerts(receipt_id,admin_id,status,retry_at) "
             "SELECT id,?,alert_status,retry_at FROM external_receipts", (ADMIN_ID,),
         )
+        balance_checkout.setup(connection)
         offer_campaigns.setup(connection)
         # Replace previously configured IDs once without changing which labels
         # already omit a text emoji. Subsequent owner edits remain supported.
@@ -617,8 +626,8 @@ def owner_stock(product):
 
 def stock_line(language, quantity):
     if not quantity:
-        return localized(language, "🔴 نفدت الكمية", "🔴 Out of stock")
-    return localized(language, f"🟢 الكمية {quantity}", f"🟢 Stock {quantity}")
+        return localized(language, "غير متوفر 🔴", "Out of stock 🔴")
+    return localized(language, f"متوفر 🟢 · الكمية {quantity}", f"In stock 🟢 · Stock {quantity}")
 
 
 def pending_topup_count(connection):
@@ -970,7 +979,7 @@ def owner_catalog_action(cid, value):
                          [[button("إدارة المنتجات والتصنيفات", web_app={"url": STORE_URL + "/admin"}, style="success")],
                           [button("↩️ الأقسام", callback_data="owner:manage-products")], back])
     if page == "orders":
-        send_menu(cid, "حالات الطلب: بانتظار الدفع، ثم مدفوع، ثم تم التنفيذ بعد تسليم كل وحدات الطلب. منتجات البوت المعروضة هنا ما فيها تسليم تلقائي مربوط حاليًا.", [
+        send_menu(cid, "يظهر الطلب «مدفوع» بعد الخصم من الرصيد، ويصبح «تم التسليم» بعد إرسال بيانات المنتج للعميل.", [
             [button("صور التحويلات", callback_data="owner:receipts")],
             [button("إدارة طلبات الميني آب", web_app={"url": STORE_URL + "/admin"})], back,
         ])
@@ -1067,6 +1076,14 @@ def handle_owner_edit_reply(cid, message, text):
     if not valid:
         send_menu(cid, "الإدخال غير صالح. رد على رسالة الطلب الأصلية بالقيمة الصحيحة.", [])
         return True
+    if setting == "stock":
+        status, _ = store_request("/internal/inventory", {
+            "operation": "set_stock", "admin_id": str(cid),
+            "product_id": OWNER_PRODUCT_IDS[key.split(":", 1)[1]], "stock": int(text),
+        })
+        if status != 200:
+            send_menu(cid, "تعذر حفظ الكمية في المتجر. رد على الرسالة الأصلية للمحاولة مرة ثانية.", [])
+            return True
     with db() as connection:
         if reset:
             connection.execute("DELETE FROM bot_state WHERE key=?", (OWNER_PREFIX + key,))
@@ -1370,6 +1387,8 @@ def owner_wallet_credit(cid, action, args):
     with db() as connection:
         connection.execute("UPDATE receipt_wallet_credits SET phase='credited' WHERE receipt_id=? AND cents=?",
                            (receipt_id, cents))
+        balance_checkout.queue_topup(connection, receipt_id, receipt["cid"], result["balance_cents"])
+    balance_checkout.send_topup_alert(sys.modules[__name__], receipt_id)
     text = f"تمت إضافة {usd_amount(cents)} لمحفظة العميل. الرصيد الآن {usd_amount(result['balance_cents'])}."
     return send_menu(cid, text, [[topup_requests_button()]])
 
@@ -1435,7 +1454,7 @@ def keyboard(cid):
     coupon = button(localized(language, "كود خصم", "Discount code"),
                     callback_data=COUPON_MENU, style="danger")
     order_guide = button(localized(language, "طريقة الطلب", "How to order"), callback_data=ORDER_GUIDE)
-    orders = button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")}, style="primary")
+    orders = button(localized(language, "طلباتي", "My orders"), callback_data="ramzoon:my-orders", style="primary")
     topup = button(localized(language, "شحن الرصيد", "Top up"),
                    callback_data=EXTERNAL_PAYMENT_MENU, style="success")
     support = button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)
@@ -1506,7 +1525,11 @@ def store_request(path, body=None):
         with urllib.request.urlopen(request, timeout=8) as response:
             return response.status, json.load(response)
     except urllib.error.HTTPError as error:
-        return error.code, {}
+        try:
+            result = json.load(error)
+            return error.code, result if isinstance(result, dict) else {}
+        except (OSError, ValueError):
+            return error.code, {}
     except (OSError, ValueError):
         return 503, {}
 
@@ -1523,34 +1546,23 @@ def category_rows(language, key, catalog):
     return rows
 
 
-def owner_product_rows(category, language):
-    icons = bot_icons()
-    rows = []
-    for key in owner_products_in(category):
-        product = OWNER_PRODUCTS[key]
-        title = product_title(key, language, shortened=True)
-        item = button(f"{title} · {product.price}", callback_data=product.action,
-                      style="success" if owner_stock(key) else "danger")
-        apply_button_icon(item, key, icons)
-        rows.append([item])
-    return rows
-
-
 def catalog_product_rows(language, key, catalog):
     rows = []
     for pid, product in catalog.get("products", {}).items():
         if product.get("category") != key:
             continue
-        name = product.get("name", [pid, pid])
-        title = name[1 if language == "en" else 0] if isinstance(name, list) and len(name) >= 2 else str(name)
-        stock = product.get("stock", 0)
-        rows.append([button(f"{title[:42]} · ${product.get('price', 0)}",
-                            callback_data="ramzoon:catalog-item:" + inventory_product_token(pid),
-                            style="success" if stock and not product.get("stock_pending") else "danger")])
+        owner_key = next((item for item, product_id in OWNER_PRODUCT_IDS.items() if product_id == pid), None)
+        title = (product_title(owner_key, language, shortened=True) if owner_key else product["name"][language == "en"])
+        callback = OWNER_PRODUCTS[owner_key].action if owner_key else balance_checkout.ITEM + inventory_product_token(pid)
+        item = button(f"{title[:42]} · ${Decimal(str(product['price'])):.2f}", callback_data=callback,
+                      style="success" if product.get("checkout_stock", 0) > 0 else "danger")
+        if owner_key:
+            apply_button_icon(item, owner_key, bot_icons())
+        rows.append([item])
     return rows
 
 
-def show_catalog_product(cid, language, token):
+def show_catalog_product(cid, language, token, *, return_from_topup=False):
     status, catalog = store_request("/api/catalog")
     if status != 200:
         return send_menu(cid, localized(language, "تعذر تحميل المنتج الآن.", "Product is currently unavailable."),
@@ -1558,64 +1570,58 @@ def show_catalog_product(cid, language, token):
     for pid, product in catalog.get("products", {}).items():
         if inventory_product_token(pid) != token:
             continue
-        index = 1 if language == "en" else 0
-        name = product.get("name", [pid, pid])
-        desc = product.get("desc", ["", ""])
-        title = name[index] if isinstance(name, list) and len(name) >= 2 else str(name)
-        description = desc[index] if isinstance(desc, list) and len(desc) >= 2 else str(desc)
-        text = f"{title}\n\n{description[:2500]}\n\n${product.get('price', 0)} · " + stock_line(language, product.get("stock", 0))
-        rows = [[button(localized(language, "فتح Mini App للشراء", "Open Mini App to buy"),
-                        web_app={"url": store_link(pid)}, style="primary")],
-                [button(localized(language, "الدعم", "Support"), url=SUPPORT_URL)],
-                [button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=CATEGORY_PREFIX + product["category"])]]
-        if product.get("stock", 0) > 0 and not product.get("stock_pending"):
-            rows.insert(0, [button(localized(language, "🛒 شراء الآن عبر الدعم", "🛒 Buy via support"), url=SUPPORT_URL, style="success")])
+        index = language == "en"
+        owner_key = next((key for key, product_id in OWNER_PRODUCT_IDS.items() if product_id == pid), None)
+        title = product_title(owner_key, language) if owner_key else product["name"][index]
+        description = (owner_setting(f"desc:{language}:{owner_key}") if owner_key else "") or product["desc"][index]
+        quantity = product.get("checkout_stock", 0)
+        price = f"${Decimal(str(product['price'])):.2f}"
+        balance_line = ""
+        if return_from_topup:
+            code, fresh = balance_checkout.request(sys.modules[__name__], "inspect", cid, product_id=pid)
+            if code == 200:
+                price, quantity = usd_amount(fresh["price_cents"]), fresh["stock"]
+                balance = usd_amount(fresh["balance_cents"])
+                balance_line = localized(language, f"\nرصيدك الحالي: {balance}", f"\nCurrent balance: {balance}")
+            else:
+                return send_menu(cid, localized(language, "تعذر تحديث المنتج والرصيد. أعد المحاولة.",
+                                                "Could not refresh the product and balance. Try again."),
+                                 [[balance_checkout.back_button(sys.modules[__name__], language, token)]])
+        text = f"{title}\n\n{description[:2500]}\n\n{price} · {stock_line(language, quantity)}{balance_line}"
+        category = product["category"]
+        rows = []
+        if quantity > 0:
+            rows.append([balance_checkout.buy_button(sys.modules[__name__], language, token)])
+        rows.append([button(localized(language, "فتح في الميني آب", "Open in Mini App"),
+                            web_app={"url": store_link(pid)}, style="primary"),
+                     button(localized(language, "↩️ رجوع", "↩️ Back"),
+                            callback_data=CHATGPT_CATEGORY if category == "gpt" else CATEGORY_PREFIX + category)])
         return send_menu(cid, text, rows)
     return welcome(cid)
 
 
 def show_category(cid, language, key):
-    if key == "chatgpt":
-        return show_telegram_apple_pay(cid, language, show_products=True)
     for category, ar, en in FOX_CATEGORIES:
         if category != key:
             continue
         title = category_title(key, ar, en, language)
-        if owner_products_in(key):
-            rows = owner_product_rows(key, language)
-            rows.append([
-                button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home"),
-                button(localized(language, "عرض القسم في الميني آب", "View category in Mini App"),
-                       web_app={"url": store_link(category=key)}, style="primary"),
-            ])
-            return send_menu(cid, title, rows)
+        catalog_key = "gpt" if key == "chatgpt" else key
         status, catalog = store_request("/api/catalog")
+        rows = catalog_product_rows(language, catalog_key, catalog) if status == 200 else []
         if status != 200:
             title += "\n\n" + localized(language, "تعذر تحميل المنتجات الآن.", "Products are currently unavailable.")
-        elif not any(product.get("category") == key for product in catalog.get("products", {}).values()):
+        elif not rows:
             title += "\n\n" + localized(language, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
-        return send_menu(cid, title, catalog_product_rows(language, key, catalog) + category_rows(language, key, catalog))
+        navigation = category_rows(language, catalog_key, catalog if status == 200 else {})
+        navigation[-1][-1]["callback_data"] = REFRESH_CATEGORY_PREFIX + key
+        return send_menu(cid, title, rows + navigation)
     return welcome(cid)
 
 
 def show_telegram_apple_pay(cid, language, *, show_products=False):
-    quantity = owner_stock("apple")
-    status = stock_line(language, quantity) if quantity else localized(language, "🔴 الكمية 0", "🔴 Stock 0")
-    terms = localized(language, "شهر واحد · ضمان 29 يومًا", "1 month · 29-day warranty")
-    rows = owner_product_rows("chatgpt", language) if show_products else []
-    back_target = "ramzoon:home" if show_products else CHATGPT_CATEGORY
-    rows.append([
-        button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=back_target),
-        button(localized(language, "فتح في الميني آب", "Open in Mini App"),
-               web_app={"url": store_link(APPLE_PAY_PRODUCT)}, style="primary"),
-    ])
-    text = f"{product_title('apple', language)}\n{TELEGRAM_APPLE_PAY_PRICE} · {status}\n{terms}"
-    if not show_products and quantity > 0:
-        rows.insert(0, [button(localized(language, "🛒 شراء الآن عبر الدعم", "🛒 Buy via support"), url=SUPPORT_URL, style="success")])
-    description = owner_setting(f"desc:{language}:apple")
-    if description:
-        text += "\n\n" + description
-    return send_menu(cid, text, rows)
+    if show_products:
+        return show_category(cid, language, "chatgpt")
+    return show_apple_pay(cid, language)
 
 
 def show_chatgpt_go(cid, language):
@@ -1623,63 +1629,44 @@ def show_chatgpt_go(cid, language):
 
 
 def show_owner_product(cid, language, key):
-    product = OWNER_PRODUCTS[key]
-    text = f"{product_title(key, language)}\n{product.price} · {stock_line(language, owner_stock(key))}"
-    description = owner_setting(f"desc:{language}:{key}")
-    if description:
-        text += "\n\n" + description
-    category_action = CHATGPT_CATEGORY if product.category == "chatgpt" else CATEGORY_PREFIX + product.category
-    back = button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data=category_action)
-    return send_menu(cid, text, ([[button(localized(language, "🛒 شراء الآن عبر الدعم", "🛒 Buy via support"), url=SUPPORT_URL, style="success")]] if owner_stock(key) > 0 else []) + [[back]])
+    pid = OWNER_PRODUCT_IDS.get(key)
+    if pid:
+        return show_catalog_product(cid, language, inventory_product_token(pid))
 
 
 def show_apple_pay(cid, language):
-    status, catalog = store_request("/api/catalog")
-    product = catalog.get("products", {}).get(APPLE_PAY_PRODUCT) if status == 200 else None
-    title = "ChatGPT Plus – Apple Pay"
-    rows = [[button(localized(language, "الطلب من الميني آب", "Order in Mini App"),
-                    web_app={"url": store_link(APPLE_PAY_PRODUCT)})],
-            [button(localized(language, "↩️ شات جي بي تي", "↩️ ChatGPT"), callback_data=CHATGPT_CATEGORY)]]
-    if not product:
-        return send_menu(cid, title, rows)
-    desc = product["desc"][1 if language == "en" else 0][:3000]
-    price = product["price"]
-    quantity = product["stock"]
-    text = title + "\n\n" + desc + f"\n\n${price:.2f} · " + localized(language, f"الكمية: {quantity}", f"Stock: {quantity}")
-    if quantity > 0 and not product.get("stock_pending"):
-        rows.insert(0, [button(localized(language, "تأكيد طلب قطعة واحدة من البوت", "Confirm order for one in chat"),
-                               callback_data=CONFIRM_ORDER + str(round(price * 100)), style="success")])
-    return send_menu(cid, text, rows)
+    return show_owner_product(cid, language, "apple")
 
 
-def confirm_order(cid, language, callback, value):
-    cents = value.removeprefix(CONFIRM_ORDER)
-    message = callback.get("message", {})
-    if not (cents.isascii() and cents.isdigit() and 1 <= len(cents) <= 8
-            and message.get("chat", {}).get("type") == "private"
-            and message["chat"].get("id") == cid and isinstance(message.get("message_id"), int)):
-        return
-    order_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{STORE_URL}/telegram/{cid}/{message['message_id']}"))
-    status, response = store_request("/internal/orders", {
-        "id": order_id, "telegram_id": str(cid), "product_id": APPLE_PAY_PRODUCT,
-        "quantity": 1, "unit_cents": int(cents),
-    })
-    if status == 200:
-        order = response["order"]
-        with db() as connection:
-            record_customer_activity(connection, f"order:{order_id}", callback["from"],
-                                     "سجّل طلبًا", TELEGRAM_APPLE_PAY_TITLE)
-        text = localized(language, "تم تسجيل طلبك", "Order request received") + (
-            f" #{order['id'][:8]} · ${order['unit_cents']/100:.2f}\n"
-            + localized(language, "بانتظار الدفع", "Awaiting payment"))
-        rows = [[button(localized(language, "تواصل لإكمال الدفع", "Contact support to complete payment"), url=SUPPORT_URL)],
-                [button(localized(language, "طلباتي", "My orders"), web_app={"url": store_link(view="orders")})]]
+def show_customer_orders(cid, language):
+    status, result = balance_checkout.request(sys.modules[__name__], "list", cid)
+    labels = {
+        "awaiting_balance": ("بانتظار شحن الرصيد", "Awaiting Balance"),
+        "pending_confirmation": ("بانتظار التأكيد", "Pending Confirmation"),
+        "paid": ("مدفوع · جاري التسليم", "Paid · awaiting delivery"),
+        "delivered": ("تم التسليم", "Delivered"), "cancelled": ("ملغى", "Cancelled"),
+        "failed": ("لم يكتمل", "Failed"), "refunded": ("تم الاسترداد", "Refunded"),
+        "legacy": ("طلب سابق", "Earlier request"),
+    }
+    lines = [localized(language, "طلباتي", "My orders")]
+    rows = []
+    if status != 200:
+        lines.append(localized(language, "تعذر تحميل الطلبات.", "Could not load your orders."))
+    elif not result.get("orders"):
+        lines.append(localized(language, "ما عندك طلبات إلى الآن.", "You have no orders yet."))
     else:
-        text = (localized(language, "تغيّر السعر أو المخزون. افتح المنتج من جديد.", "Price or stock changed. Open the product again.")
-                if status == 409 else localized(language, "تعذر تسجيل الطلب الآن. حاول مرة ثانية.", "Could not submit your order. Try again."))
-        # A temporary network error can be retried from the original confirmation button.
-        rows = [[button(localized(language, "افتح المنتج", "Open product"), callback_data=SHOW_PRODUCT)]] if status == 409 else []
-    send_menu(cid, text, rows)
+        for order in result["orders"][:10]:
+            title = (order["name"] or ["ChatGPT Plus · Apple Pay"] * 2)[language == "en"]
+            state = localized(language, *labels[order["status"]])
+            lines.append(f"#{order['id']} · {title} · {usd_amount(order['unit_cents'])}\n{state}")
+            if order["status"] in ("awaiting_balance", "pending_confirmation", "legacy"):
+                token = inventory_product_token(order["product_id"])
+                label = localized(language, f"إكمال شراء الطلب #{order['id'][:8]}",
+                                  f"Continue order #{order['id'][:8]}")
+                destination = balance_checkout.RETURN if order["status"] == "legacy" else balance_checkout.PREFIX + "open:"
+                rows.append([button(label, callback_data=destination + token)])
+    rows.append([button(localized(language, "↩️ رجوع", "↩️ Back"), callback_data="ramzoon:home")])
+    return send_menu(cid, "\n\n".join(lines), rows)
 
 
 class LegacyAdminTelegram:
@@ -1878,22 +1865,30 @@ def process_update(update):
         record_button_activity(update, callback, cid, value, language)
         if value.startswith("ramzoon:"):
             telegram("answerCallbackQuery", callback_query_id=callback["id"])
-            if value == CHATGPT_CATEGORY:
+            private_chat = callback.get("message", {}).get("chat", {})
+            private_customer = private_chat.get("type") == "private" and private_chat.get("id") == cid
+            if value.startswith(balance_checkout.PREFIX):
+                balance_checkout.handle(sys.modules[__name__], cid, language, callback, value)
+            elif value.startswith(balance_checkout.RETURN):
+                if private_customer:
+                    show_catalog_product(cid, language, value.removeprefix(balance_checkout.RETURN), return_from_topup=True)
+            elif value == "ramzoon:my-orders":
+                if private_customer:
+                    show_customer_orders(cid, language)
+            elif value == CHATGPT_CATEGORY:
                 show_category(cid, language, "chatgpt")
             elif value == EXTERNAL_PAYMENT_MENU:
                 external_payments_menu(cid, language)
             elif value == COUPON_MENU:
                 send_menu(cid, localized(
-                    language, "إذا عندك كود خصم، أرسله للدعم قبل إتمام الطلب للتأكد من صلاحيته.",
-                    "If you have a discount code, send it to support before completing your order.",
-                ), [[button(localized(language, "مراسلة الدعم", "Contact support"), url=SUPPORT_URL)],
-                    [button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
+                    language, "أكواد الخصم غير متاحة حاليًا للشراء من الرصيد.",
+                    "Discount codes are currently unavailable for wallet purchases.",
+                ), [[button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
             elif value == ORDER_GUIDE:
                 send_menu(cid, localized(
-                    language, "افتح موقع الميني، اختر القسم والمنتج، وتابع طلبك من «طلباتي».",
-                    "Open the Mini App, choose a category and product, and track your request in My orders.",
-                ), [[button(localized(language, "موقع الميني", "Mini App"), web_app={"url": store_link()})],
-                    [button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
+                    language, "اختر القسم والمنتج، اضغط «شراء الآن» ثم أكد الشراء من رصيدك. تابع طلبك من «طلباتي».",
+                    "Choose a category and product, tap Buy now, and confirm the purchase from your balance. Track your order in My orders.",
+                ), [[button(localized(language, "رجوع", "Back"), callback_data="ramzoon:home")]])
             elif value.startswith(PAYMENT_DETAILS_PREFIX):
                 method = value.removeprefix(PAYMENT_DETAILS_PREFIX)
                 if method in RECEIPT_METHODS and callback.get("message", {}).get("chat", {}).get("type") == "private":
@@ -1920,7 +1915,8 @@ def process_update(update):
                 if product and product.action == value:
                     show_owner_product(cid, language, key)
             elif value.startswith(CONFIRM_ORDER):
-                confirm_order(cid, language, callback, value)
+                if private_customer:
+                    show_apple_pay(cid, language)
             elif value == "ramzoon:home":
                 welcome(cid)
             return
@@ -2007,6 +2003,9 @@ def process_update(update):
             if method in RECEIPT_METHODS:
                 prompt_receipt(cid, language, method)
                 return
+        if len(args) == 2 and re.fullmatch(r"p-[a-z][a-z0-9-]{0,60}", args[1]):
+            show_catalog_product(cid, language, inventory_product_token(args[1][2:]))
+            return
         if text.split()[1:] == ["applepay"]:
             show_apple_pay(cid, language)
             return
@@ -2284,6 +2283,8 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True, name="notification-http").start()
     threading.Thread(target=delivery_loop, daemon=True, name="notification-delivery").start()
     threading.Thread(target=offer_delivery_loop, daemon=True, name="offer-delivery").start()
+    threading.Thread(target=balance_checkout.delivery_loop, args=(sys.modules[__name__],),
+                     daemon=True, name="wallet-delivery").start()
     with db() as connection:
         row = connection.execute("SELECT value FROM bot_state WHERE key='offset'").fetchone()
         offset = int(row["value"]) if row else 0

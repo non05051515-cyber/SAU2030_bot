@@ -15,7 +15,14 @@ class NotificationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        self.catalog = {"categories": [{"id": "gpt"}, {"id": "canva"}], "products": {
+            pid: {"category": "gpt" if product.category == "chatgpt" else product.category,
+                  "name": [product.title, product.title], "desc": ["وصف المنتج", "Product description"],
+                  "price": float(product.price[1:]), "stock": product.stock, "checkout_stock": product.stock}
+            for key, pid in n.OWNER_PRODUCT_IDS.items() for product in [n.OWNER_PRODUCTS[key]]
+        }}
         self.patches = [
+            patch.object(n, "store_request", side_effect=self.mock_store_request),
             patch.object(n, "DATA", self.root),
             patch.object(n, "DATABASE", self.root / "notifications.sqlite3"),
             patch.object(n, "STORE_URL", "https://store.example"),
@@ -33,6 +40,14 @@ class NotificationTests(unittest.TestCase):
             "id": "stock-event-1", "product_id": "gpt", "name": ["بلس", "Plus"],
             "added": 3, "stock": 5, "price_cents": 395,
         }
+
+    def mock_store_request(self, path, body=None):
+        if path == "/api/catalog":
+            return 200, self.catalog
+        if path == "/internal/inventory" and body["operation"] == "set_stock":
+            self.catalog["products"][body["product_id"]]["checkout_stock"] = body["stock"]
+            return 200, {"stock": body["stock"]}
+        return 503, {}
 
     def tearDown(self):
         for item in reversed(self.patches):
@@ -145,7 +160,7 @@ class NotificationTests(unittest.TestCase):
         def menus(language, enabled):
             n.subscribe(n.ADMIN_ID, enabled, language)
             rows = n.keyboard(n.ADMIN_ID)["inline_keyboard"]
-            rows += n.owner_product_rows("canva", language)
+            rows += n.catalog_product_rows(language, "canva", self.catalog)
             with patch.object(n, "send_menu") as send:
                 n.external_payments_menu(n.ADMIN_ID, language)
             return rows + send.call_args.args[2]
@@ -450,21 +465,17 @@ class NotificationTests(unittest.TestCase):
         self.assertTrue(any(item.get("callback_data") == "admin" for row in owner_rows for item in row))
 
     def test_apple_pay_category_has_chat_and_mini_app_buttons(self):
-        with patch.object(n, "telegram") as send, patch.object(n, "store_request") as request:
+        with patch.object(n, "telegram") as send:
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 11},
                                                  "data": n.CHATGPT_CATEGORY}})
-        request.assert_not_called()
-        self.assertIn("ChatGPT Plus · Apple Pay\n$5.49 · 🟢 Stock 14\n1 month · 29-day warranty",
-                      send.call_args.kwargs["text"])
+        self.assertEqual(send.call_args.kwargs["text"], "ChatGPT")
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([len(row) for row in rows], [1, 1, 2])
         self.assertEqual(rows[0][0], {"text": "ChatGPT Plus · Apple Pay · $5.49",
                                      "callback_data": n.SHOW_TELEGRAM_APPLE_PAY, "style": "success"})
         self.assertEqual(rows[1][0], {"text": "GPT GO 3M (W49H) · $2.50",
                                      "callback_data": n.SHOW_CHATGPT_GO, "style": "danger"})
-        self.assertEqual(rows[2][0]["callback_data"], "ramzoon:home")
-        self.assertEqual(rows[2][1]["web_app"]["url"], "https://store.example/?product=gpt")
-        self.assertEqual(rows[2][1]["style"], "primary")
+        self.assertEqual(rows[-1][0]["callback_data"], "ramzoon:home")
+        self.assertEqual(rows[-2][0]["web_app"]["url"], "https://store.example/?category=gpt")
 
     def test_apple_pay_button_opens_details_and_returns_to_chatgpt(self):
         with patch.object(n, "telegram") as send:
@@ -472,21 +483,21 @@ class NotificationTests(unittest.TestCase):
                                                  "data": n.SHOW_TELEGRAM_APPLE_PAY}})
         self.assertIn("ChatGPT Plus · Apple Pay", send.call_args.kwargs["text"])
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-        self.assertEqual([len(row) for row in rows], [1, 2])
-        self.assertEqual(rows[0][0]["url"], n.SUPPORT_URL)
-        self.assertEqual(rows[1][0]["callback_data"], n.CHATGPT_CATEGORY)
-        self.assertEqual(rows[1][1]["web_app"]["url"], "https://store.example/?product=gpt")
+        self.assertEqual(rows[0][0]["text"], "شراء الآن 🛒")
+        self.assertTrue(rows[0][0]["callback_data"].startswith(n.balance_checkout.PREFIX))
+        self.assertEqual(rows[1][-1]["callback_data"], n.CHATGPT_CATEGORY)
+        self.assertEqual(rows[1][0]["web_app"]["url"], "https://store.example/?product=gpt")
 
     def test_chatgpt_go_shows_out_of_stock_with_only_a_back_button(self):
-        with patch.object(n, "telegram") as send:
+        with patch.object(n, "telegram") as send, patch.dict(n.os.environ, {"DISABLE_MINI_APP": "1"}):
             n.process_update({"callback_query": {"id": "callback", "from": {"id": 12},
                                                  "data": n.SHOW_CHATGPT_GO}})
-        self.assertEqual(send.call_args.kwargs["text"], "GPT GO 3M (W49H)\n$2.50 · 🔴 نفدت الكمية")
+        self.assertIn("$2.50 · غير متوفر 🔴", send.call_args.kwargs["text"])
         rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
         self.assertEqual(rows, [[{"text": "↩️ رجوع", "callback_data": n.CHATGPT_CATEGORY}]])
 
     def test_canva_products_show_prices_stock_and_category_navigation(self):
-        with patch.object(n, "telegram") as send, patch.object(n, "store_request") as request:
+        with patch.object(n, "telegram") as send:
             n.show_category(11, "en", "canva")
             products = [row[0] for row in send.call_args.kwargs["reply_markup"]["inline_keyboard"][:3]]
             self.assertEqual([item["style"] for item in products], ["danger", "success", "success"])
@@ -496,10 +507,9 @@ class NotificationTests(unittest.TestCase):
                                                      "data": item["callback_data"]}})
                 self.assertIn(stock, send.call_args.kwargs["text"])
                 rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-                self.assertEqual(rows[-1][0]["callback_data"], n.CATEGORY_PREFIX + "canva")
+                self.assertEqual(rows[-1][-1]["callback_data"], n.CATEGORY_PREFIX + "canva")
                 if stock != "Out of stock":
-                    self.assertEqual(rows[0][0]["url"], n.SUPPORT_URL)
-            request.assert_not_called()
+                    self.assertEqual(rows[0][0]["text"], "Buy now 🛒")
 
     def test_canva_stock_menu_only_lists_canva_products(self):
         with patch.object(n, "telegram") as send:
@@ -509,9 +519,10 @@ class NotificationTests(unittest.TestCase):
                          ["owner:edit:stock:ar:canva-admin", "owner:edit:stock:ar:canva-1y", "owner:edit:stock:ar:canva-3y"])
 
     def test_apple_pay_stock_indicator_is_red_when_out_of_stock(self):
-        with patch.object(n, "owner_stock", return_value=0), patch.object(n, "telegram") as send:
+        self.catalog["products"]["gpt"]["checkout_stock"] = 0
+        with patch.object(n, "telegram") as send:
             n.show_telegram_apple_pay(12, "ar")
-        self.assertIn("🔴 الكمية 0", send.call_args.kwargs["text"])
+        self.assertIn("غير متوفر 🔴", send.call_args.kwargs["text"])
 
     def test_owner_panel_requires_the_owner_private_chat(self):
         callback = {"id": "admin", "from": {"id": n.ADMIN_ID}, "data": "admin",
@@ -543,7 +554,7 @@ class NotificationTests(unittest.TestCase):
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
             self.assertEqual(rows[1][0]["style"], "success")
             n.show_chatgpt_go(11, "en")
-            self.assertIn("🟢 Stock 3", send.call_args.kwargs["text"])
+            self.assertIn("In stock 🟢 · Stock 3", send.call_args.kwargs["text"])
 
     def test_owner_edits_category_name_and_product_description(self):
         with patch.object(n, "BOT_USERNAME", "SAU2030_bot"), patch.object(n, "telegram") as send:
@@ -698,14 +709,12 @@ class NotificationTests(unittest.TestCase):
                     self.assertEqual(db.execute("SELECT allowed FROM offer_consent WHERE cid=11").fetchone()[0], expected)
         self.assertEqual(n.keyboard(11), before)
 
-    def test_same_chat_confirmation_reuses_order_id(self):
+    def test_legacy_confirmation_opens_product_and_submits_no_order(self):
         callback = {"id": "callback", "from": {"id": 11}, "data": n.CONFIRM_ORDER + "395",
                     "message": {"message_id": 24, "chat": {"id": 11, "type": "private"}}}
-        with patch.object(n, "telegram"), patch.object(n, "store_request", return_value=(503, {})) as request:
+        with patch.object(n, "telegram"), patch.object(n, "store_request", return_value=(200, self.catalog)) as request:
             n.process_update({"callback_query": callback})
-            n.process_update({"callback_query": {**callback, "id": "second"}})
-        self.assertEqual(request.call_args_list[0], request.call_args_list[1])
-        self.assertEqual(request.call_args.args[1]["telegram_id"], "11")
+        request.assert_called_once_with("/api/catalog")
 
 
 if __name__ == "__main__":
