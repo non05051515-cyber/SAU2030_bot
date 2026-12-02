@@ -769,18 +769,13 @@ def main():
     if BOT_USERNAME.lower() != "sau2030_bot":
         raise RuntimeError("Notification mode is restricted to SAU2030_bot")
     telegram("deleteWebhook", drop_pending_updates=False)
-    telegram("setMyName", name="رمزون | RAMZOON")
-    telegram("setMyDescription", description="إشعارات مخزون رمزون وتحديثات المنتجات. افتح المتجر للتصفح والطلب.")
-    telegram("setMyShortDescription", short_description="رمزون — إشعارات المخزون ورابط المتجر")
-    telegram("setMyCommands", commands=[
-        {"command": "start", "description": "المتجر والإشعارات | Store and notifications"},
-        {"command": "admin", "description": "لوحة التحكم | Administration"},
-        {"command": "myid", "description": "رقم حساب تيليجرام | Telegram ID"},
-        {"command": "stop", "description": "إيقاف الإشعارات | Stop notifications"},
-        {"command": "language", "description": "اللغة | Language"},
-    ])
-    set_menu_label(read_state("store-menu-label") or "🛍️ افتح متجر رمزون")
+    # The Telegram profile already exists. Restarting only needs to reconcile the menu.
+    label = read_state("store-menu-label") or "🛍️ افتح متجر رمزون"
     menu = telegram("getChatMenuButton")
+    if (menu.get("type") != "web_app" or menu.get("text") != label
+            or menu.get("web_app", {}).get("url") != store_link()):
+        set_menu_label(label)
+        menu = telegram("getChatMenuButton")
     MINI_APP_READY = menu.get("type") == "web_app" and menu.get("web_app", {}).get("url") == store_link()
     if not MINI_APP_READY:
         raise RuntimeError("Telegram Mini App menu was not configured")
