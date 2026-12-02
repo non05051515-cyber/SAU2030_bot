@@ -78,6 +78,39 @@ class NotificationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             n.validate_event({**self.event, "stock": 1})
 
+    def test_statistics_use_existing_subscribers_and_are_private(self):
+        n.subscribe(43, True)
+        n.subscribe(n.ADMIN_ID, True)
+        n.queue_event(self.event)
+        with patch.object(n, "telegram"):
+            n.deliver_one()
+        callback = {"id": "stats", "data": "admin:statistics", "from": {"id": 43},
+            "message": {"chat": {"id": 43, "type": "private"}}}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"callback_query": callback})
+            self.assertEqual(send.call_args.args[0], "answerCallbackQuery")
+            n.process_update({"callback_query": {**callback,"from":{"id": n.ADMIN_ID},
+                "message":{"chat":{"id":n.ADMIN_ID,"type":"private"}}}})
+            text = send.call_args.kwargs["text"]
+            self.assertIn("حسابات العملاء المعروفة: 3",text)
+            self.assertIn("مفعّلو الإشعارات: 2",text)
+            self.assertIn("موقفو الإشعارات: 1",text)
+            self.assertIn("الإشعارات المرسلة للعملاء: 1",text)
+
+    def test_statistics_query_failure_does_not_stop_start_commands(self):
+        import contextlib
+        @contextlib.contextmanager
+        def failed_query():
+            raise sqlite3.OperationalError("simulated old database issue")
+            yield
+        with patch.object(n,"db",failed_query), patch.object(n,"telegram") as send:
+            n.statistics_panel(n.ADMIN_ID)
+            self.assertIn("تعذر تحميل",send.call_args.kwargs["text"])
+        with patch.object(n,"telegram") as send:
+            n.process_update({"message":{"chat":{"id":n.ADMIN_ID,"type":"private"},
+                "from":{"id":n.ADMIN_ID},"text":"/start"}})
+            self.assertEqual(send.call_args.args[0],"sendMessage")
+
     def test_admin_button_launches_telegram_for_owner_and_allowed_partner(self):
         with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "11,not-a-user"}):
             for cid in (n.ADMIN_ID, 11):

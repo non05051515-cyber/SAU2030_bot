@@ -350,11 +350,36 @@ def set_menu_label(label):
     })
 
 
+def statistics_panel(cid):
+    staff = sorted(mini_admin_ids())
+    placeholders = ",".join("?" for _ in staff)
+    try:
+        with db() as connection:
+            customers = connection.execute(f"""SELECT count(*) AS total,
+                COALESCE(sum(enabled),0) AS enabled FROM subscribers
+                WHERE cid NOT IN ({placeholders})""", staff).fetchone()
+            notifications = connection.execute(f"""SELECT count(*) AS sent FROM deliveries
+                WHERE status='sent' AND cid NOT IN ({placeholders})""", staff).fetchone()["sent"]
+        text = ("📊 إحصائيات البوت\n\n"
+                f"حسابات العملاء المعروفة: {customers['total']:,}\n"
+                f"مفعّلو الإشعارات: {customers['enabled']:,}\n"
+                f"موقفو الإشعارات: {customers['total'] - customers['enabled']:,}\n"
+                f"الإشعارات المرسلة للعملاء: {notifications:,}\n\n"
+                "حسب السجلات المحفوظة في البوت. كل عميل يُحسب مرة واحدة.")
+    except sqlite3.Error:
+        text = "تعذر تحميل الإحصائيات حاليًا. اضغط تحديث للمحاولة مرة ثانية."
+    return send_menu(cid, text, [
+        [button("🔄 تحديث", callback_data="admin:statistics")],
+        [button("↩️ لوحة التحكم", callback_data="admin")],
+    ])
+
+
 def admin_panel(cid):
     edit = {**mini_admin_button(cid, False), "text": "✏️ تعديل المنتجات وإعدادات المتجر"}
     rows = [
         [button("➕ إضافة منتج", callback_data="product"), button("📦 إضافة مخزون", callback_data="stock:open")],
         [edit],
+        [button("📊 إحصائيات البوت", callback_data="admin:statistics")],
     ]
     if cid == ADMIN_ID:
         rows.append([button("🎛️ لوحة البوت", callback_data="manage:appearance")])
@@ -368,6 +393,8 @@ def handle_store_admin(callback, cid, value):
         return telegram("answerCallbackQuery", callback_query_id=callback["id"], text="لوحة خاصة بالمشرف.")
     telegram("answerCallbackQuery", callback_query_id=callback["id"])
     action, *args = value.split(":")
+    if value == "admin:statistics":
+        return statistics_panel(cid)
     if action == "admin":
         return admin_panel(cid)
     if action in ("stock", "product"):
@@ -651,7 +678,7 @@ def process_update(update):
         if not isinstance(cid, int) or cid <= 0:
             return
         value = callback.get("data", "")
-        if value in ("admin", "admin:activity", "product") or value.startswith(("manage:", "stock:", "product:")):
+        if value in ("admin", "admin:activity", "admin:statistics", "product") or value.startswith(("manage:", "stock:", "product:")):
             return handle_store_admin(callback, cid, value)
         if value.startswith(BOT_ICON_PREFIX):
             handle_icon_callback(callback, cid, value)
