@@ -187,6 +187,8 @@ BOT_ICON_LABELS = {
     "enable": "تفعيل الإشعارات",
     "disable": "إيقاف الإشعارات",
     "language": "اللغة",
+    "channel": "زر القناة",
+    "group": "زر المجموعة",
 }
 BOT_ICON_PREFIX = "bot-icons:"
 BOT_ICON_PROMPT = "أيقونة زر «{}»\nرد على هذه الرسالة بإيموجي مخصص واحد من باقة تيليجرام."
@@ -207,12 +209,14 @@ def icon_panel(cid):
           "callback_data": f"{BOT_ICON_PREFIX}choose:{key}"}]
         for key, label in BOT_ICON_LABELS.items()
     ]
-    telegram("sendMessage", chat_id=cid, text="🎛️ لوحة البوت\nاختر الزر اللي تبي تغيّر أيقونته.",
+    rows.append([button("↩️ لوحة البوت", callback_data="manage:appearance")])
+    telegram("sendMessage", chat_id=cid, text="🎨 أيقونات البوت\nاختر الزر اللي تبي تغيّر أيقونته.",
              reply_markup={"inline_keyboard": rows})
 
 
 def handle_icon_callback(callback, cid, value):
-    if cid != ADMIN_ID or callback.get("message", {}).get("chat", {}).get("type") != "private":
+    chat = callback.get("message", {}).get("chat", {})
+    if cid != ADMIN_ID or chat.get("id") != cid or chat.get("type") != "private":
         telegram("answerCallbackQuery", callback_query_id=callback["id"], text="هذه اللوحة للمالك فقط.")
         return
     telegram("answerCallbackQuery", callback_query_id=callback["id"])
@@ -342,8 +346,7 @@ def admin_panel(cid):
         [edit],
     ]
     if cid == ADMIN_ID:
-        rows.extend([[button("🏷️ تغيير اسم زر المتجر", callback_data="manage:menu")],
-                     [button("🎨 أيقونات البوت والإعلانات", callback_data=BOT_ICON_PREFIX + "open")]])
+        rows.append([button("🎛️ لوحة البوت", callback_data="manage:appearance")])
     return send_menu(cid, "لوحة التحكم · Ai Digital", rows)
 
 
@@ -359,6 +362,8 @@ def handle_store_admin(callback, cid, value):
     if action in ("stock", "product"):
         module = telegram_stock_admin if action == "stock" else telegram_product_admin
         return module.action(sys.modules[__name__], cid, args)
+    if action == "manage" and cid == ADMIN_ID and value != "manage:menu":
+        return handle_appearance_action(cid, args)
     if value == "manage:menu" and cid == ADMIN_ID:
         prompt = telegram("sendMessage", chat_id=cid, text="رد باسم زر المتجر الجديد، من 1 إلى 32 حرفًا.",
                           reply_markup={"force_reply": True})
@@ -383,47 +388,170 @@ def update_menu_label(cid, message, text):
     return True
 
 
+BUTTON_LABELS = {
+    "store": ("🛍️", "افتح متجر رمزون", "Open Ramzoon"),
+    "enable": ("🔔", "تفعيل الإشعارات", "Enable notifications"),
+    "disable": ("🔕", "إيقاف الإشعارات", "Stop notifications"),
+    "language": ("🌐", "English", "العربية"),
+    "channel": ("📢", "قناة المتجر", "Store channel"),
+    "group": ("👥", "مجموعة المتجر", "Store group"),
+    "settings": ("🎛️", "لوحة البوت", "Bot settings"),
+    "admin": ("⚙️", "لوحة التحكم", "Administration"),
+    "stock-buy": ("🛒", "شراء الآن", "Buy now"),
+}
+
+
+def appearance_panel(cid):
+    return send_menu(cid, "🎛️ لوحة البوت", [
+        [button("🏷️ تغيير أسماء الأزرار", callback_data="manage:labels")],
+        [button("✏️ تعديل رسالة الترحيب", callback_data="manage:welcome"),
+         button("🖼️ صورة الترحيب", callback_data="manage:photo")],
+        [button("📢 روابط القناة والمجموعة", callback_data="manage:links"),
+         button("🎨 الأيقونات المتحركة", callback_data=BOT_ICON_PREFIX + "open")],
+        [button("🏪 اسم زر المتجر بجانب الكتابة", callback_data="manage:menu")],
+        [button("👁️ معاينة الترحيب", callback_data="manage:preview")],
+        [button("↩️ لوحة التحكم", callback_data="admin")],
+    ])
+
+
+def handle_appearance_action(cid, args):
+    kind, *fields = args
+    back = [button("↩️ لوحة البوت", callback_data="manage:appearance")]
+    if kind == "appearance":
+        return appearance_panel(cid)
+    if kind == "preview":
+        return welcome(cid)
+    if kind in ("labels", "welcome") and not fields:
+        return send_menu(cid, "اختر نسخة اللغة التي تبي تعدلها.", [
+            [button("العربية", callback_data=f"manage:{kind}:ar"),
+             button("English", callback_data=f"manage:{kind}:en")], back,
+        ])
+    if kind == "labels" and len(fields) == 1 and fields[0] in ("ar", "en"):
+        locale = fields[0]
+        return send_menu(cid, "اختر الزر الذي تبي تغيّر اسمه.", [
+            [button(current_label(key, locale), callback_data=f"manage:labels:{locale}:{key}")]
+            for key in BUTTON_LABELS
+        ] + [back])
+    if kind == "links" and not fields:
+        return send_menu(cid, "اختر الرابط الذي يظهر في ترحيب البوت.", [
+            [button("القناة", callback_data="manage:links:channel"),
+             button("المجموعة", callback_data="manage:links:group")], back,
+        ])
+
+    instruction = None
+    if kind == "labels" and len(fields) == 2 and fields[0] in ("ar", "en") and fields[1] in BUTTON_LABELS:
+        instruction = "رد باسم الزر الجديد، إلى 40 حرفًا في سطر واحد. أرسل /reset لاسترجاع الاسم الأصلي."
+    elif kind == "welcome" and fields in (["ar"], ["en"]):
+        instruction = "رد برسالة الترحيب الجديدة، إلى 2000 حرف. أرسل /reset لاسترجاع الرسالة الأصلية."
+    elif kind == "photo" and not fields:
+        instruction = "رد بصورة الترحيب كصورة. أرسل /reset لإزالة الصورة."
+    elif kind == "links" and fields in (["channel"], ["group"]):
+        instruction = "رد برابط تيليجرام يبدأ بـ https://t.me/ أو بمعرّف يبدأ بـ @. أرسل /reset لاستعمال رابط المتجر."
+    if instruction:
+        prompt = telegram("sendMessage", chat_id=cid, text=instruction + " أرسل /cancel للإلغاء.",
+                          reply_markup={"force_reply": True})
+        write_state("appearance-prompt", {"id": prompt["message_id"], "key": ":".join(["appearance", kind, *fields]), "kind": kind})
+
+
+def telegram_link(text):
+    value = "https://t.me/" + text[1:] if text.startswith("@") else text
+    if re.fullmatch(r"https://t\.me/(?:[A-Za-z][A-Za-z0-9_]{2,31}|(?:\+|joinchat/)[A-Za-z0-9_-]{5,128})/?", value):
+        return value.rstrip("/")
+    return None
+
+
+def update_appearance(cid, message, text):
+    prompt = read_state("appearance-prompt")
+    if not prompt or message.get("reply_to_message", {}).get("message_id") != prompt["id"]:
+        return False
+    key = prompt["key"]
+    kind = prompt["kind"]
+    if text == "/cancel":
+        write_state("appearance-prompt", None)
+        appearance_panel(cid)
+        return True
+    if text == "/reset":
+        write_state(key, None)
+    else:
+        value = None
+        if kind == "labels" and 1 <= len(text) <= 40 and text.isprintable():
+            value = text
+        elif kind == "welcome" and 1 <= len(text) <= 2000:
+            value = text
+        elif kind == "links":
+            value = telegram_link(text)
+        elif kind == "photo" and message.get("photo"):
+            value = message["photo"][-1].get("file_id")
+        if not value:
+            telegram("sendMessage", chat_id=cid, text="تعذر حفظ التعديل. راجع التعليمات ورد على رسالة الإعداد نفسها.")
+            return True
+        write_state(key, value)
+    write_state("appearance-prompt", None)
+    telegram("sendMessage", chat_id=cid, text="تم الحفظ ✅")
+    appearance_panel(cid)
+    return True
+
+
+def current_label(key, language):
+    return read_state(f"appearance:labels:{language}:{key}") or BUTTON_LABELS[key][2 if language == "en" else 1]
+
+
+def appearance_button(key, language, icons, **options):
+    label = current_label(key, language)
+    if key in icons:
+        return button(label, icon_custom_emoji_id=icons[key], **options)
+    return button(f"{BUTTON_LABELS[key][0]} {label}", **options)
+
+
 def keyboard(cid, custom_icons=True):
     language, enabled = preference(cid)
-    english = language == "en"
+    icons = bot_icons() if custom_icons else {}
+    subscription = "disable" if enabled else "enable"
     rows = [
-        [{"text": "🛍️ Open Ramzoon" if english else "🛍️ افتح متجر رمزون", "web_app": {"url": store_link()}, "style": "primary"}],
-        [{"text": ("🔕 Stop notifications" if english else "🔕 إيقاف الإشعارات") if enabled else
-                  ("🔔 Enable notifications" if english else "🔔 تفعيل الإشعارات"),
-          "callback_data": "notifications:off" if enabled else "notifications:on",
-          "style": "danger" if enabled else "success"}],
-        [{"text": "🌐 العربية" if english else "🌐 English", "callback_data": "notifications:language"}],
+        [appearance_button("store", language, icons, web_app={"url": store_link()}, style="primary")],
+        [appearance_button(subscription, language, icons, callback_data="notifications:off" if enabled else "notifications:on",
+                           style="danger" if enabled else "success")],
+        [appearance_button("language", language, icons, callback_data="notifications:language")],
     ]
-    if custom_icons:
-        icons = bot_icons()
-        for row, key in zip(rows, ("store", "disable" if enabled else "enable", "language")):
-            if key in icons:
-                action_button = row[0]
-                action_button["text"] = action_button["text"].split(" ", 1)[1]
-                action_button["icon_custom_emoji_id"] = icons[key]
+    catalog_links = read_state("appearance:catalog-links") or {}
+    social = []
+    for key in ("channel", "group"):
+        url = read_state(f"appearance:links:{key}") or catalog_links.get(key)
+        if url:
+            social.append(appearance_button(key, language, icons, url=url))
+    if social:
+        rows.append(social)
     if cid == ADMIN_ID:
-        rows.append([{"text": "🎛️ Bot settings" if english else "🎛️ لوحة البوت",
-                      "callback_data": BOT_ICON_PREFIX + "open"}])
+        rows.append([appearance_button("settings", language, icons, callback_data="manage:appearance")])
     if cid in mini_admin_ids():
-        rows.append([button("⚙️ Administration" if english else "⚙️ لوحة التحكم", callback_data="admin")])
+        rows.append([appearance_button("admin", language, icons, callback_data="admin")])
     return {"inline_keyboard": rows}
 
 
-def welcome(cid):
+def welcome(cid, include_photo=True):
     language, enabled = preference(cid)
     english = language == "en"
-    text = (
-        "👋 Welcome to Ramzoon!\nTap Open Ramzoon to browse and shop. New stock announcements will appear here.\n\n"
-        + ("Notifications enabled." if enabled else "Notifications paused.")
+    store_label = current_label("store", language)
+    greeting = read_state(f"appearance:welcome:{language}") or (
+        f"👋 Welcome to Ramzoon!\nTap «{store_label}» to browse and shop. New stock announcements will appear here."
         if english else
-        "👋 يا هلا بك في رمزون!\nاضغط «افتح متجر رمزون» وخذ لك جولة بين الاشتراكات. التصفح والشراء من الموقع، وهنا توصلك أخبار الدفعات الجديدة. ✨\n\n"
-        + ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة.")
+        f"👋 يا هلا بك في رمزون!\nاضغط «{store_label}» لتصفح المتجر. هنا توصلك أخبار الدفعات الجديدة. ✨"
     )
+    status = (("Notifications enabled." if enabled else "Notifications paused.") if english
+              else ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة."))
+    text = greeting + "\n\n" + status
+    photo = read_state("appearance:photo") if include_photo else None
+    if photo:
+        try:
+            telegram("sendPhoto", chat_id=cid, photo=photo)
+        except TelegramError as error:
+            if error.code != 400:
+                raise
     markup = keyboard(cid)
     try:
         telegram("sendMessage", chat_id=cid, text=text, reply_markup=markup)
     except TelegramError as error:
-        if error.code != 400 or not any("icon_custom_emoji_id" in row[0] for row in markup["inline_keyboard"]):
+        if error.code != 400 or not any("icon_custom_emoji_id" in item for row in markup["inline_keyboard"] for item in row):
             raise
         telegram("sendMessage", chat_id=cid, text=text, reply_markup=keyboard(cid, custom_icons=False))
 
@@ -448,7 +576,7 @@ def process_update(update):
         elif value == "notifications:language":
             subscribe(cid, enabled, "ar" if language == "en" else "en")
         telegram("answerCallbackQuery", callback_query_id=callback["id"])
-        welcome(cid)
+        welcome(cid, include_photo=False)
         return
     message = update.get("message", {})
     if message.get("chat", {}).get("type") != "private":
@@ -463,7 +591,7 @@ def process_update(update):
             return telegram("sendMessage", chat_id=cid, text=f"Telegram ID: {cid}")
         return admin_panel(cid) if cid in mini_admin_ids() else open_mini_admin(cid)
     if cid in mini_admin_ids() and message.get("from", {}).get("id") == cid:
-        if cid == ADMIN_ID and update_menu_label(cid, message, text):
+        if cid == ADMIN_ID and (update_appearance(cid, message, text) or update_menu_label(cid, message, text)):
             return
         if telegram_stock_admin.reply(sys.modules[__name__], cid, message, text):
             return
@@ -471,7 +599,7 @@ def process_update(update):
             return
     if cid == ADMIN_ID and message.get("from", {}).get("id") == ADMIN_ID:
         if command == "/botadmin":
-            icon_panel(cid)
+            appearance_panel(cid)
             return
         if handle_icon_reply(message, cid):
             return
@@ -483,7 +611,7 @@ def process_update(update):
     elif command == "/language":
         language, enabled = preference(cid)
         subscribe(cid, enabled, "ar" if language == "en" else "en")
-    welcome(cid)
+    welcome(cid, include_photo=command == "/start")
 
 
 def validate_event(data):
@@ -542,14 +670,19 @@ def notification(data, language):
         "text": text,
         "parse_mode": "HTML",
         "reply_markup": {"inline_keyboard": [
-            [{"text": "🛒 Buy now" if english else "🛒 شراء الآن", "style": "primary", "web_app": {"url": store_link(data["product_id"])}}],
-            [{"text": "Stop notifications" if english else "إيقاف الإشعارات", "callback_data": "notifications:off"}],
+            [appearance_button("stock-buy", language, {}, style="primary", web_app={"url": store_link(data["product_id"])})],
+            [button(current_label("disable", language), callback_data="notifications:off")],
         ]},
     }
 
 
 def send_stock_announcement(cid, data, language):
     card = notification(data, language)
+    row = card["reply_markup"]["inline_keyboard"][0]
+    fallback = row[0]
+    icon = bot_icons().get("stock-buy")
+    if icon:
+        row[0] = {**fallback, "text": current_label("stock-buy", language), "icon_custom_emoji_id": icon}
     if data.get("photo"):
         photo_url = STORE_URL + "/product-image/" + urllib.parse.quote(data["product_id"], safe="")
         photo_card = {**card, "caption": card["text"]}
@@ -559,19 +692,13 @@ def send_stock_announcement(cid, data, language):
         except TelegramError as error:
             if error.code != 400:
                 raise
-    custom_icon = bot_icons().get("stock-buy")
-    if custom_icon:
-        action = card["reply_markup"]["inline_keyboard"][0][0]
-        fallback = action["text"]
-        action["text"] = fallback.split(" ", 1)[1]
-        action["icon_custom_emoji_id"] = custom_icon
+    if icon:
         try:
             return telegram("sendMessage", chat_id=cid, **card)
         except TelegramError as error:
             if error.code != 400:
                 raise
-            action.pop("icon_custom_emoji_id")
-            action["text"] = fallback
+            row[0] = fallback
     return telegram("sendMessage", chat_id=cid, **card)
 
 
@@ -698,6 +825,11 @@ def website_topup_loop():
             if time.monotonic() >= next_sync:
                 website_topup_request("config", website_topup_config())
                 next_sync = time.monotonic() + 120
+                status, catalog = store_request("/api/catalog")
+                if status == 200:
+                    links = {key: url for key in ("channel", "group")
+                             if (link := catalog.get("links", {}).get(key)) and (url := telegram_link(link))}
+                    write_state("appearance:catalog-links", links)
             send_website_topup_alerts()
             pull_stock_announcements()
         except (OSError, ValueError, TelegramError) as error:
