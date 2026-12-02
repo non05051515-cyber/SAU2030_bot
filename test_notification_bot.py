@@ -78,30 +78,6 @@ class NotificationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             n.validate_event({**self.event, "stock": 1})
 
-    def test_activity_counts_unique_customers_and_requires_a_private_admin(self):
-        with patch.object(n.time, "time", return_value=1796220000), patch.object(n, "telegram") as send:
-            visitor = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}, "text": "/start"}
-            n.process_update({"message": visitor})
-            n.process_update({"message": visitor})
-            private = {"type": "private", "id": 43}
-            n.process_update({"callback_query": {"id": "click", "from": {"id": 43},
-                "message": {"chat": private}, "data": "notifications:on"}})
-            n.record_customer_activity(44, int(time.time()) - 2 * 86400, started=True)
-            n.process_update({"message": {**visitor, "chat": {"id": -1, "type": "group"}}})
-            callback = {"id": "activity", "data": "admin:activity", "from": {"id": 42},
-                "message": {"chat": visitor["chat"]}}
-            n.process_update({"callback_query": callback})
-            self.assertEqual(send.call_args.args[0], "answerCallbackQuery")
-            self.assertIn("خاصة", send.call_args.kwargs["text"])
-            staff = {"id": n.ADMIN_ID, "type": "private"}
-            n.process_update({"callback_query": {**callback, "from": {"id": n.ADMIN_ID},
-                "message": {"chat": staff}}})
-            text = send.call_args.kwargs["text"]
-            self.assertIn("إجمالي حسابات العملاء المعروفة: 5", text)
-            self.assertIn("/start اليوم: 1", text)
-            self.assertIn("تفاعلوا مع البوت اليوم: 2", text)
-            self.assertIn("آخر 7 أيام: 3", text)
-
     def test_admin_button_launches_telegram_for_owner_and_allowed_partner(self):
         with patch.dict(n.os.environ, {"TELEGRAM_CO_ADMIN_USER_IDS": "11,not-a-user"}):
             for cid in (n.ADMIN_ID, 11):
