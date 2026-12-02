@@ -97,7 +97,7 @@ def ask_model(cid, text):
 TRANSLATION_AUTH_FAILED = False
 
 
-def translate_text(text, target='en'):
+def translate_text(text, target='en', *, timeout=45):
     """Stateless translation helper for store catalog text."""
     global TRANSLATION_AUTH_FAILED
     text = (text or '').strip()
@@ -124,7 +124,7 @@ def translate_text(text, target='en'):
         "User-Agent": "SAU2030Bot/translation",
     })
     try:
-        with urllib.request.urlopen(req, timeout=45) as response:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
             data = json.load(response)
         result = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
         return result or text

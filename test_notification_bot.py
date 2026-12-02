@@ -25,7 +25,7 @@ class NotificationTests(unittest.TestCase):
         for item in self.patches:
             item.start()
         (self.root / "users.json").write_text(json.dumps([11, 12]))
-        (self.root / "languages.json").write_text(json.dumps({"11": "en"}))
+        (self.root / "languages.json").write_text(json.dumps({"11": "en", "12": "ar"}))
         with sqlite3.connect(self.root / "storefront.sqlite3") as db:
             db.execute("CREATE TABLE advertising_preferences(cid INTEGER,enabled INTEGER)")
             db.execute("INSERT INTO advertising_preferences VALUES(12,0)")
@@ -100,7 +100,7 @@ class NotificationTests(unittest.TestCase):
     def test_bot_appearance_adds_channel_and_edits_a_localized_button(self):
         chat = {"id": n.ADMIN_ID, "type": "private"}
         with patch.object(n, "telegram", return_value={"message_id": 55}):
-            for action, value in (("labels:ar:channel", "جديد المتجر"), ("links:channel", "@fixture_channel")):
+            for action, value in (("labels:channel", "جديد المتجر"), ("links:channel", "@fixture_channel")):
                 n.process_update({"callback_query": {"id": "edit", "from": {"id": n.ADMIN_ID},
                     "message": {"chat": chat}, "data": "manage:" + action}})
                 n.process_update({"message": {"chat": chat, "from": {"id": n.ADMIN_ID},
@@ -108,8 +108,44 @@ class NotificationTests(unittest.TestCase):
         arabic = [item for row in n.keyboard(12)["inline_keyboard"] for item in row if "url" in item]
         english = [item for row in n.keyboard(11)["inline_keyboard"] for item in row if "url" in item]
         self.assertEqual(arabic, [{"text": "📢 جديد المتجر", "url": "https://t.me/fixture_channel"}])
-        self.assertEqual(english[0]["text"], "📢 Store channel")
+        self.assertEqual(english[0]["text"], "📢 What's new")
         self.assertIsNone(n.telegram_link("https://t.me.invalid/example"))
+
+    def test_new_users_start_in_english_and_language_choice_survives_restart_command(self):
+        cid = 12345
+        start = {"chat": {"id": cid, "type": "private"},
+                 "from": {"id": cid, "language_code": "ar"}, "text": "/start"}
+        with patch.object(n, "telegram") as send:
+            n.process_update({"message": start})
+            self.assertEqual(n.preference(cid), ("en", True))
+            self.assertIn("Welcome", send.call_args.kwargs["text"])
+            callback = {"id": "language", "from": {"id": cid}, "data": "notifications:language"}
+            n.process_update({"callback_query": callback})
+            rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+            self.assertEqual([button["text"] for button in rows[0]], ["English", "العربية"])
+            n.process_update({"callback_query": {**callback, "data": "notifications:language:ar"}})
+            n.process_update({"message": start})
+            self.assertEqual(n.preference(cid), ("ar", True))
+            self.assertIn("يا هلا", send.call_args.kwargs["text"])
+
+    def test_arabic_label_uses_existing_translator_and_keeps_previous_pair_on_failure(self):
+        arabic = "حسابات مختارة لكم"
+        key = "appearance:labels:store"
+        n.write_state("appearance:labels:ar:store", "الاسم القديم")
+        n.write_state("appearance:labels:en:store", "Old store name")
+        self.assertEqual(n.current_label("store", "en"), "Old store name")
+        with patch("chatgpt_extension.translate_text", return_value="Curated accounts") as translate:
+            confirmation = n.save_button_labels(key, arabic)
+            translate.assert_called_once_with(arabic, "en", timeout=8)
+        self.assertIn("Curated accounts", confirmation)
+        self.assertEqual(n.current_label("store", "ar"), arabic)
+        self.assertEqual(n.current_label("store", "en"), "Curated accounts")
+        with patch("chatgpt_extension.translate_text", return_value="لم تنجح الترجمة"):
+            self.assertIsNone(n.save_button_labels(key, "نسخة أخرى للاختبار"))
+        self.assertEqual(n.current_label("store", "en"), "Curated accounts")
+        n.save_button_labels(key, "/reset")
+        self.assertEqual(n.current_label("store", "en"), n.BUTTON_LABELS["store"][2])
+        self.assertEqual(n.current_label("store", "ar"), n.BUTTON_LABELS["store"][1])
 
     def test_only_owner_can_edit_welcome_and_photo_is_sent_before_the_message(self):
         for cid in (11, n.ADMIN_ID):
