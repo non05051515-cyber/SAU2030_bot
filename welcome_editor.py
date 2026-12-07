@@ -2,8 +2,8 @@
 import storefront as s
 
 DEFAULTS = {
-    'ar': '👋 <b>مرحباً بك في VEXA STORE</b>\n\nمورد اشتراكات ومنتجات رقمية لأصحاب المتاجر والبوتات. اختر القسم لعرض الباقات المتوفرة.',
-    'en': '👋 <b>Welcome to VEXA STORE</b>\n\nA supplier of digital subscriptions and products for store and bot owners. Pick a category to browse available plans.',
+    'ar': '👋 <b>مرحباً بك في SAU2030 DIGITAL</b>\n\nمورد اشتراكات ومنتجات رقمية لأصحاب المتاجر والبوتات. اختر القسم لعرض الباقات المتوفرة.',
+    'en': '👋 <b>Welcome to SAU2030 DIGITAL</b>\n\nA supplier of digital subscriptions and products for store and bot owners. Pick a category to browse available plans.',
 }
 LABELS = {'ui_welcome': 'تعديل الرسالة الترحيبية', 'ui_welcome_ar': 'تعديل النص العربي',
           'ui_welcome_en': 'تعديل النص الإنجليزي', 'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
@@ -35,7 +35,7 @@ def show(api, cid):
                      [s.btn('🌐 العربية / English', 'settings:lang', s.ui_icon('ui_language'))]])
     photo = values.get('cover_photo')
     if photo is None:
-        return s.card(api, cid, 'assets/vexa-ai-cover.jpg', 'VEXA STORE', text, keyboard)
+        return s.card(api, cid, 'assets/vexa-ai-cover.jpg', 'SAU2030 DIGITAL', text, keyboard)
     if photo:
         # Long welcome text remains a separate message to respect caption limits.
         short = int(values.get('length_' + lang, '200')) <= 1024
@@ -100,8 +100,8 @@ def section_button(cid, section):
 def wholesale_home(api, cid):
     body = s.tr(
         cid,
-        '<b>VEXA STORE</b>\nمورد اشتراكات ومنتجات رقمية للتجّار وأصحاب البوتات.\n\nاختر قسمًا للاطلاع على الباقات والأسعار والتوفر.',
-        '<b>VEXA STORE</b>\nDigital subscriptions and products for merchants and bot owners.\n\nChoose a department to see plans, prices and availability.',
+        '<b>SAU2030 DIGITAL</b>\nمورد اشتراكات ومنتجات رقمية للتجّار وأصحاب البوتات.\n\nاختر قسمًا للاطلاع على الباقات والأسعار والتوفر.',
+        '<b>SAU2030 DIGITAL</b>\nDigital subscriptions and products for merchants and bot owners.\n\nChoose a department to see plans, prices and availability.',
     )
     groups = catalog_groups(cid)
     rows = [[section_button(cid, 'ai'), section_button(cid, 'computer')]]

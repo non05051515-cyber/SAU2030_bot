@@ -26,7 +26,7 @@ def action(api,cid,value):
   with s.db() as db:
    setup(db)
    db.execute('INSERT INTO star_invoices VALUES (?,?,?,?,?,?,?,?,?)',(payload,cid,pid,n,str(usd),str(sar),qty,None,'pending'))
-  result=api.call('sendInvoice',chat_id=cid,title=s.name(pid,cid)[:32],description=('VEXA STORE — '+s.name(pid,cid))[:255],payload=payload,currency='XTR',prices=[{'label':'VEXA STORE', 'amount':n}])
+  result=api.call('sendInvoice',chat_id=cid,title=s.name(pid,cid)[:32],description=('SAU2030 DIGITAL — '+s.name(pid,cid))[:255],payload=payload,currency='XTR',prices=[{'label':'SAU2030 DIGITAL', 'amount':n}])
   if not result:s.send(api,cid,'⚠️ تعذر فتح فاتورة النجوم. حاول لاحقًا.')
   return True
  if value.startswith('paygifts:'):

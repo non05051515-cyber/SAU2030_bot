@@ -269,7 +269,7 @@ def menu(cid=0):
         return button
     rows = [[rbtn(tr(cid, '🚀 ابدأ', '🚀 Start'), 'ui_start'),
              rbtn(tr(cid, '🛍 المنتجات', '🛍 Products'), 'ui_products'),
-             rbtn('⚡ VEXA VOLT', 'ui_volt')],
+             rbtn('⚡ SAU2030 SUPPORT', 'ui_volt')],
             [rbtn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'ui_account'),
              rbtn('🔗 API', 'ui_api'),
              rbtn(tr(cid, '🛡 الضمان', '🛡 Warranty'), 'ui_warranty')],
@@ -520,10 +520,10 @@ def customer_link(cid):
 UI_ICON_LABELS = {
     'ui_category_description': 'تعديل وصف القسم',
     'ui_start': '🚀 ابدأ / START', 'ui_products': '🛒 المنتجات', 'ui_topup': '💰 شحن الرصيد',
-    'ui_referrals': '💎 الإحالات', 'ui_account': '📦 طلباتي', 'ui_settings': 'الإعدادات', 'ui_coupon': 'كود الخصم', 'ui_support': '⚡ VEXA VOLT',
+    'ui_referrals': '💎 الإحالات', 'ui_account': '📦 طلباتي', 'ui_settings': 'الإعدادات', 'ui_coupon': 'كود الخصم', 'ui_support': '⚡ SAU2030 SUPPORT',
     'ui_report': '⚠️ إبلاغ عن مشكلة', 'ui_currency': '💱 العملة', 'ui_language': '🌐 اللغة',
-    'ui_api': '🔗 API', 'ui_warranty': '🛡 الضمان', 'ui_volt': '⚡ VEXA VOLT',
-    'ui_community': '📢 مجتمع VEXA STORE',
+    'ui_api': '🔗 API', 'ui_warranty': '🛡 الضمان', 'ui_volt': '⚡ SAU2030 SUPPORT',
+    'ui_community': '📢 مجتمع SAU2030 DIGITAL',
     'ui_wallet_balance': '💰 أيقونة رصيد المحفظة',
     'home_points': '⭐ أيقونة نقاط العميل في الصفحة الرئيسية',
     'ui_admin': '🧾 لوحة الطلبات', 'ui_back': '↩️ رجوع', 'ui_home': '🏠 الرئيسية',
@@ -2822,7 +2822,7 @@ def admin_icons(api, cid):
 TELEGRAM_BOTTOM_BUTTONS = (
     ('ui_start', '🚀 ابدأ'),
     ('ui_products', '🛍 المنتجات'),
-    ('ui_volt', '⚡ VEXA VOLT'),
+    ('ui_volt', '⚡ SAU2030 SUPPORT'),
     ('ui_account', '👛 المحفظة'),
     ('ui_api', '🔗 API'),
     ('ui_warranty', '🛡 الضمان'),
@@ -2847,7 +2847,7 @@ def admin_telegram_bottom_buttons(api, cid):
 MAIN_CUSTOMIZABLE_BUTTONS = (
     ('ui_start', '🚀 ابدأ'),
     ('ui_products', '🛍 المنتجات'),
-    ('ui_support', '⚡ VEXA VOLT'),
+    ('ui_support', '⚡ SAU2030 SUPPORT'),
     ('pay_wallet', '👛 المحفظة'),
     ('ui_api', '🔗 API'),
     ('ui_warranty', '🛡 الضمان'),
@@ -3032,7 +3032,7 @@ def broadcast_product_alert(api, pid, kind='new'):
     for user_id in users:
         try:
             cp = custom_product(pid)
-            heading = '✨ <b>NEW PRODUCT — VEXA STORE</b>' if kind == 'new' else '🔥 <b>BACK IN STOCK — VEXA STORE</b>'
+            heading = '✨ <b>NEW PRODUCT — SAU2030 DIGITAL</b>' if kind == 'new' else '🔥 <b>BACK IN STOCK — SAU2030 DIGITAL</b>'
             if cp:
                 _, product_name, description, price_usd, available, category_id, stock = cp
                 text = heading + '\\n\\n<b>' + esc(product_name) + '</b>'
@@ -3074,7 +3074,7 @@ def broadcast_new_products(api):
             title = variant['name'][language]
             description = product_description(pid, cid)
             stock = variant.get('source_stock', 0)
-            text = tr(cid, '🔥 <b>منتج جديد في VEXA STORE</b>', '🔥 <b>New product at VEXA STORE</b>')
+            text = tr(cid, '🔥 <b>منتج جديد في SAU2030 DIGITAL</b>', '🔥 <b>New product at SAU2030 DIGITAL</b>')
             text += f'\n\n<b>{esc(title)}</b>\n➕ {tr(cid, "تمت الإضافة", "Added")}: {stock}\n📦 {tr(cid, "الكمية الحالية", "Current stock")}: {stock}'
             text += f'\n💵 {tr(cid, "السعر", "Price")}: {price(cid, pid, "SAR")} / {price(cid, pid, "USD")}\n\n{esc(description)}'
             rows = [[btn(tr(cid, '🛒 اشترِ الآن', '🛒 Buy now'), 'item:' + pid, style='success')]] if stock > 0 else []
@@ -3289,9 +3289,9 @@ def home(api, cid):
     with db() as conn:
         purchases = conn.execute('SELECT COUNT(*) FROM orders WHERE cid=? AND status="paid"', (cid,)).fetchone()[0]
     iw=home_text_icon('welcome','👋'); im=home_text_icon('member','🆔'); ia=home_text_icon('account','👤'); ib=home_text_icon('balance','💳'); ip=home_text_icon('purchases','🛍'); ips=home_text_icon('points','⭐')
-    text = tr(cid, f'{iw} <b>أهلاً بك في VEXA STORE!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to VEXA STORE!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
+    text = tr(cid, f'{iw} <b>أهلاً بك في SAU2030 DIGITAL!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to SAU2030 DIGITAL!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
     rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='primary')], [btn(tr(cid,'الإحالات','Referrals'),'referrals',ui_icon('ui_referrals'),style='primary'), btn(tr(cid,'حسابي','My account'),'wallet',ui_icon('ui_account'),style='primary')], [btn(tr(cid,'تواصل مع الدعم','Contact support'),'support',ui_icon('ui_support'),style='primary'), btn(tr(cid,'إبلاغ عن مشكلة','Report issue'),'support',ui_icon('ui_report'),style='primary')], [btn('Language / اللغة','settings:lang',ui_icon('ui_language'),style='primary')]]
-    rows.append([btn(tr(cid, '📢 مجتمع VEXA STORE', '📢 VEXA STORE Community'), 'community', ui_icon('ui_community'), style='primary')])
+    rows.append([btn(tr(cid, '📢 مجتمع SAU2030 DIGITAL', '📢 SAU2030 DIGITAL Community'), 'community', ui_icon('ui_community'), style='primary')])
     if cid == G.get('ADMIN_ID'):
         rows.append([btn('لوحة الطلبات', 'admin', ui_icon('ui_admin'), style='primary')])
     send(api, cid, text, kb(rows))
@@ -3487,7 +3487,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
-        rows.append([btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')])
+        rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
         markup = kb(rows)
         override = saved_product_photo(pid)
         if override is not None:
@@ -3591,7 +3591,7 @@ def category(api, cid, pid):
     description = product_description(pid, cid)
     text = esc(name(pid, cid)) + '\n\n' + info_block(pid, cid) + '\n\n' + esc(tr(cid, '✅ متوفر' if in_stock(pid) else '🔴 نفدت الكمية', '✅ Available' if in_stock(pid) else '🔴 Out of stock')) + '\n\n' + esc(description)
     rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid)]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid)]
     card(api, cid, f'assets/{pid}.png', name(pid, cid), text, product_keyboard(cid, rows, 'c:' + pid), pid=pid)
 
 
@@ -3612,7 +3612,7 @@ def item(api, cid, pid):
         if desc:
             text += '\n\n<b>' + tr(cid,'تفاصيل المنتج','Product details') + '</b>\n' + styled_product_description(pid, cid)
         rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-        rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + category_id)]
+        rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + category_id)]
         card(api, cid, None, name(pid, cid), text, kb(rows), pid=pid)
         return
     lang = prefs(cid)[0]
@@ -3635,7 +3635,7 @@ def item(api, cid, pid):
         if v.get('category') == 'chatgpt':
             order_label = tr(cid, '🛒 شراء الآن • ', '🛒 Buy now • ') + price(cid, pid)
         rows.append([btn(order_label, 'buy:' + pid, style='primary' if v.get('category') == 'chatgpt' else None)])
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + v['category'])]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + v['category'])]
     card(api, cid, v.get('image'), name(pid, cid), text, kb(rows), pid=pid)
 
 
@@ -3675,7 +3675,7 @@ def wallet(api, cid):
     sar = wallet_balance(cid).quantize(Decimal('0.01'))
     balance_icon = ui_icon('ui_wallet_balance')
     balance_mark = ('<tg-emoji emoji-id="' + esc(balance_icon) + '">💰</tg-emoji>') if balance_icon else '💰'
-    text = tr(cid, '<b>محفظة VEXA</b>\n\n', '<b>VEXA Wallet</b>\n\n')
+    text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
     text += balance_mark + ' <b>' + tr(cid, 'رصيدك الحالي:', 'Your current balance:') + f'</b> {sar:.2f} ' + tr(cid, 'ر.س', 'SAR')
     rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
              btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
@@ -3779,7 +3779,7 @@ def wallet_crypto(api, cid, value):
     value = Decimal(value).quantize(Decimal('0.01'))
     usd = (value / RATE).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     topup_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, f'VEXA wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+    invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
     if not invoice:
         send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{value}')]))
         return
@@ -3909,7 +3909,7 @@ def pay_with_crypto(api, cid, pid):
     if usd == 0:
         return pay_with_wallet(api, cid, pid)
     order_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, 'VEXA STORE — ' + name(pid, cid), 'order:' + order_id)
+    invoice = crypto_invoice(usd, 'SAU2030 DIGITAL — ' + name(pid, cid), 'order:' + order_id)
     if not invoice:
         return send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, 'buy:' + pid)]))
     invoice_id, url = invoice
@@ -4602,7 +4602,7 @@ def action(api, cid, value):
         method, _, pid = arg.partition(':')
         receipt_request(api, cid, LEGACY.get(pid, pid), method)
     elif prefix == 'community':
-        send(api, cid, tr(cid, '📢 <b>مجتمع VEXA STORE</b>\n\n🟢 المنتجات والاشتراكات المتوفرة\n🎁 أكواد الخصم والعروض\n🆕 المنتجات الجديدة\n🔔 تنبيهات التوفر\n\n🚀 انضم إلى مجموعتنا الرسمية!', '📢 <b>VEXA STORE Community</b>\n\n🟢 Available products and subscriptions\n🎁 Discount codes and offers\n🆕 New products\n🔔 Restock alerts\n\n🚀 Join our official group!'), kb([[{'text': tr(cid, '👥 الانضمام للمجموعة', '👥 Join the group'), 'url': 'https://t.me/SAU2030_k'}], [btn(tr(cid, '↩️ الرئيسية', '↩️ Home'), 'home')]]))
+        send(api, cid, tr(cid, '📢 <b>مجتمع SAU2030 DIGITAL</b>\n\n🟢 المنتجات والاشتراكات المتوفرة\n🎁 أكواد الخصم والعروض\n🆕 المنتجات الجديدة\n🔔 تنبيهات التوفر\n\n🚀 انضم إلى مجموعتنا الرسمية!', '📢 <b>SAU2030 DIGITAL Community</b>\n\n🟢 Available products and subscriptions\n🎁 Discount codes and offers\n🆕 New products\n🔔 Restock alerts\n\n🚀 Join our official group!'), kb([[{'text': tr(cid, '👥 الانضمام للمجموعة', '👥 Join the group'), 'url': 'https://t.me/SAU2030_k'}], [btn(tr(cid, '↩️ الرئيسية', '↩️ Home'), 'home')]]))
     elif prefix == 'support':
         send(api, cid, 'Support:' + SUPPORT, menu(cid))
     elif prefix == 'api':
@@ -4630,7 +4630,7 @@ def install(namespace):
                       'handle_admin_product': handle_admin_product, 'handle_info_warranty': handle_info_warranty, 'handle_info_icon': handle_info_icon})
     menu_actions = namespace.setdefault('MENU_ACTIONS', namespace.get('MENU', {}))
     menu_actions.update({'🚀 ابدأ': 'start', '🚀 Start': 'start', '🛍 المنتجات': 'products',
-                         '🛍 Products': 'products', '⚡ VEXA VOLT': 'support', '⚡ VEXA VOLT': 'support',
+                         '🛍 Products': 'products', '⚡ SAU2030 SUPPORT': 'support', '⚡ SAU2030 SUPPORT': 'support',
                          '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
                          '🛡 الضمان': 'warranty', '🛡 Warranty': 'warranty',
                          '🌐 اللغة': 'settings:lang', '🌐 Language': 'settings:lang',
@@ -4666,7 +4666,7 @@ def install(namespace):
             title = variant['name'][language]
             description = product_description(pid, cid)
             stock = variant.get('source_stock', 0)
-            text = tr(cid, '🔥 <b>منتج جديد في VEXA STORE</b>', '🔥 <b>New product at VEXA STORE</b>')
+            text = tr(cid, '🔥 <b>منتج جديد في SAU2030 DIGITAL</b>', '🔥 <b>New product at SAU2030 DIGITAL</b>')
             text += f'\n\n<b>{esc(title)}</b>\n➕ {tr(cid, "تمت الإضافة", "Added")}: {stock}\n📦 {tr(cid, "الكمية الحالية", "Current stock")}: {stock}'
             text += f'\n💵 {tr(cid, "السعر", "Price")}: {price(cid, pid, "SAR")} / {price(cid, pid, "USD")}\n\n{esc(description)}'
             rows = [[btn(tr(cid, '🛒 اشترِ الآن', '🛒 Buy now'), 'item:' + pid, style='success')]] if stock > 0 else []
@@ -4706,8 +4706,8 @@ def name(pid, cid=0):
 
 def start(api, cid):
     reset_navigation_state(cid)
-    send(api, cid, tr(cid, '👋 <b>مرحباً بك في VEXA STORE</b>\n\nمتجر الخدمات والاشتراكات الرقمية.',
-                     '👋 <b>Welcome to VEXA STORE</b>\n\nDigital services and subscriptions.'),
+    send(api, cid, tr(cid, '👋 <b>مرحباً بك في SAU2030 DIGITAL</b>\n\nمتجر الخدمات والاشتراكات الرقمية.',
+                     '👋 <b>Welcome to SAU2030 DIGITAL</b>\n\nDigital services and subscriptions.'),
          kb([[btn('🚀 START | ابدأ', 'enter_store', ui_icon('ui_start'), style='primary')], [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'), style='primary')]]))
 
 
@@ -4716,9 +4716,9 @@ def home(api, cid):
     with db() as conn:
         purchases = conn.execute('SELECT COUNT(*) FROM orders WHERE cid=? AND status="paid"', (cid,)).fetchone()[0]
     iw=home_text_icon('welcome','👋'); im=home_text_icon('member','🆔'); ia=home_text_icon('account','👤'); ib=home_text_icon('balance','💳'); ip=home_text_icon('purchases','🛍'); ips=home_text_icon('points','⭐')
-    text = tr(cid, f'{iw} <b>أهلاً بك في VEXA STORE!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to VEXA STORE!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
+    text = tr(cid, f'{iw} <b>أهلاً بك في SAU2030 DIGITAL!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to SAU2030 DIGITAL!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
     rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='primary')], [btn(tr(cid,'الإحالات','Referrals'),'referrals',ui_icon('ui_referrals'),style='primary'), btn(tr(cid,'حسابي','My account'),'wallet',ui_icon('ui_account'),style='primary')], [btn(tr(cid,'تواصل مع الدعم','Contact support'),'support',ui_icon('ui_support'),style='primary'), btn(tr(cid,'إبلاغ عن مشكلة','Report issue'),'support',ui_icon('ui_report'),style='primary')], [btn(tr(cid,'العملة','Currency'),'settings:currency',ui_icon('ui_currency'),style='primary'), btn('Language / اللغة','settings:lang',ui_icon('ui_language'),style='primary')]]
-    rows.append([btn(tr(cid, '📢 مجتمع VEXA STORE', '📢 VEXA STORE Community'), 'community', ui_icon('ui_community'), style='primary')])
+    rows.append([btn(tr(cid, '📢 مجتمع SAU2030 DIGITAL', '📢 SAU2030 DIGITAL Community'), 'community', ui_icon('ui_community'), style='primary')])
     if cid == G.get('ADMIN_ID'):
         rows.append([btn('لوحة الطلبات', 'admin', ui_icon('ui_admin'), style='primary')])
     send(api, cid, text, kb(rows))
@@ -4821,7 +4821,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
-        rows.append([btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')])
+        rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
         markup = kb(rows)
         override = saved_product_photo(pid)
         if override is not None:
@@ -4919,7 +4919,7 @@ def category(api, cid, pid):
     description = product_description(pid, cid)
     text = esc(name(pid, cid)) + '\n\n' + info_block(pid, cid) + '\n\n' + esc(tr(cid, '✅ متوفر' if in_stock(pid) else '🔴 نفدت الكمية', '✅ Available' if in_stock(pid) else '🔴 Out of stock')) + '\n\n' + esc(description)
     rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid)]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid)]
     card(api, cid, f'assets/{pid}.png', name(pid, cid), text, product_keyboard(cid, rows, 'c:' + pid), pid=pid)
 
 
@@ -4940,7 +4940,7 @@ def item(api, cid, pid):
         if desc:
             text += '\n\n<b>' + tr(cid,'تفاصيل المنتج','Product details') + '</b>\n' + styled_product_description(pid, cid)
         rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-        rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + category_id)]
+        rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + category_id)]
         card(api, cid, None, name(pid, cid), text, kb(rows), pid=pid)
         return
     lang = prefs(cid)[0]
@@ -4960,7 +4960,7 @@ def item(api, cid, pid):
     rows = []
     if can_order(pid):
         rows.append([btn(tr(cid, '🛒 طلب قطعة واحدة', '🛒 Order one item'), 'buy:' + pid)])
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + v['category'])]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + v['category'])]
     card(api, cid, v.get('image'), name(pid, cid), text, kb(rows), pid=pid)
 
 
@@ -5000,7 +5000,7 @@ def wallet(api, cid):
     sar = wallet_balance(cid).quantize(Decimal('0.01'))
     balance_icon = ui_icon('ui_wallet_balance')
     balance_mark = ('<tg-emoji emoji-id="' + esc(balance_icon) + '">💰</tg-emoji>') if balance_icon else '💰'
-    text = tr(cid, '<b>محفظة VEXA</b>\n\n', '<b>VEXA Wallet</b>\n\n')
+    text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
     text += balance_mark + ' <b>' + tr(cid, 'رصيدك الحالي:', 'Your current balance:') + f'</b> {sar:.2f} ' + tr(cid, 'ر.س', 'SAR')
     rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
              btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
@@ -5046,7 +5046,7 @@ def wallet_crypto(api, cid, value):
     value = Decimal(value).quantize(Decimal('0.01'))
     usd = (value / RATE).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     topup_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, f'VEXA wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+    invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
     if not invoice:
         send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{value}')]))
         return
@@ -5174,7 +5174,7 @@ def pay_with_crypto(api, cid, pid):
     if usd == 0:
         return pay_with_wallet(api, cid, pid)
     order_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, 'VEXA STORE — ' + name(pid, cid), 'order:' + order_id)
+    invoice = crypto_invoice(usd, 'SAU2030 DIGITAL — ' + name(pid, cid), 'order:' + order_id)
     if not invoice:
         return send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, 'buy:' + pid)]))
     invoice_id, url = invoice
@@ -5747,7 +5747,7 @@ def install(namespace):
                       'handle_admin_product': handle_admin_product, 'handle_info_warranty': handle_info_warranty, 'handle_info_icon': handle_info_icon})
     menu_actions = namespace.setdefault('MENU_ACTIONS', namespace.get('MENU', {}))
     menu_actions.update({'🚀 ابدأ': 'start', '🚀 Start': 'start', '🛍 المنتجات': 'products',
-                         '🛍 Products': 'products', '⚡ VEXA VOLT': 'support', '⚡ VEXA VOLT': 'support',
+                         '🛍 Products': 'products', '⚡ SAU2030 SUPPORT': 'support', '⚡ SAU2030 SUPPORT': 'support',
                          '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
                          '🛡 الضمان': 'warranty', '🛡 Warranty': 'warranty',
                          '🌐 اللغة': 'settings:lang', '🌐 Language': 'settings:lang',
@@ -7217,7 +7217,7 @@ def broadcast_product_alert(api, pid, kind='new'):
     for user_id in users:
         try:
             cp = custom_product(pid)
-            heading = '✨ <b>NEW PRODUCT — VEXA STORE</b>' if kind == 'new' else '🔥 <b>BACK IN STOCK — VEXA STORE</b>'
+            heading = '✨ <b>NEW PRODUCT — SAU2030 DIGITAL</b>' if kind == 'new' else '🔥 <b>BACK IN STOCK — SAU2030 DIGITAL</b>'
             if cp:
                 _, product_name, description, price_usd, available, category_id, stock = cp
                 text = heading + '\\n\\n<b>' + esc(product_name) + '</b>'
@@ -7259,7 +7259,7 @@ def broadcast_new_products(api):
             title = variant['name'][language]
             description = product_description(pid, cid)
             stock = variant.get('source_stock', 0)
-            text = tr(cid, '🔥 <b>منتج جديد في VEXA STORE</b>', '🔥 <b>New product at VEXA STORE</b>')
+            text = tr(cid, '🔥 <b>منتج جديد في SAU2030 DIGITAL</b>', '🔥 <b>New product at SAU2030 DIGITAL</b>')
             text += f'\n\n<b>{esc(title)}</b>\n➕ {tr(cid, "تمت الإضافة", "Added")}: {stock}\n📦 {tr(cid, "الكمية الحالية", "Current stock")}: {stock}'
             text += f'\n💵 {tr(cid, "السعر", "Price")}: {price(cid, pid, "SAR")} / {price(cid, pid, "USD")}\n\n{esc(description)}'
             rows = [[btn(tr(cid, '🛒 اشترِ الآن', '🛒 Buy now'), 'item:' + pid, style='success')]] if stock > 0 else []
@@ -7474,9 +7474,9 @@ def home(api, cid):
     with db() as conn:
         purchases = conn.execute('SELECT COUNT(*) FROM orders WHERE cid=? AND status="paid"', (cid,)).fetchone()[0]
     iw=home_text_icon('welcome','👋'); im=home_text_icon('member','🆔'); ia=home_text_icon('account','👤'); ib=home_text_icon('balance','💳'); ip=home_text_icon('purchases','🛍'); ips=home_text_icon('points','⭐')
-    text = tr(cid, f'{iw} <b>أهلاً بك في VEXA STORE!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to VEXA STORE!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
+    text = tr(cid, f'{iw} <b>أهلاً بك في SAU2030 DIGITAL!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to SAU2030 DIGITAL!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
     rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='primary')], [btn(tr(cid,'الإحالات','Referrals'),'referrals',ui_icon('ui_referrals'),style='primary'), btn(tr(cid,'حسابي','My account'),'wallet',ui_icon('ui_account'),style='primary')], [btn(tr(cid,'تواصل مع الدعم','Contact support'),'support',ui_icon('ui_support'),style='primary'), btn(tr(cid,'إبلاغ عن مشكلة','Report issue'),'support',ui_icon('ui_report'),style='primary')], [btn('Language / اللغة','settings:lang',ui_icon('ui_language'),style='primary')]]
-    rows.append([btn(tr(cid, '📢 مجتمع VEXA STORE', '📢 VEXA STORE Community'), 'community', ui_icon('ui_community'), style='primary')])
+    rows.append([btn(tr(cid, '📢 مجتمع SAU2030 DIGITAL', '📢 SAU2030 DIGITAL Community'), 'community', ui_icon('ui_community'), style='primary')])
     if cid == G.get('ADMIN_ID'):
         rows.append([btn('لوحة الطلبات', 'admin', ui_icon('ui_admin'), style='primary')])
     send(api, cid, text, kb(rows))
@@ -7673,7 +7673,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
-        rows.append([btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')])
+        rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
         markup = kb(rows)
         override = saved_product_photo(pid)
         if override is not None:
@@ -7777,7 +7777,7 @@ def category(api, cid, pid):
     description = product_description(pid, cid)
     text = esc(name(pid, cid)) + '\n\n' + info_block(pid, cid) + '\n\n' + esc(tr(cid, '✅ متوفر' if in_stock(pid) else '🔴 نفدت الكمية', '✅ Available' if in_stock(pid) else '🔴 Out of stock')) + '\n\n' + esc(description)
     rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid)]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid)]
     card(api, cid, f'assets/{pid}.png', name(pid, cid), text, product_keyboard(cid, rows, 'c:' + pid), pid=pid)
 
 
@@ -7798,7 +7798,7 @@ def item(api, cid, pid):
         if desc:
             text += '\n\n<b>' + tr(cid,'تفاصيل المنتج','Product details') + '</b>\n' + styled_product_description(pid, cid)
         rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-        rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + category_id)]
+        rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + category_id)]
         card(api, cid, None, name(pid, cid), text, kb(rows), pid=pid)
         return
     lang = prefs(cid)[0]
@@ -7821,7 +7821,7 @@ def item(api, cid, pid):
         if v.get('category') == 'chatgpt':
             order_label = tr(cid, '🛒 شراء الآن • ', '🛒 Buy now • ') + price(cid, pid)
         rows.append([btn(order_label, 'buy:' + pid, style='primary' if v.get('category') == 'chatgpt' else None)])
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + v['category'])]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + v['category'])]
     card(api, cid, v.get('image'), name(pid, cid), text, kb(rows), pid=pid)
 
 
@@ -7861,7 +7861,7 @@ def wallet(api, cid):
     sar = wallet_balance(cid).quantize(Decimal('0.01'))
     balance_icon = ui_icon('ui_wallet_balance')
     balance_mark = ('<tg-emoji emoji-id="' + esc(balance_icon) + '">💰</tg-emoji>') if balance_icon else '💰'
-    text = tr(cid, '<b>محفظة VEXA</b>\n\n', '<b>VEXA Wallet</b>\n\n')
+    text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
     text += balance_mark + ' <b>' + tr(cid, 'رصيدك الحالي:', 'Your current balance:') + f'</b> {sar:.2f} ' + tr(cid, 'ر.س', 'SAR')
     rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
              btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
@@ -7965,7 +7965,7 @@ def wallet_crypto(api, cid, value):
     value = Decimal(value).quantize(Decimal('0.01'))
     usd = (value / RATE).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     topup_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, f'VEXA wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+    invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
     if not invoice:
         send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{value}')]))
         return
@@ -8095,7 +8095,7 @@ def pay_with_crypto(api, cid, pid):
     if usd == 0:
         return pay_with_wallet(api, cid, pid)
     order_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, 'VEXA STORE — ' + name(pid, cid), 'order:' + order_id)
+    invoice = crypto_invoice(usd, 'SAU2030 DIGITAL — ' + name(pid, cid), 'order:' + order_id)
     if not invoice:
         return send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, 'buy:' + pid)]))
     invoice_id, url = invoice
@@ -8673,7 +8673,7 @@ def action(api, cid, value):
         method, _, pid = arg.partition(':')
         receipt_request(api, cid, LEGACY.get(pid, pid), method)
     elif prefix == 'community':
-        send(api, cid, tr(cid, '📢 <b>مجتمع VEXA STORE</b>\n\n🟢 المنتجات والاشتراكات المتوفرة\n🎁 أكواد الخصم والعروض\n🆕 المنتجات الجديدة\n🔔 تنبيهات التوفر\n\n🚀 انضم إلى مجموعتنا الرسمية!', '📢 <b>VEXA STORE Community</b>\n\n🟢 Available products and subscriptions\n🎁 Discount codes and offers\n🆕 New products\n🔔 Restock alerts\n\n🚀 Join our official group!'), kb([[{'text': tr(cid, '👥 الانضمام للمجموعة', '👥 Join the group'), 'url': 'https://t.me/SAU2030_k'}], [btn(tr(cid, '↩️ الرئيسية', '↩️ Home'), 'home')]]))
+        send(api, cid, tr(cid, '📢 <b>مجتمع SAU2030 DIGITAL</b>\n\n🟢 المنتجات والاشتراكات المتوفرة\n🎁 أكواد الخصم والعروض\n🆕 المنتجات الجديدة\n🔔 تنبيهات التوفر\n\n🚀 انضم إلى مجموعتنا الرسمية!', '📢 <b>SAU2030 DIGITAL Community</b>\n\n🟢 Available products and subscriptions\n🎁 Discount codes and offers\n🆕 New products\n🔔 Restock alerts\n\n🚀 Join our official group!'), kb([[{'text': tr(cid, '👥 الانضمام للمجموعة', '👥 Join the group'), 'url': 'https://t.me/SAU2030_k'}], [btn(tr(cid, '↩️ الرئيسية', '↩️ Home'), 'home')]]))
     elif prefix == 'support':
         send(api, cid, 'Support:' + SUPPORT, menu(cid))
     elif prefix == 'api':
@@ -8701,7 +8701,7 @@ def install(namespace):
                       'handle_admin_product': handle_admin_product, 'handle_info_warranty': handle_info_warranty, 'handle_info_icon': handle_info_icon})
     menu_actions = namespace.setdefault('MENU_ACTIONS', namespace.get('MENU', {}))
     menu_actions.update({'🚀 ابدأ': 'start', '🚀 Start': 'start', '🛍 المنتجات': 'products',
-                         '🛍 Products': 'products', '⚡ VEXA VOLT': 'support', '⚡ VEXA VOLT': 'support',
+                         '🛍 Products': 'products', '⚡ SAU2030 SUPPORT': 'support', '⚡ SAU2030 SUPPORT': 'support',
                          '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
                          '🛡 الضمان': 'warranty', '🛡 Warranty': 'warranty',
                          '🌐 اللغة': 'settings:lang', '🌐 Language': 'settings:lang',
@@ -8737,7 +8737,7 @@ def install(namespace):
             title = variant['name'][language]
             description = product_description(pid, cid)
             stock = variant.get('source_stock', 0)
-            text = tr(cid, '🔥 <b>منتج جديد في VEXA STORE</b>', '🔥 <b>New product at VEXA STORE</b>')
+            text = tr(cid, '🔥 <b>منتج جديد في SAU2030 DIGITAL</b>', '🔥 <b>New product at SAU2030 DIGITAL</b>')
             text += f'\n\n<b>{esc(title)}</b>\n➕ {tr(cid, "تمت الإضافة", "Added")}: {stock}\n📦 {tr(cid, "الكمية الحالية", "Current stock")}: {stock}'
             text += f'\n💵 {tr(cid, "السعر", "Price")}: {price(cid, pid, "SAR")} / {price(cid, pid, "USD")}\n\n{esc(description)}'
             rows = [[btn(tr(cid, '🛒 اشترِ الآن', '🛒 Buy now'), 'item:' + pid, style='success')]] if stock > 0 else []
@@ -8777,8 +8777,8 @@ def name(pid, cid=0):
 
 def start(api, cid):
     reset_navigation_state(cid)
-    send(api, cid, tr(cid, '👋 <b>مرحباً بك في VEXA STORE</b>\n\nمتجر الخدمات والاشتراكات الرقمية.',
-                     '👋 <b>Welcome to VEXA STORE</b>\n\nDigital services and subscriptions.'),
+    send(api, cid, tr(cid, '👋 <b>مرحباً بك في SAU2030 DIGITAL</b>\n\nمتجر الخدمات والاشتراكات الرقمية.',
+                     '👋 <b>Welcome to SAU2030 DIGITAL</b>\n\nDigital services and subscriptions.'),
          kb([[btn('🚀 START | ابدأ', 'enter_store', ui_icon('ui_start'), style='primary')], [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'), style='primary')]]))
 
 
@@ -8787,9 +8787,9 @@ def home(api, cid):
     with db() as conn:
         purchases = conn.execute('SELECT COUNT(*) FROM orders WHERE cid=? AND status="paid"', (cid,)).fetchone()[0]
     iw=home_text_icon('welcome','👋'); im=home_text_icon('member','🆔'); ia=home_text_icon('account','👤'); ib=home_text_icon('balance','💳'); ip=home_text_icon('purchases','🛍'); ips=home_text_icon('points','⭐')
-    text = tr(cid, f'{iw} <b>أهلاً بك في VEXA STORE!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to VEXA STORE!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
+    text = tr(cid, f'{iw} <b>أهلاً بك في SAU2030 DIGITAL!</b>\n\n{im} رقم العضوية: <code>{cid}</code>\n{ia} حسابك: <a href="tg://user?id={cid}">فتح الحساب</a>\n{ib} الرصيد: <b>{balance_sar:.2f} ر.س</b>\n{ip} المشتريات: <b>{purchases}</b>\n{ips} النقاط: <b>{loyalty_points(cid)}</b>\n\nاختر من القائمة أدناه:', f'{iw} <b>Welcome to SAU2030 DIGITAL!</b>\n\n{im} Member ID: <code>{cid}</code>\n{ia} Account: <a href="tg://user?id={cid}">Open profile</a>\n{ib} Balance: <b>{balance_sar:.2f} SAR</b>\n{ip} Purchases: <b>{purchases}</b>\n{ips} Points: <b>{loyalty_points(cid)}</b>\n\nChoose from the menu below:')
     rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='primary')], [btn(tr(cid,'الإحالات','Referrals'),'referrals',ui_icon('ui_referrals'),style='primary'), btn(tr(cid,'حسابي','My account'),'wallet',ui_icon('ui_account'),style='primary')], [btn(tr(cid,'تواصل مع الدعم','Contact support'),'support',ui_icon('ui_support'),style='primary'), btn(tr(cid,'إبلاغ عن مشكلة','Report issue'),'support',ui_icon('ui_report'),style='primary')], [btn(tr(cid,'العملة','Currency'),'settings:currency',ui_icon('ui_currency'),style='primary'), btn('Language / اللغة','settings:lang',ui_icon('ui_language'),style='primary')]]
-    rows.append([btn(tr(cid, '📢 مجتمع VEXA STORE', '📢 VEXA STORE Community'), 'community', ui_icon('ui_community'), style='primary')])
+    rows.append([btn(tr(cid, '📢 مجتمع SAU2030 DIGITAL', '📢 SAU2030 DIGITAL Community'), 'community', ui_icon('ui_community'), style='primary')])
     if cid == G.get('ADMIN_ID'):
         rows.append([btn('لوحة الطلبات', 'admin', ui_icon('ui_admin'), style='primary')])
     send(api, cid, text, kb(rows))
@@ -8932,7 +8932,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
-        rows.append([btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')])
+        rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
         markup = kb(rows)
         override = saved_product_photo(pid)
         if override is not None:
@@ -9030,7 +9030,7 @@ def category(api, cid, pid):
     description = product_description(pid, cid)
     text = esc(name(pid, cid)) + '\n\n' + info_block(pid, cid) + '\n\n' + esc(tr(cid, '✅ متوفر' if in_stock(pid) else '🔴 نفدت الكمية', '✅ Available' if in_stock(pid) else '🔴 Out of stock')) + '\n\n' + esc(description)
     rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid)]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid)]
     card(api, cid, f'assets/{pid}.png', name(pid, cid), text, product_keyboard(cid, rows, 'c:' + pid), pid=pid)
 
 
@@ -9051,7 +9051,7 @@ def item(api, cid, pid):
         if desc:
             text += '\n\n<b>' + tr(cid,'تفاصيل المنتج','Product details') + '</b>\n' + styled_product_description(pid, cid)
         rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
-        rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + category_id)]
+        rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + category_id)]
         card(api, cid, None, name(pid, cid), text, kb(rows), pid=pid)
         return
     lang = prefs(cid)[0]
@@ -9071,7 +9071,7 @@ def item(api, cid, pid):
     rows = []
     if can_order(pid):
         rows.append([btn(tr(cid, '🛒 طلب قطعة واحدة', '🛒 Order one item'), 'buy:' + pid)])
-    rows += [[btn(tr(cid, '⚡ VEXA VOLT', '⚡ VEXA VOLT'), 'support')], nav(cid, 'product:' + v['category'])]
+    rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + v['category'])]
     card(api, cid, v.get('image'), name(pid, cid), text, kb(rows), pid=pid)
 
 
@@ -9111,7 +9111,7 @@ def wallet(api, cid):
     sar = wallet_balance(cid).quantize(Decimal('0.01'))
     balance_icon = ui_icon('ui_wallet_balance')
     balance_mark = ('<tg-emoji emoji-id="' + esc(balance_icon) + '">💰</tg-emoji>') if balance_icon else '💰'
-    text = tr(cid, '<b>محفظة VEXA</b>\n\n', '<b>VEXA Wallet</b>\n\n')
+    text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
     text += balance_mark + ' <b>' + tr(cid, 'رصيدك الحالي:', 'Your current balance:') + f'</b> {sar:.2f} ' + tr(cid, 'ر.س', 'SAR')
     rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
              btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
@@ -9157,7 +9157,7 @@ def wallet_crypto(api, cid, value):
     value = Decimal(value).quantize(Decimal('0.01'))
     usd = (value / RATE).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     topup_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, f'VEXA wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+    invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
     if not invoice:
         send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{value}')]))
         return
@@ -9340,7 +9340,7 @@ def pay_with_crypto(api, cid, pid):
     if usd == 0:
         return pay_with_wallet(api, cid, pid)
     order_id = uuid.uuid4().hex[:16]
-    invoice = crypto_invoice(usd, 'VEXA STORE — ' + name(pid, cid), 'order:' + order_id)
+    invoice = crypto_invoice(usd, 'SAU2030 DIGITAL — ' + name(pid, cid), 'order:' + order_id)
     if not invoice:
         return send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, 'buy:' + pid)]))
     invoice_id, url = invoice
@@ -9931,7 +9931,7 @@ def install(namespace):
                       'handle_admin_product': handle_admin_product, 'handle_info_warranty': handle_info_warranty, 'handle_info_icon': handle_info_icon})
     menu_actions = namespace.setdefault('MENU_ACTIONS', namespace.get('MENU', {}))
     menu_actions.update({'🚀 ابدأ': 'start', '🚀 Start': 'start', '🛍 المنتجات': 'products',
-                         '🛍 Products': 'products', '⚡ VEXA VOLT': 'support', '⚡ VEXA VOLT': 'support',
+                         '🛍 Products': 'products', '⚡ SAU2030 SUPPORT': 'support', '⚡ SAU2030 SUPPORT': 'support',
                          '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
                          '🛡 الضمان': 'warranty', '🛡 Warranty': 'warranty',
                          '🌐 اللغة': 'settings:lang', '🌐 Language': 'settings:lang',

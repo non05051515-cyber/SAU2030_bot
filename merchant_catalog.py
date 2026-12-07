@@ -96,8 +96,8 @@ def category_name(cid, category):
 def home(api, cid):
     balance = s.wallet_balance(cid) / s.RATE
     text = s.tr(cid,
-        "<b>أهلًا بك في VEXA STORE</b>\nاشتراكات رقمية بالجملة للتجّار وأصحاب البوتات.\n\n",
-        "<b>Welcome to VEXA STORE</b>\nWholesale digital subscriptions for merchants and bot owners.\n\n",
+        "<b>أهلًا بك في SAU2030 DIGITAL</b>\nاشتراكات رقمية بالجملة للتجّار وأصحاب البوتات.\n\n",
+        "<b>Welcome to SAU2030 DIGITAL</b>\nWholesale digital subscriptions for merchants and bot owners.\n\n",
     ) + s.tr(cid, f"💰 <b>رصيدك:</b> ${balance:.2f}", f"💰 <b>Balance:</b> ${balance:.2f}")
     rows = [
         [s.btn(s.tr(cid, "🛒 المتجر", "🛒 Shop"), "merchant:shop", style="success")],
@@ -140,8 +140,8 @@ def shop(api, cid):
         rows.append([s.btn("إنشاء وصف مقترح", "merchant:describe", style="primary")])
     channel = setting("welcome_channel_url", "https://example.com/channel")
     group = setting("welcome_group_url", "https://example.com/group")
-    title = s.tr(cid, "<b>VEXA STORE — اشتراكات رقمية للتجّار</b>",
-                 "<b>VEXA STORE — Digital subscriptions for merchants</b>")
+    title = s.tr(cid, "<b>SAU2030 DIGITAL — اشتراكات رقمية للتجّار</b>",
+                 "<b>SAU2030 DIGITAL — Digital subscriptions for merchants</b>")
     note = s.tr(cid, "اختر قسمًا لتصفح المنتجات والأسعار والكميات.",
                 "Choose a category to browse products, prices and stock.")
     links = ('<a href="' + s.esc(channel) + '">' + s.tr(cid, "القناة", "Channel") + '</a> · ' +
