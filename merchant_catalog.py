@@ -21,6 +21,12 @@ CATEGORY_NAMES = {
 PAGE_SIZE = 12
 
 
+def _ensure_settings_schema():
+    """Keep settings reads safe when the SQLite path changes during tests or runtime."""
+    with s.db() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS merchant_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+
+
 def setup():
     with s.db() as db:
         db.execute("CREATE TABLE IF NOT EXISTS merchant_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -108,6 +114,7 @@ def home(api, cid):
 
 
 def setting(key, fallback=""):
+    _ensure_settings_schema()
     with s.db() as db:
         row = db.execute("SELECT value FROM merchant_settings WHERE key=?", (key,)).fetchone()
     return row[0] if row else fallback
@@ -227,6 +234,7 @@ def section(api, cid, category, page=0):
 
 
 def channel_target():
+    _ensure_settings_schema()
     with s.db() as db:
         row = db.execute("SELECT value FROM merchant_settings WHERE key='announcement_channel'").fetchone()
     return int(row[0]) if row else None
