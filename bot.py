@@ -430,7 +430,7 @@ def warm_arabic_descriptions():
 
 
 def apply_requested_catalog_updates():
- """Apply the owner's Apple Pay SKU once; restarts must not replenish sold stock."""
+ """Create the legacy Apple Pay SKU without adding inventory to a fresh store."""
  key = 'chatgpt_plus_apple_pay_20261111_v1'
  pid = 'custom_chatgpt_plus_applepay'
  ar_name = 'شات جي بي تي بلس Apple Pay'
@@ -440,7 +440,7 @@ def apply_requested_catalog_updates():
  with storefront.db() as conn:
   if not conn.execute('SELECT 1 FROM content_migrations WHERE key=?', (key,)).fetchone():
    conn.execute('INSERT INTO admin_products(pid,name,description,price_sar,available,created_at,category_id,price_usd,stock) VALUES (?,?,?,?,?,?,?,?,?)',
-                (pid, ar_name, ar_description, str(storefront.Decimal('4.00') * storefront.RATE), 1, storefront.now_saudi(), 'chatgpt', '4.00', 2))
+                (pid, ar_name, ar_description, str(storefront.Decimal('4.00') * storefront.RATE), 0, storefront.now_saudi(), 'ai_accounts', '4.00', 0))
    for field,lang,value in [('name','ar',ar_name),('name','en',en_name),('description','ar',ar_description),('description','en',en_description)]:
     conn.execute('INSERT INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)', (pid,field,lang,value))
    conn.execute('INSERT INTO product_info_display(pid,show_price,show_stock,show_warranty,warranty) VALUES (?,1,1,1,?)', (pid,'29 days / ٢٩ يومًا'))
@@ -460,7 +460,7 @@ def apply_chatgpt_stock_update():
    raise RuntimeError('Apple Pay product missing from ChatGPT category')
   if not conn.execute('SELECT 1 FROM content_migrations WHERE key=?', (key,)).fetchone():
    for pid in sorted(ids):
-    qty = 2 if pid == apple else 0
+    qty = 0
     conn.execute('INSERT OR REPLACE INTO product_stock_overrides(pid,stock) VALUES (?,?)', (pid,qty))
     conn.execute('INSERT OR REPLACE INTO product_availability(pid,available) VALUES (?,?)', (pid,int(qty > 0)))
     conn.execute('UPDATE admin_products SET stock=?,available=? WHERE pid=?', (qty,int(qty > 0),pid))

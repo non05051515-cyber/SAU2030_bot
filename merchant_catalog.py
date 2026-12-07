@@ -1,6 +1,6 @@
 """Merchant catalogue and owner-configured product announcements."""
 import re
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 import product_announcements
 import storefront as s
@@ -8,16 +8,10 @@ import storefront as s
 APPLE = "custom_chatgpt_plus_applepay"
 RESET = "merchant_catalog_public_selection_20261119"
 CATEGORY_NAMES = {
-    "chatgpt": "ChatGPT", "gemini": "Gemini", "canva": "Canva",
-    "claude": "Claude", "capcut": "CapCut", "spotify": "Spotify",
-    "gamma": "Gamma AI", "netflix": "Netflix", "duolingo": "Duolingo",
-    "youtube": "YouTube", "microsoft": "Microsoft 365", "figma": "Figma",
-    "adobe": "Adobe", "turnitin": "Turnitin", "grok": "Grok",
-    "elsa": "Elsa Speak", "veo": "Veo 4", "kling": "Kling",
-    "scribd": "Scribd", "zoom": "Zoom", "cursor": "Cursor",
-    "elevenlabs": "ElevenLabs", "daughter": "Daughter",
-    "heygen": "HeyGen", "wink": "Wink",
+    "ai_accounts": ("🤖 حسابات AI", "🤖 AI Accounts"),
+    "api_keys": ("🔑 مفاتيح API", "🔑 API Keys"),
 }
+FEATURED_IDS = ("custom_claude_ai_account", "custom_openai_api_key", "custom_runway_credit")
 PAGE_SIZE = 12
 
 
@@ -33,30 +27,62 @@ def setup():
         db.execute("""CREATE TABLE IF NOT EXISTS merchant_announcement_stock (
             pid TEXT PRIMARY KEY, stock INTEGER NOT NULL, available INTEGER NOT NULL
         )""")
-        if db.execute("SELECT 1 FROM content_migrations WHERE key=?", (RESET,)).fetchone():
+        if not db.execute("SELECT 1 FROM content_migrations WHERE key=?", (RESET,)).fetchone():
+            ids = set(s.VARIANTS) | set(s.G["PRODUCTS"]) | {
+                row[0] for row in db.execute("SELECT pid FROM admin_products")
+            }
+            db.executemany(
+                "INSERT OR REPLACE INTO product_visibility VALUES (?,0)",
+                [(pid,) for pid in ids - {APPLE, *CATEGORY_NAMES}],
+            )
+            db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,1)", (APPLE,))
+            db.execute(
+                "UPDATE admin_products SET category_id=?,name=?,description=?,price_usd=?,price_sar=?,available=0,stock=0 WHERE pid=?",
+                ("ai_accounts", "ChatGPT Plus (Apple Pay)", "اشتراك ChatGPT Plus لمدة شهر، مفعّل عبر Apple Pay. الضمان 29 يومًا.",
+                 "3.99", str((Decimal("3.99") * s.RATE).quantize(Decimal(".01"), rounding=s.ROUND_HALF_UP)), APPLE),
+            )
+            db.execute("INSERT OR REPLACE INTO product_prices VALUES (?,?,'USD')", (APPLE, "3.99"))
+            db.executemany(
+                "INSERT OR REPLACE INTO product_text (pid,field,lang,value) VALUES (?,?,?,?)",
+                [(APPLE, "name", lang, "ChatGPT Plus (Apple Pay)") for lang in ("ar", "en")] + [
+                    (APPLE, "description", "ar", "اشتراك ChatGPT Plus لمدة شهر، مفعّل عبر Apple Pay. الضمان 29 يومًا."),
+                    (APPLE, "description", "en", "One month of ChatGPT Plus, activated via Apple Pay. Includes a 29-day warranty."),
+                ],
+            )
+            db.execute("INSERT INTO content_migrations VALUES (?,?)", (RESET, s.now_saudi()))
+    _seed_ai_catalog()
+
+
+def _seed_ai_catalog():
+    key = "soqid_ai_catalog_seed_20261208_v1"
+    products = [
+        ("custom_claude_ai_account", "حساب Claude", "Claude Account", "49.00", "ai_accounts"),
+        ("custom_openai_api_key", "مفتاح OpenAI API", "OpenAI API Key", "89.00", "api_keys"),
+        ("custom_runway_credit", "رصيد Runway", "Runway Credit", "59.00", "ai_accounts"),
+    ]
+    description_ar = "منتج تجريبي. أضف المخزون الفعلي والوصف النهائي من لوحة المالك قبل تفعيل البيع."
+    description_en = "Setup listing. Add real inventory and final offer details in the owner panel before enabling sales."
+    with s.db() as db:
+        if db.execute("SELECT 1 FROM content_migrations WHERE key=?", (key,)).fetchone():
             return
-        ids = set(s.VARIANTS) | set(s.G["PRODUCTS"]) | {
-            row[0] for row in db.execute("SELECT pid FROM admin_products")
-        }
         db.executemany(
-            "INSERT OR REPLACE INTO product_visibility VALUES (?,0)",
-            [(pid,) for pid in ids - {APPLE, *CATEGORY_NAMES}],
+            "INSERT OR IGNORE INTO admin_categories(cid,name,created_at) VALUES (?,?,?)",
+            [("ai_accounts", "حسابات AI", s.now_saudi()), ("api_keys", "مفاتيح API", s.now_saudi())],
         )
-        db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,1)", (APPLE,))
-        db.execute(
-            "UPDATE admin_products SET name=?,description=?,price_usd=?,price_sar=? WHERE pid=?",
-            ("ChatGPT Plus (Apple Pay)", "اشتراك ChatGPT Plus لمدة شهر، مفعّل عبر Apple Pay. الضمان 29 يومًا.",
-             "3.99", str((Decimal("3.99") * s.RATE).quantize(Decimal(".01"), rounding=s.ROUND_HALF_UP)), APPLE),
-        )
-        db.execute("INSERT OR REPLACE INTO product_prices VALUES (?,?,'USD')", (APPLE, "3.99"))
-        db.executemany(
-            "INSERT OR REPLACE INTO product_text (pid,field,lang,value) VALUES (?,?,?,?)",
-            [(APPLE, "name", lang, "ChatGPT Plus (Apple Pay)") for lang in ("ar", "en")] + [
-                (APPLE, "description", "ar", "اشتراك ChatGPT Plus لمدة شهر، مفعّل عبر Apple Pay. الضمان 29 يومًا."),
-                (APPLE, "description", "en", "One month of ChatGPT Plus, activated via Apple Pay. Includes a 29-day warranty."),
-            ],
-        )
-        db.execute("INSERT INTO content_migrations VALUES (?,?)", (RESET, s.now_saudi()))
+        for pid, name_ar, name_en, price_sar, category in products:
+            usd = (Decimal(price_sar) / s.RATE).quantize(Decimal(".01"), rounding=s.ROUND_HALF_UP)
+            db.execute(
+                "INSERT OR IGNORE INTO admin_products(pid,name,description,price_sar,available,created_at,category_id,price_usd,stock) VALUES (?,?,?,?,?,?,?,?,?)",
+                (pid, name_ar, description_ar, price_sar, 0, s.now_saudi(), category, str(usd), 0),
+            )
+            db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,1)", (pid,))
+            db.execute("INSERT OR REPLACE INTO product_prices VALUES (?,?,?)", (pid, price_sar, "SAR"))
+            db.executemany(
+                "INSERT OR REPLACE INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)",
+                [(pid, "name", "ar", name_ar), (pid, "name", "en", name_en),
+                 (pid, "description", "ar", description_ar), (pid, "description", "en", description_en)],
+            )
+        db.execute("INSERT INTO content_migrations VALUES (?,?)", (key, s.now_saudi()))
 
 
 def catalog():
@@ -80,14 +106,16 @@ def stock(pid):
     return max(0, int(s.product_stock(pid)))
 
 
-def unit_price(pid):
-    value = s.amount(pid, "USD")
-    return f"${value:.2f}" if value is not None else "—"
+def unit_price(pid, cid):
+    currency = s.prefs(cid)[1]
+    value = s.amount(pid, currency)
+    symbol = "$" if currency == "USD" else "ر.س"
+    return f"{value:.2f} {symbol}" if value is not None else "—"
 
 
 def category_name(cid, category):
     if category in CATEGORY_NAMES:
-        return CATEGORY_NAMES[category]
+        return s.tr(cid, *CATEGORY_NAMES[category])
     if category == "direct":
         return s.tr(cid, "منتجات أخرى", "Other products")
     return s.name(category, cid)
@@ -125,9 +153,11 @@ def shop(api, cid):
     buttons = []
     for category, ids in groups.items():
         buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
-                             s.ui_icon(category), style="danger" if category in ("youtube", "daughter") else None))
-    rows = [buttons[index:index + 3] for index in range(0, len(buttons), 3)]
+                             s.ui_icon(category)))
+    rows = [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
     rows += [
+        [s.btn(s.tr(cid, "🔥 الأكثر مبيعًا", "🔥 Best sellers"), "merchant:bestsellers"),
+         s.btn(s.tr(cid, "❓ الأسئلة الشائعة", "❓ FAQ"), "merchant:faq")],
         [s.btn(s.tr(cid, "💳 المحفظة", "💳 Wallet"), "wallet", style="primary"),
          s.btn(s.tr(cid, "🧾 طلباتي", "🧾 My orders"), "myorders")],
         [s.btn(s.tr(cid, "➕ شحن الرصيد", "➕ Top up"), "wallet:topup", style="success"),
@@ -135,18 +165,23 @@ def shop(api, cid):
         [s.btn("العربية / English", "settings:lang")],
     ]
     if cid == s.G["ADMIN_ID"]:
-        rows.append([s.btn("لوحة الإدارة", "admin", style="primary"),
+        rows.append([s.btn("⚙️ لوحة المالك", "admin", style="primary"),
+                     s.btn("📦 إدارة المخزون", "localstockmenu", style="primary")])
+        rows.append([s.btn("إعداد قناة الإعلانات", "merchant:channel", style="primary"),
                      s.btn("تعديل روابط الترحيب", "merchant:links", style="primary")])
         rows.append([s.btn("إنشاء وصف مقترح", "merchant:describe", style="primary")])
-    channel = setting("welcome_channel_url", "https://example.com/channel")
-    group = setting("welcome_group_url", "https://example.com/group")
-    title = s.tr(cid, "<b>SAU2030 DIGITAL — اشتراكات رقمية للتجّار</b>",
-                 "<b>SAU2030 DIGITAL — Digital subscriptions for merchants</b>")
-    note = s.tr(cid, "اختر قسمًا لتصفح المنتجات والأسعار والكميات.",
-                "Choose a category to browse products, prices and stock.")
-    links = ('<a href="' + s.esc(channel) + '">' + s.tr(cid, "القناة", "Channel") + '</a> · ' +
-             '<a href="' + s.esc(group) + '">' + s.tr(cid, "المجموعة", "Group") + '</a>')
-    return s.send(api, cid, title + "\n\n" + links + "\n\n" + note, s.kb(rows))
+    balance = s.wallet_balance(cid).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    text = s.tr(cid,
+        f"<b>SOQID AI · SAU2030 DIGITAL</b>\nمتجر حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك: <b>{balance:.2f} ر.س</b>\nاختر قسمًا لعرض السعر والمخزون المتاح.",
+        f"<b>SOQID AI · SAU2030 DIGITAL</b>\nAI accounts, subscriptions and API keys.\n\n💳 Balance: <b>{balance:.2f} SAR</b>\nChoose a category to see prices and available stock.")
+    links = []
+    for key, label in (("welcome_channel_url", "القناة"), ("welcome_group_url", "المجموعة")):
+        url = setting(key, "")
+        if url and "example.com" not in url and url.startswith("https://"):
+            links.append('<a href="' + s.esc(url) + '">' + s.tr(cid, label, "Channel" if label == "القناة" else "Community") + '</a>')
+    if links:
+        text += "\n\n" + " · ".join(links)
+    return s.send(api, cid, text, s.kb(rows))
 
 
 def owner_input(api, message):
@@ -216,8 +251,8 @@ def section(api, cid, category, page=0):
     for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
         quantity = stock(pid)
         title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
-        quantity_label = s.tr(cid, f"الكمية: {quantity}", f"Stock: {quantity}")
-        rows.append([s.btn(f"{title} · {unit_price(pid)} · {quantity_label}", "options:" + pid,
+        quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
+        rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "options:" + pid,
                            s.product_button_icon(pid, cid) or s.ui_icon(category),
                            style=None if quantity and s.can_order(pid) else "danger")])
     if page or (page + 1) * PAGE_SIZE < len(candidates):
@@ -231,6 +266,62 @@ def section(api, cid, category, page=0):
                  s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
     return s.send(api, cid, "<b>" + s.esc(category_name(cid, category)) + "</b>\n\n" + message, s.kb(rows))
+
+
+def featured(api, cid):
+    rows = []
+    for pid in FEATURED_IDS:
+        if not s.custom_product(pid) or not s.product_visible(pid):
+            continue
+        quantity = stock(pid)
+        stock_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
+        label = f"{s.name(pid, cid)} · {unit_price(pid, cid)} · {stock_label}"
+        rows.append([s.btn(label, "options:" + pid, style=None if quantity and s.can_order(pid) else "danger")])
+    text = s.tr(cid, "✨ <b>منتجات مميزة</b> — اضغط على المنتج لعرض تفاصيله.",
+                "✨ <b>Featured products</b> — tap a product to see its details.")
+    if not rows:
+        text += "\n" + s.tr(cid, "لا توجد منتجات مهيأة بعد.", "No products are configured yet.")
+    rows.append([s.btn(s.tr(cid, "🛍 جميع المنتجات", "🛍 All products"), "merchant:shop")])
+    return s.send(api, cid, text, s.kb(rows))
+
+
+def bestsellers(api, cid):
+    with s.db() as db:
+        sold = db.execute("""SELECT pid,COUNT(*) AS total FROM orders
+            WHERE status IN ('paid','delivered') GROUP BY pid ORDER BY total DESC,pid LIMIT 8""").fetchall()
+    rows = []
+    for pid, total in sold:
+        if not s.product_visible(pid):
+            continue
+        quantity = stock(pid)
+        stock_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
+        label = f"🔥 {s.name(pid, cid)} · {unit_price(pid, cid)} · {stock_label} · {total}"
+        rows.append([s.btn(label, "options:" + pid, style=None if quantity and s.can_order(pid) else "danger")])
+    text = s.tr(cid, "🔥 <b>الأكثر مبيعًا</b>", "🔥 <b>Best sellers</b>")
+    if not rows:
+        text += "\n\n" + s.tr(cid, "سيظهر الترتيب بعد اكتمال أول طلبات البيع.",
+                                "Products will appear here after the first completed sales.")
+    rows.append([s.btn(s.tr(cid, "🛍 تصفح المتجر", "🛍 Browse shop"), "merchant:shop")])
+    return s.send(api, cid, text, s.kb(rows))
+
+
+def faq(api, cid):
+    text = s.tr(cid,
+        "❓ <b>الأسئلة الشائعة</b>\n\n"
+        "• يظهر المخزون بجانب اسم كل منتج ويتحدث عند إضافة مخزون أو إتمام التسليم.\n"
+        "• المنتجات التي مخزونها صفر لا يمكن شراؤها.\n"
+        "• بعد إضافة مخزون الحسابات أو المفاتيح من لوحة المالك، يرسل البوت بيانات المنتج تلقائيًا بعد الدفع.\n"
+        "• لشحن الرصيد اختر زر الشحن، ولأي استفسار تواصل مع الدعم.",
+        "❓ <b>FAQ</b>\n\n"
+        "• Stock is shown next to each product and updates when inventory is added or delivered.\n"
+        "• Products with zero stock cannot be purchased.\n"
+        "• After the owner adds account or key inventory, the bot delivers it automatically after payment.\n"
+        "• Use Top up to add balance, or contact support for help.")
+    return s.send(api, cid, text, s.kb([
+        [s.btn(s.tr(cid, "➕ شحن الرصيد", "➕ Top up"), "wallet:topup", style="success"),
+         s.btn(s.tr(cid, "💬 الدعم", "💬 Support"), "support")],
+        [s.btn(s.tr(cid, "🛍 المتجر", "🛍 Shop"), "merchant:shop")],
+    ]))
 
 
 def channel_target():
@@ -353,6 +444,8 @@ def install(namespace):
         if value.startswith(("options:", "item:", "buy:")) and not admin:
             pid = value.split(":", 1)[1]
             if not any(pid in group for group in catalog().values()):
+                if value.startswith("buy:"):
+                    return original_action(api, cid, value)
                 return shop(api, cid)
         if value.startswith(("merchant:channel", "channel:", "ad:send:group", "admin:autoad")):
             if not admin:
@@ -386,7 +479,7 @@ def install(namespace):
 
     s.home, s.products = shop, shop
     namespace.update(action=action, handle_action=action,
-                     show_start=namespace.get('show_start', shop),
+                     show_start=s.start,
                      show_home=namespace.get('show_home', shop), show_products=shop,
                      handle_admin_delivery=message_input, tick_channel_catalog=announcements,
                      tick_auto_ads=None)

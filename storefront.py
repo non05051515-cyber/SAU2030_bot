@@ -9943,3 +9943,35 @@ def install(namespace):
                          'Start 🚀': 'start', 'Products 🛍': 'products', 'Support 💬': 'support'})
     namespace['MENU'] = menu_actions
 
+
+
+# Final AI-store /start screen. Kept last because this module retains earlier
+# compatibility definitions of start(); this is the handler exported to bot.py.
+def start(api, cid):
+    reset_navigation_state(cid)
+    with db() as conn:
+        conn.execute('INSERT OR IGNORE INTO preferences(cid) VALUES (?)', (cid,))
+    balance_sar = wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    title = 'SOQID AI · SAU2030 DIGITAL'
+    text = tr(cid,
+        f'👋 أهلاً بك في متجر اشتراكات وحسابات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>\nاختر خدمة لعرض السعر والمخزون المتاح.',
+        f'👋 Welcome to the AI account, subscription and API-key store.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>\nChoose a service to view its price and available stock.')
+    rows = [
+        [btn(tr(cid, '🤖 حسابات AI', '🤖 AI Accounts'), 'merchant:section:ai_accounts', style='primary'),
+         btn(tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'merchant:section:api_keys', style='primary')],
+        [btn(tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
+         btn(tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
+        [btn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
+         btn(tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders')],
+        [btn(tr(cid, '❓ الأسئلة الشائعة', '❓ FAQ'), 'merchant:faq'),
+         btn(tr(cid, '💬 الدعم', '💬 Support'), 'support')],
+        [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'))],
+    ]
+    if cid == G.get('ADMIN_ID'):
+        rows.insert(0, [btn('⚙️ لوحة المالك', 'admin', style='primary')])
+    card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, kb(rows))
+    try:
+        import merchant_catalog
+        merchant_catalog.featured(api, cid)
+    except Exception as exc:
+        print('Featured products unavailable:', type(exc).__name__, flush=True)

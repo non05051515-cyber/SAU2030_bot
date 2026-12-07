@@ -1,9 +1,11 @@
 """Wholesale storefront navigation and owner-managed welcome content."""
+from decimal import Decimal, ROUND_HALF_UP
+
 import storefront as s
 
 DEFAULTS = {
-    'ar': '👋 <b>مرحباً بك في SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n\n💳 اشحن رصيدك من زر «شحن الرصيد».\n🛒 اختر المنتج والباقة المناسبة.\n📦 يتم خصم الرصيد وإنشاء الطلب والتسليم تلقائيًا عند توفر المخزون.\n🧾 تابع حالة طلبك من «طلباتي».',
-    'en': '👋 <b>Welcome to SAU2030 DIGITAL</b>\n\n🛍 AI services and digital products store.\n\n💳 Top up from “Top up balance”.\n🛒 Choose the product and plan you need.\n📦 Your balance is charged and the order is fulfilled automatically when stock is available.\n🧾 Track your order from “My orders”.',
+    'ar': '👋 <b>أهلًا بك في SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\n\n🛍 اختر المنتج لعرض السعر والمخزون.\n📦 التسليم تلقائي بعد الدفع عند توفر المخزون.',
+    'en': '👋 <b>Welcome to SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 AI accounts, subscriptions and API keys.\n\n🛍 Choose a product to see its price and stock.\n📦 Delivery is automatic after payment when inventory is available.',
 }
 LABELS = {'ui_welcome': 'تعديل الرسالة الترحيبية', 'ui_welcome_ar': 'تعديل النص العربي',
           'ui_welcome_en': 'تعديل النص الإنجليزي', 'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
@@ -30,31 +32,47 @@ def show(api, cid):
     s.reset_navigation_state(cid)
     values = settings()
     lang = s.prefs(cid)[0]
-    text = values.get(lang, DEFAULTS[lang])
-    keyboard = s.kb([
-        [s.btn(s.tr(cid, '🛍 تصفّح المنتجات', '🛍 Browse products'), 'merchant:shop', s.ui_icon('ui_start'), style='success')],
-        [s.btn(s.tr(cid, '💳 رصيدي', '💳 My balance'), 'wallet', style='primary'),
-         s.btn(s.tr(cid, '➕ شحن الرصيد', '➕ Top up balance'), 'wallet:topup', style='primary')],
-        [s.btn(s.tr(cid, '🧾 طلباتي', '🧾 My orders'), 'myorders'),
+    balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
+        cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
+    rows = [
+        [s.btn(s.tr(cid, '🤖 حسابات AI', '🤖 AI Accounts'), 'merchant:section:ai_accounts', style='primary'),
+         s.btn(s.tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'merchant:section:api_keys', style='primary')],
+        [s.btn(s.tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
+         s.btn(s.tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
+        [s.btn(s.tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
+         s.btn(s.tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders')],
+        [s.btn(s.tr(cid, '❓ الأسئلة الشائعة', '❓ FAQ'), 'merchant:faq'),
          s.btn(s.tr(cid, '💬 الدعم', '💬 Support'), 'support')],
         [s.btn('🌐 العربية / English', 'settings:lang', s.ui_icon('ui_language'))],
-    ])
+    ]
+    if cid == s.G.get('ADMIN_ID'):
+        rows.insert(0, [s.btn('⚙️ لوحة المالك', 'admin', style='primary')])
+    keyboard = s.kb(rows)
+    title = 'SOQID AI · SAU2030 DIGITAL'
     photo = values.get('cover_photo')
-    if photo is None:
-        return s.card(api, cid, 'assets/sau2030-cover.jpg', 'SAU2030 DIGITAL', text, keyboard)
     if photo:
-        # Long welcome text remains a separate message to respect caption limits.
-        short = int(values.get('length_' + lang, '200')) <= 1024
-        data = {'chat_id': cid, 'photo': photo}
-        if short:
-            data.update(caption=text, parse_mode='HTML', reply_markup=keyboard)
-        try:
-            sent = api.call('sendPhoto', **data)
-        except Exception:
-            sent = None
-        if short and sent:
-            return sent
-    return s.send(api, cid, text, keyboard)
+        sent = None
+        if len(text) <= 900 and int(values.get('length_' + lang, '200')) <= 1024:
+            try:
+                sent = api.call('sendPhoto', chat_id=cid, photo=photo, caption=text,
+                                parse_mode='HTML', reply_markup=keyboard)
+            except Exception:
+                sent = None
+        if not sent:
+            try:
+                api.call('sendPhoto', chat_id=cid, photo=photo, caption=title)
+            except Exception:
+                pass
+            sent = s.send(api, cid, text, keyboard)
+    else:
+        sent = s.card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, keyboard)
+    try:
+        import merchant_catalog
+        merchant_catalog.featured(api, cid)
+    except Exception as exc:
+        print('Featured products unavailable:', type(exc).__name__, flush=True)
+    return sent
 
 
 SECTIONS = {
