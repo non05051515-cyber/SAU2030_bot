@@ -132,6 +132,10 @@ def handle_text(s,api,message):
         parts=[x.strip() for x in line.split("|")]
         if len(parts)==3 and all(parts):parsed.append(tuple(parts))
     legacy=bool(parsed) and len(parsed)==len(raw.splitlines())
+    lines = raw.splitlines()
+    if any('|' in line for line in lines) and not legacy:
+        s.send(api,cid,"⚠️ يوجد سطر غير صالح. استخدم الصيغة: email | password | profile، ولن يتم حفظ أي سطر حتى تصحح الإدخال.")
+        return True
     if not raw.strip():
         s.send(api,cid,"أرسل نص بيانات الحساب أولاً.")
         return True

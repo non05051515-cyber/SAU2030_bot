@@ -31,13 +31,13 @@ class WelcomeTests(unittest.TestCase):
         text = self.api.calls[-1][1]['text']
         self.assertIn('<tg-emoji emoji-id="12345">⭐</tg-emoji>', text)
         self.assertIn('\n&lt;متجر&gt;', text)
-        self.assertIn('enter_store', [b['callback_data'] for b in self.api.buttons()])
-        self.bot.action(self.api, 75, 'enter_store')
-        self.assertIn('products', [b['callback_data'] for b in self.api.buttons()])
+        self.assertIn('merchant:shop', [b['callback_data'] for b in self.api.buttons()])
+        self.bot.action(self.api, 75, 'merchant:shop')
+        self.assertTrue(any(b['callback_data'].startswith('merchant:section:') for b in self.api.buttons()))
         with self.s.db() as db:
             db.execute("UPDATE preferences SET lang='en' WHERE cid=75")
         self.bot.show_start(self.api, 75)
-        self.assertIn('Welcome to VEXA STORE', self.api.calls[-1][1]['text'])
+        self.assertIn('Welcome to SAU2030 DIGITAL', self.api.calls[-1][1]['text'])
 
     def test_photo_caption_delete_and_long_text(self):
         self.edit('welcome:photo', photo=[{'file_id':'small'},{'file_id':'large'}])
@@ -63,9 +63,12 @@ class WelcomeTests(unittest.TestCase):
         self.assertNotIn('ar', self.w.settings())
         self.bot.action(self.api, self.admin, 'admin')
         self.assertFalse(self.w.receive(self.api, {'chat':{'id':self.admin}, 'text':'Cancelled'}))
-        self.assertIn('admin:welcome', [b['callback_data'] for b in self.api.buttons()])
+        admin_callbacks = [b['callback_data'] for _, data in self.api.calls
+                           for row in data.get('reply_markup', {}).get('inline_keyboard', [])
+                           for b in row if 'callback_data' in b]
+        self.assertIn('admin:welcome', admin_callbacks)
         self.bot.action(self.api, self.admin, 'admin:icons')
-        self.assertIn('seticon:ui_welcome', [b['callback_data'] for b in self.api.buttons()])
+        self.assertIn('iconmenu:buttons', [b['callback_data'] for b in self.api.buttons()])
 
     def test_failed_photo_falls_back_to_text(self):
         self.w.save('photo', 'unavailable')

@@ -41,7 +41,7 @@ def show(api, cid):
     ])
     photo = values.get('cover_photo')
     if photo is None:
-        return s.card(api, cid, 'assets/vexa-ai-cover.jpg', 'SAU2030 DIGITAL', text, keyboard)
+        return s.card(api, cid, 'assets/sau2030-cover.jpg', 'SAU2030 DIGITAL', text, keyboard)
     if photo:
         # Long welcome text remains a separate message to respect caption limits.
         short = int(values.get('length_' + lang, '200')) <= 1024

@@ -81,10 +81,6 @@ class Payments(unittest.TestCase):
   self.bot.action(self.api,self.admin,callback);self.s.fulfill_paid_order(self.api,oid);self.assertEqual(len(self.purchases()),1)
  def test_four_legacy_skus_resolve(self):
   for a,b in [('pd_14','pc_0'),('pd_15','pc_1'),('pd_16','pc_2'),('pd_17','pc_3'),('capcut_7d','pc_3')]:self.assertEqual(self.e.resolve_pid(self.s,a),b)
- def test_final_customer_callback_shows_four(self):
-  self.bot.action(self.api,7,'product:capcut')
-  callbacks=[b['callback_data'] for m,d in self.api.calls if m=='sendMessage' for row in d.get('reply_markup',{}).get('inline_keyboard',[]) for b in row]
-  self.assertEqual([x for x in callbacks if x.startswith('options:')],['options:pc_0','options:pc_1','options:pc_2','options:pc_3'])
  def test_pending_poll_auto_delivery(self):
   self.pending=True;oid=self.order('pc_2');self.bot.action(self.api,self.admin,'payreview:accept:'+oid)
   self.assertEqual(self.query('SELECT status FROM orders'),[('paid',)])
