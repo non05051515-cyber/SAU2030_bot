@@ -1,5 +1,6 @@
 """Admin-only broadcast messaging for VEXA STORE."""
 import json
+import os
 import threading
 import time
 import uuid
@@ -11,7 +12,7 @@ PENDING = set()
 BROADCAST_DRAFTS = {}
 BROADCAST_LOCK = threading.Lock()
 AUTO_AD_STATE = {}
-USERS_FILE = Path('/data/users.json')
+USERS_FILE = Path(os.getenv('STORE_USERS_PATH', '/data/users.json'))
 PRODUCT_BROADCAST = {}
 DELIVERY_WORKER = None
 DELIVERY_LOCK = threading.Lock()
@@ -882,5 +883,4 @@ def tick_auto_ads(api):
         with sg.db() as conn: conn.execute('UPDATE auto_ads SET next_at=? WHERE id=1',(now+interval_sec,))
     except Exception as exc:
         print('Auto ad error:',type(exc).__name__)
-
 

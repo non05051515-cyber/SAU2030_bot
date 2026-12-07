@@ -1,7 +1,7 @@
 """Private admin inbox. Store only new customer messages; no bot token or payment credentials."""
-import sqlite3,time,html
+import sqlite3,time,html,os
 from pathlib import Path
-DB=Path('/data/customer_inbox.sqlite3')
+DB=Path(os.getenv('CUSTOMER_INBOX_STATE_PATH', str(Path(os.getenv('STORE_STATE_PATH', '/data/storefront.sqlite3')).with_name('customer_inbox.sqlite3'))))
 ADMIN=8386371522
 STATE={}
 def connect():

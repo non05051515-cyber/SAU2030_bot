@@ -385,6 +385,8 @@ def install(namespace):
         return owner_input(api, message) or channel_input(api, message) or original_input(api, message)
 
     s.home, s.products = shop, shop
-    namespace.update(action=action, handle_action=action, show_start=shop, show_home=shop, show_products=shop,
+    namespace.update(action=action, handle_action=action,
+                     show_start=namespace.get('show_start', shop),
+                     show_home=namespace.get('show_home', shop), show_products=shop,
                      handle_admin_delivery=message_input, tick_channel_catalog=announcements,
                      tick_auto_ads=None)

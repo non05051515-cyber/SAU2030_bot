@@ -2,8 +2,8 @@
 import storefront as s
 
 DEFAULTS = {
-    'ar': '👋 <b>مرحباً بك في SAU2030 DIGITAL</b>\n\nمورد اشتراكات ومنتجات رقمية لأصحاب المتاجر والبوتات. اختر القسم لعرض الباقات المتوفرة.',
-    'en': '👋 <b>Welcome to SAU2030 DIGITAL</b>\n\nA supplier of digital subscriptions and products for store and bot owners. Pick a category to browse available plans.',
+    'ar': '👋 <b>مرحباً بك في SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n\n💳 اشحن رصيدك من زر «شحن الرصيد».\n🛒 اختر المنتج والباقة المناسبة.\n📦 يتم خصم الرصيد وإنشاء الطلب والتسليم تلقائيًا عند توفر المخزون.\n🧾 تابع حالة طلبك من «طلباتي».',
+    'en': '👋 <b>Welcome to SAU2030 DIGITAL</b>\n\n🛍 AI services and digital products store.\n\n💳 Top up from “Top up balance”.\n🛒 Choose the product and plan you need.\n📦 Your balance is charged and the order is fulfilled automatically when stock is available.\n🧾 Track your order from “My orders”.',
 }
 LABELS = {'ui_welcome': 'تعديل الرسالة الترحيبية', 'ui_welcome_ar': 'تعديل النص العربي',
           'ui_welcome_en': 'تعديل النص الإنجليزي', 'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
@@ -31,8 +31,14 @@ def show(api, cid):
     values = settings()
     lang = s.prefs(cid)[0]
     text = values.get(lang, DEFAULTS[lang])
-    keyboard = s.kb([[s.btn(s.tr(cid, '🛍 تصفّح كتالوج الجملة', '🛍 Browse wholesale catalog'), 'merchant:shop', s.ui_icon('ui_start'), style='primary')],
-                     [s.btn('🌐 العربية / English', 'settings:lang', s.ui_icon('ui_language'))]])
+    keyboard = s.kb([
+        [s.btn(s.tr(cid, '🛍 تصفّح المنتجات', '🛍 Browse products'), 'merchant:shop', s.ui_icon('ui_start'), style='success')],
+        [s.btn(s.tr(cid, '💳 رصيدي', '💳 My balance'), 'wallet', style='primary'),
+         s.btn(s.tr(cid, '➕ شحن الرصيد', '➕ Top up balance'), 'wallet:topup', style='primary')],
+        [s.btn(s.tr(cid, '🧾 طلباتي', '🧾 My orders'), 'myorders'),
+         s.btn(s.tr(cid, '💬 الدعم', '💬 Support'), 'support')],
+        [s.btn('🌐 العربية / English', 'settings:lang', s.ui_icon('ui_language'))],
+    ])
     photo = values.get('cover_photo')
     if photo is None:
         return s.card(api, cid, 'assets/vexa-ai-cover.jpg', 'SAU2030 DIGITAL', text, keyboard)

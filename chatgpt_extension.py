@@ -11,7 +11,7 @@ from pathlib import Path
 
 import storefront as s
 
-DB_PATH = Path(os.getenv("CHATGPT_STATE_PATH", "/data/chatgpt_chat.sqlite3"))
+DB_PATH = Path(os.getenv("CHATGPT_STATE_PATH", str(Path(os.getenv("STORE_STATE_PATH", "/data/storefront.sqlite3")).with_name("chatgpt_chat.sqlite3"))))
 MAX_DAILY = 15
 MAX_HISTORY = 5
 _INSTALLED = False

@@ -1,11 +1,11 @@
-"""VEXA STORE Telegram bot — Arabic / English."""
+"""SAU2030 DIGITAL Telegram bot — Arabic / English."""
 import json,os,time,urllib.request,threading,http.client
 import required_group
 import customer_inbox
 import telegram_payments
 from pathlib import Path
 BASE=Path(__file__).resolve().parent;CONFIG=json.loads((BASE/'catalog.json').read_text(encoding='utf-8'));ADMIN_ID=8386371522
-USERS_FILE=Path('/data/users.json');LANG_FILE=Path('/data/languages.json');PENDING_RECEIPTS={};PENDING_ADMIN_DELIVERY={};PAYMENT_REVIEWS={}
+USERS_FILE=Path(os.getenv('STORE_USERS_PATH','/data/users.json'));LANG_FILE=Path(os.getenv('STORE_LANG_PATH',str(USERS_FILE.with_name('languages.json'))));PENDING_RECEIPTS={};PENDING_ADMIN_DELIVERY={};PAYMENT_REVIEWS={}
 ICONS={'chatgpt':'🤖','youtube':'▶️','canva':'🎨','gemini':'✨','capcut':'🎬','claude':'✳️','grok':'✖️','netflix':'📺','iptv':'📡'}
 PRODUCTS={x['id']:dict(x,icon=ICONS.get(x['id'],'▫️')) for x in CONFIG['products']}
 EN={'chatgpt':('ChatGPT','AI assistant for conversations, writing, and everyday tasks.'),'youtube':('YouTube','Enjoy YouTube without ads, background playback, offline downloads, and YouTube Music Premium benefits.'),'canva':('Canva','A design platform for creating graphics and visual content.'),'gemini':('Gemini','AI assistant for conversations, writing, and content analysis.'),'capcut':('CapCut','Video editing and content creation tool.'),'claude':('Claude','Choose the Claude product that suits you.'),'grok':('Grok','AI assistant for conversations and answering questions.'),'netflix':('NETFLIX','Netflix subscription for movies, series, and entertainment content.'),'iptv':('IPTV','IPTV subscriptions for watching content on supported devices.')}
@@ -84,7 +84,8 @@ def send(a,c,t,k=None):
  return a.call('sendMessage',**d)
 def keyboard(c):
  en=lang(c)=='en';return {'keyboard':[[{'text':'🚀 Start' if en else '🚀 ابدأ'},{'text':'🛍 Products' if en else '🛍 المنتجات'},{'text':'💬 Support' if en else '💬 الدعم'}],[{'text':'👛 Wallet' if en else '👛 المحفظة'},{'text':'🔗 API'}],[{'text':'🛡 Warranty' if en else '🛡 الضمان'},{'text':'🌐 Language' if en else '🌐 اللغة'}]],'resize_keyboard':True,'is_persistent':True}
-def show_start(a,c):send(a,c,'👋 <b>Welcome to VEXA STORE | مرحباً بك في VEXA STORE</b>\n\n🌐 Choose your language | اختر لغتك',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')]]})
+def show_start(a,c):
+ send(a,c,'👋 <b>مرحبًا بك في SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n💳 اشحن رصيدك، اختر المنتج، وسيتم خصم الرصيد وإنشاء الطلب والتسليم تلقائيًا عند توفر المخزون.\n📦 يمكنك متابعة طلباتك والتواصل مع الدعم من داخل المتجر.\n\n🌐 اختر اللغة للمتابعة:',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')],[btn('🛍 دخول المتجر','enter_store')]]})
 def show_language(a,c):send(a,c,'🌐 <b>Choose your language | اختر لغتك</b>',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')]]})
 def pname(c,pid):return EN.get(pid,(PRODUCTS.get(pid,{}).get('name',pid),''))[0] if lang(c)=='en' else PRODUCTS.get(pid,{}).get('name',pid)
 def show_products(a,c):
@@ -97,7 +98,7 @@ def show_products(a,c):
    row.append(b)
   rows.append(row)
  rows.append([btn(tr(c,'🏠 الرئيسية','🏠 Home'),'home')]);send(a,c,tr(c,'🛍 <b>المنتجات</b>\n\nاختر الخدمة:','🛍 <b>Products</b>\n\nChoose a service:'),{'inline_keyboard':rows})
-def show_home(a,c):send(a,c,tr(c,'👋 أهلاً بك في <b>VEXA STORE</b>\n\n🛍 متجر الخدمات الرقمية\nاختر القسم المطلوب.\n\n💳 <b>لشحن النقاط والدعم:</b> @m7mmd2030_1','👋 Welcome to <b>VEXA STORE</b>\n\n🛍 Digital services store\nChoose a section.\n\n💳 <b>Top-ups & support:</b> @m7mmd2030_1'),keyboard(c));show_products(a,c)
+def show_home(a,c):send(a,c,tr(c,'👋 أهلاً بك في <b>SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n💳 اشحن رصيدك ثم اشترِ المنتج وسيتم تنفيذ الطلب تلقائيًا عند توفره.\n📦 تابع طلباتك وتسليمك من زر «طلباتي».\n\nاختر القسم المطلوب:','👋 Welcome to <b>SAU2030 DIGITAL</b>\n\n🛍 AI services and digital products store.\n💳 Top up your balance, then purchase a product; orders are fulfilled automatically when available.\n📦 Track your orders and delivery from My Orders.\n\nChoose a section:'),keyboard(c));show_products(a,c)
 def show_product(a,c,pid):
  p=PRODUCTS.get(pid)
  if not p:return show_products(a,c)
