@@ -206,7 +206,20 @@ def _run_embedded_capcut_sync():
  import pandora_catalog_sync
  pandora_catalog_sync.run()
 
+_RUNTIME_INITIALIZED = False
+def _initialize_runtime():
+ global _RUNTIME_INITIALIZED
+ if _RUNTIME_INITIALIZED:
+  return
+ apply_requested_catalog_updates()
+ import merchant_catalog
+ merchant_catalog.setup()
+ merchant_catalog.install(globals())
+ threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
+ _RUNTIME_INITIALIZED = True
+
 def main():
+ _initialize_runtime()
  if os.getenv('STOREFRONT_MODE') == 'notifications':
   import notification_bot
   return notification_bot.main()
@@ -456,14 +469,7 @@ def apply_chatgpt_stock_update():
           for pid in sorted(ids)]
  print('ChatGPT stock update verified:',rows,flush=True)
 
+_initialize_runtime()
+
 if __name__=='__main__':
- apply_requested_catalog_updates()
- import merchant_catalog
- merchant_catalog.setup()
- merchant_catalog.install(globals())
- print('Merchant catalog ready:', storefront.price(0, merchant_catalog.APPLE, 'USD'),
-       'stock:', merchant_catalog.stock(merchant_catalog.APPLE), flush=True)
- threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
  main()
-
-
