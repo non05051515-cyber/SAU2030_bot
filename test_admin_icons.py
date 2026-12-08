@@ -78,6 +78,39 @@ class AdminIconTests(unittest.TestCase):
         stats = next(button for button in buttons if button['callback_data'] == 'admin:stats')
         self.assertEqual(stats['icon_custom_emoji_id'], '12345')
 
+    def test_channel_settings_buttons_are_listed_and_decorated(self):
+        import merchant_catalog
+
+        entries = self.entries()
+        add = 'seticon:route_merchant:channel_set'
+        stop = 'seticon:route_merchant:channel_off'
+        self.assertEqual(entries[add]['text'], '➕ إضافة أو تغيير القناة')
+        self.assertEqual(entries[stop]['text'], 'إيقاف النشر في القناة')
+        self.bot.action(self.api, self.admin, add)
+        self.assertTrue(self.bot.handle_receipt(self.api, {
+            'chat': {'id': self.admin}, 'text': '⭐',
+            'entities': [{'type': 'custom_emoji', 'custom_emoji_id': '91234'}],
+        }))
+
+        with patch.object(merchant_catalog, 'channel_target', return_value=None):
+            merchant_catalog.channel_settings(self.api, self.admin)
+        button = next(button for button in self.api.buttons()
+                      if button['callback_data'] == 'merchant:channel_set')
+        self.assertEqual(button['icon_custom_emoji_id'], '91234')
+        self.assertEqual(button['style'], 'primary')
+
+    def test_new_fixed_buttons_are_discovered_without_a_registration_list(self):
+        import button_icons
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'new_panel.py'
+            source.write_text(
+                "store.btn(store.tr(cid, 'زر جديد', 'New button'), 'admin:new_action')\n"
+                "store.btn(customer_name, 'order:' + order_id)\n",
+                encoding='utf-8',
+            )
+            self.assertEqual(button_icons.button_routes([source]), {'admin:new_action': 'زر جديد'})
+
     def test_customer_cannot_open_or_edit_the_icon_list(self):
         customer = self.admin + 1
         for action in ('admin:icons', 'iconmenu:all:1', 'seticon:panel_admin:stats'):
