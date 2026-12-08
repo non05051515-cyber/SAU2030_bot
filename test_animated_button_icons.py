@@ -19,7 +19,7 @@ class AnimatedButtonIconTests(unittest.TestCase):
         original = {'inline_keyboard': [[
             {'text': 'إبلاغ عن مشكلة', 'callback_data': 'support', 'style': 'danger'},
             {'text': 'تواصل مع الدعم', 'callback_data': 'support'},
-            {'text': 'المنتجات', 'callback_data': 'products', 'icon_custom_emoji_id': '12345'},
+            {'text': '🛒 المنتجات', 'callback_data': 'products', 'icon_custom_emoji_id': '12345'},
             {'text': 'عرض جديد', 'url': 'https://example.com'},
         ]]}
         decorated = icons.decorate(original, {
@@ -27,7 +27,10 @@ class AnimatedButtonIconTests(unittest.TestCase):
         })
         self.assertEqual([b['icon_custom_emoji_id'] for b in decorated['inline_keyboard'][0]],
                          ['1', '2', '12345', '4'])
-        self.assertEqual(icons.without_icons(decorated), icons.without_icons(original))
+        self.assertEqual(decorated['inline_keyboard'][0][2]['text'], 'المنتجات')
+        for before, after in zip(original['inline_keyboard'][0], decorated['inline_keyboard'][0]):
+            self.assertEqual({k: v for k, v in before.items() if k not in ('text', 'icon_custom_emoji_id')},
+                             {k: v for k, v in after.items() if k not in ('text', 'icon_custom_emoji_id')})
         self.assertNotIn('icon_custom_emoji_id', original['inline_keyboard'][0][0])
 
     def test_reply_buttons_keep_the_text_used_to_dispatch_actions(self):
@@ -35,9 +38,22 @@ class AnimatedButtonIconTests(unittest.TestCase):
         updated = icons.decorate(original, {'wallet': '10', 'language': '20'})
         self.assertTrue(updated['resize_keyboard'])
         self.assertEqual(updated['keyboard'][0], [
-            {'text': '👛 Wallet', 'icon_custom_emoji_id': '10'},
-            {'text': '🌐 اللغة / Language', 'icon_custom_emoji_id': '20'},
+            {'text': 'Wallet', 'icon_custom_emoji_id': '10'},
+            {'text': 'اللغة / Language', 'icon_custom_emoji_id': '20'},
         ])
+
+        self.assertEqual(bot.MENU['Wallet'], bot.MENU['👛 Wallet'])
+        self.assertEqual(bot.MENU['اللغة / Language'], bot.MENU['🌐 اللغة / Language'])
+
+    def test_clean_labels_even_when_animated_icons_are_unavailable(self):
+        original = {'inline_keyboard': [[
+            {'text': '🇸🇦 العربية', 'callback_data': 'lang:ar'},
+            {'text': 'Plan 👩🏽‍💻 | 49.99 ﷼ | 📦 10', 'callback_data': 'item:plan'},
+            {'text': '🛒 ×2️⃣', 'callback_data': 'chooseqty:plan:2'},
+        ]]}
+        buttons = icons.decorate(original, {})['inline_keyboard'][0]
+        self.assertEqual([button['text'] for button in buttons],
+                         ['العربية', 'Plan | 49.99 ﷼ | 10', '×2'])
 
     def test_telegram_icon_rejection_retries_the_same_keyboard_without_icons(self):
         api = bot.API('test')

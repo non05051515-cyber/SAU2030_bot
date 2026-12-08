@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import iptv_extension
+from animated_button_icons import clean_label
 
 PAGE_SIZE = 24
 
@@ -72,6 +73,11 @@ def install(store, namespace):
     original_icons = store.admin_icons
     original_setup = store.begin_icon_setup
     original_action = namespace['action']
+
+    # Telegram sends the new text-only labels as messages on reply-button taps.
+    menu_actions = namespace['MENU']
+    for label, target in tuple(menu_actions.items()):
+        menu_actions.setdefault(clean_label(label), target)
 
     def admin_icons(api, cid, page=0):
         if cid != store.G['ADMIN_ID']:

@@ -1,5 +1,26 @@
 """Default icons for the store's Telegram keyboards."""
 
+import re
+
+# Decorative pictographs in button labels, including flag components and
+# emoji sequence marks. Keep letters, digits, currency symbols and bidi marks.
+_LABEL_EMOJI = re.compile(
+    r'[\U0001f004-\U0001faff\U000e0020-\U000e007f'
+    r'\u2194-\u2199\u21a9-\u21aa'
+    r'\u231a-\u231b\u2328\u23e9-\u23fa\u25aa-\u25ab'
+    r'\u25b6\u25c0\u25fb-\u25fe\u2600-\u26ff'
+    r'\u2700-\u2712\u2714-\u27bf\u2b05-\u2b07'
+    r'\u2b1b-\u2b1c\u2b50\u2b55][\ufe0e\ufe0f]?\u200d?'
+    r'|(?<=[0-9*#])\ufe0f?\u20e3'
+)
+
+
+def clean_label(label):
+    cleaned = _LABEL_EMOJI.sub('', label)
+    if cleaned == label:
+        return label
+    return re.sub(r'[ \t]{2,}', ' ', cleaned).strip()
+
 # Use Telegram's public custom emoji packs. select_animated checks the file
 # type with Telegram before an icon from the catalogue is used.
 CANDIDATES = {
@@ -141,15 +162,18 @@ def map_buttons(markup, transform):
 
 
 def decorate(markup, icons):
-    def add_icon(button):
+    def decorate_button(button):
         if isinstance(button, str):
             button = {'text': button}
-        if button.get('icon_custom_emoji_id'):
-            return button
-        icon = icons.get(icon_kind(button)) or icons.get('sparkles')
-        return dict(button, icon_custom_emoji_id=icon) if icon else button
+        icon = button.get('icon_custom_emoji_id')
+        if not icon and icons:
+            icon = icons.get(icon_kind(button)) or icons.get('sparkles')
+        result = dict(button, text=clean_label(button['text']) or 'اختيار')
+        if icon:
+            result['icon_custom_emoji_id'] = icon
+        return result
 
-    return map_buttons(markup, add_icon) if icons else markup
+    return map_buttons(markup, decorate_button)
 
 
 def without_icons(markup):
