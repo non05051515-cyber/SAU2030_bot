@@ -145,7 +145,14 @@ def install(namespace):
                 f'الطلبات: <b>{orders_count}</b>\n'
                 f'بانتظار المراجعة: <b>{review_count}</b>\n'
                 f'سجل الاختيارات: <b>{activity_count}</b>')
-        sg['send'](api, cid, text, sg['kb']([
+        rows = [
+            [sg['admin_panel_icon_button'](button) for button in row]
+            for row in admin_panel_buttons()
+        ]
+        sg['send'](api, cid, text, sg['kb'](rows))
+
+    def admin_panel_buttons():
+        return [
             [sg['btn']('🔔 الطلبات الجديدة / التسليم', 'admin:orders', style='primary')],
             [sg['btn']('👥 مستخدمو البوت', 'admin:users', style='success')],
             [sg['btn']('➕ إضافة رصيد لمحفظة عميل', 'admin:wallet_credit', style='success')],
@@ -171,12 +178,12 @@ def install(namespace):
             [sg['btn']('↕️ ترتيب ظهور المنتجات', 'admin:product_order', style='primary')],
             [sg['btn']('📢 إعداد قناة إعلانات المنتجات', 'merchant:channel', style='success')],
             [sg['btn']('📊 الإحصائيات', 'admin:stats')],
-            [sg['btn']('➕ إضافة أيقونة', 'admin:icons', style='success')],
+            [sg['btn']('➕ إضافة الأيقونات', 'admin:icons', style='success')],
             [sg['btn']('⚙️ إدارة أزرار المتجر', 'admin:buttonlabels')],
-            [sg['btn'](sg['ui_label']('ui_category_description', 'تعديل وصف القسم'), 'admin:categorydesc', sg['ui_icon']('ui_category_description'))],
-            [sg['btn'](sg['ui_label']('ui_welcome', 'تعديل الرسالة الترحيبية'), 'admin:welcome', sg['ui_icon']('ui_welcome'))],
+            [sg['btn']('تعديل وصف القسم', 'admin:categorydesc')],
+            [sg['btn']('تعديل الرسالة الترحيبية', 'admin:welcome')],
             [sg['btn']('🏠 الرئيسية', 'home')],
-        ]))
+        ]
 
     def categories(api, cid):
         with sg['db']() as conn:
@@ -864,6 +871,7 @@ def install(namespace):
         return old_receipt(api, message)
 
     sg['admin_panel'] = admin_panel
+    sg['admin_panel_buttons'] = admin_panel_buttons
     namespace['action'] = action
     namespace['handle_action'] = action
     namespace['handle_receipt'] = handle_receipt

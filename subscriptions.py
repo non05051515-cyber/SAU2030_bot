@@ -195,10 +195,15 @@ def install(s, namespace):
         old_editor(api,cid,pid)
         if cid==s.G['ADMIN_ID']:
             s.send(api,cid,'إدارة مدة الاشتراك والتجديد:',s.kb([[s.btn('إعدادات الاشتراك','subproduct:'+pid)]]))
+    admin_button = s.btn('الاشتراكات والتجديد', 'subadmin')
+    render_icon = getattr(s, 'admin_panel_icon_button', None)
+    if render_icon:
+        s.UI_ICON_LABELS[s.admin_panel_icon_key('subadmin')] = admin_button['text']
+
     def admin(api,cid):
         old_admin(api,cid)
         if cid==s.G['ADMIN_ID']:
-            s.send(api,cid,'إدارة الاشتراكات:',s.kb([[s.btn('الاشتراكات والتجديد','subadmin')]]))
+            s.send(api,cid,'إدارة الاشتراكات:',s.kb([[render_icon(admin_button) if render_icon else admin_button]]))
     def wallet(api,cid):
         old_wallet(api,cid)
         s.send(api,cid,s.tr(cid,'اشتراكاتك وتواريخ انتهائها:','Your subscriptions and expiry dates:'),

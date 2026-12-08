@@ -525,6 +525,10 @@ UI_ICON_LABELS = {
     'ui_api': '🔗 API', 'ui_warranty': '🛡 الضمان', 'ui_volt': '⚡ VEXA VOLT',
     'ui_community': '📢 مجتمع VEXA STORE',
     'ui_wallet_balance': '💰 أيقونة رصيد المحفظة',
+    'ui_wallet_add': 'إضافة رصيد للمحفظة', 'ui_wallet_transfer': 'تحويل من المحفظة',
+    'ui_wallet_back': 'الرجوع من المحفظة للقائمة',
+    'home_welcome': '👋 الترحيب', 'home_member': '🆔 رقم العضوية', 'home_account': '👤 الحساب',
+    'home_balance': '💳 الرصيد', 'home_purchases': '🛍 المشتريات',
     'home_points': '⭐ أيقونة نقاط العميل في الصفحة الرئيسية',
     'ui_admin': '🧾 لوحة الطلبات', 'ui_back': '↩️ رجوع', 'ui_home': '🏠 الرئيسية',
     'ui_broadcast_product': 'زر الذهاب للمنتج في الإعلان',
@@ -7049,16 +7053,73 @@ def tick_customer_activity(api):
         ACTIVITY_VIEW.clear()
 
 
-def admin_icons(api, cid):
+ADMIN_PANEL_ICON_KEYS = {
+    'admin:categorydesc': 'ui_category_description',
+    'admin:welcome': 'ui_welcome',
+    'home': 'ui_home',
+}
+ICON_PAGE_SIZE = 24
+
+
+def admin_panel_buttons():
+    return []
+
+
+def admin_panel_icon_key(action):
+    return ADMIN_PANEL_ICON_KEYS.get(action, 'panel_' + action)
+
+
+def admin_panel_icon_button(button):
+    key = admin_panel_icon_key(button['callback_data'])
+    return btn(ui_label(key, button['text']), button['callback_data'], ui_icon(key), button.get('style'))
+
+
+def icon_button_labels():
+    return {
+        **UI_ICON_LABELS,
+        **{
+            admin_panel_icon_key(button['callback_data']): button['text']
+            for row in admin_panel_buttons()
+            for button in row
+        },
+    }
+
+
+def admin_icons(api, cid, page=0):
     if cid != G['ADMIN_ID']:
         return home(api, cid)
-    send(api, cid, '➕ <b>إضافة أيقونة متحركة</b>\n\nاختر أين تريد إضافة الأيقونة:',
-         kb([[btn('📦 أسماء المنتجات', 'iconmenu:products', style='primary')],
-             [btn('📁 أسماء الأقسام', 'iconmenu:categories')],
-             [btn('⌨️ أزرار قائمة تيليجرام السفلية', 'iconmenu:telegrambottom', style='success')],
-             [btn('🏠 أيقونات أزرار الرئيسية', 'iconmenu:buttons', style='primary')],
-             [btn('✨ أيقونات معلومات الرئيسية', 'iconmenu:hometext', style='primary')],
-             [btn('↩️ لوحة الإدارة', 'admin')]]))
+    buttons = icon_button_labels()
+    with db() as conn:
+        custom_labels = dict(conn.execute('SELECT key,label FROM ui_button_labels'))
+        icons = dict(conn.execute('SELECT pid,custom_emoji_id FROM category_icons'))
+        categories = dict(conn.execute('SELECT cid,name FROM admin_categories ORDER BY rowid'))
+        products = dict(conn.execute('SELECT pid,name FROM admin_products ORDER BY rowid'))
+    catalogue = (*G['PRODUCTS'], *categories, *VARIANTS, *products)
+    methods = {
+        'pay_custom_' + str(row[0]): row[1]
+        for row in payment_methods.methods(sys.modules[__name__])
+    }
+    keys = list(dict.fromkeys((*buttons, 'pm:transfer_icon', *methods, *catalogue)))
+    last_page = max(0, (len(keys) - 1) // ICON_PAGE_SIZE)
+    page = min(max(0, page), last_page)
+    start = page * ICON_PAGE_SIZE
+    rows = []
+    for key in keys[start:start + ICON_PAGE_SIZE]:
+        if key == 'pm:transfer_icon':
+            rows.append([btn('تم التحويل', key, payment_methods.transfer_icon(sys.modules[__name__]))])
+            continue
+        label = buttons.get(key) or methods.get(key) or name(key, cid)
+        rows.append([btn(custom_labels.get(key, label), 'seticon:' + key, icons.get(key))])
+    navigation = []
+    if page > 0:
+        navigation.append(btn('⬅️ السابق', 'iconmenu:all:' + str(page - 1)))
+    if page < last_page:
+        navigation.append(btn('التالي ➡️', 'iconmenu:all:' + str(page + 1)))
+    if navigation:
+        rows.append(navigation)
+    rows.append([btn('↩️ لوحة الإدارة', 'admin')])
+    send(api, cid, '➕ <b>إضافة الأيقونات</b>\n'
+         f'اختر زرًا لتغيير أيقونته. صفحة {page + 1} من {last_page + 1}.', kb(rows))
 
 
 def admin_icon_products(api, cid):
@@ -7140,30 +7201,27 @@ def admin_icon_buttons(api, cid):
     send(api, cid, '🔘 <b>أزرار المتجر</b>\n\nاختر الزر الذي تريد إضافة أيقونة متحركة له:',
          kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
 
+def icon_target_label(pid, cid):
+    label = icon_button_labels().get(pid)
+    if pid.startswith('pay_custom_'):
+        method_id = pid.removeprefix('pay_custom_')
+        return next((row[1] for row in payment_methods.methods(sys.modules[__name__])
+                     if str(row[0]) == method_id), None)
+    if label:
+        return ui_label(pid, label)
+    if pid in G['PRODUCTS'] or pid in VARIANTS or custom_category(pid) or custom_product(pid):
+        return name(pid, cid)
+    return None
+
+
 def begin_icon_setup(api, cid, pid):
     if cid != G['ADMIN_ID']:
         return home(api, cid)
-    custom_cat = custom_category(pid)
-    cp = custom_product(pid)
-    is_variant = pid in VARIANTS
-    dynamic_payment = pid.startswith('pay_custom_') and pid[11:].isdigit()
-    if pid not in G['PRODUCTS'] and pid not in UI_ICON_LABELS and not custom_cat and not cp and not is_variant and not dynamic_payment:
+    label = icon_target_label(pid, cid)
+    if not label:
         return admin_icons(api, cid)
     with db() as conn:
         conn.execute('INSERT OR REPLACE INTO admin_state VALUES (?,?,?)', (cid, 'icon', pid))
-    if is_variant:
-        label = name(pid, cid)
-    elif pid in G['PRODUCTS']:
-        label = G['PRODUCTS'][pid]['name']
-    elif pid in UI_ICON_LABELS:
-        label = UI_ICON_LABELS[pid]
-    elif custom_cat:
-        label = custom_cat[1]
-    elif dynamic_payment:
-        row = payment_methods.get(sys.modules[__name__], pid[11:])
-        label = row[1] if row else pid
-    else:
-        label = cp[1]
     send(api, cid, f'أرسل الآن الأيقونة المتحركة الخاصة بـ <b>{esc(label)}</b>.\n\nأرسل رمزًا مخصصًا واحدًا فقط، أو اضغط إلغاء.',
          kb([[btn('❌ إلغاء', 'cancelicon')]]))
 
@@ -7184,24 +7242,18 @@ def handle_admin_icon(api, message):
              kb([[btn('❌ إلغاء', 'cancelicon')]]))
         return True
     pid = state[1]
+    label = icon_target_label(pid, cid)
+    if not label:
+        with db() as conn:
+            conn.execute('DELETE FROM admin_state WHERE cid=? AND action=? AND value=?', (cid, 'icon', pid))
+        admin_icons(api, cid)
+        return True
     with db() as conn:
         conn.execute('INSERT OR REPLACE INTO category_icons VALUES (?,?)', (pid, str(emoji)))
         conn.execute('DELETE FROM admin_state WHERE cid=?', (cid,))
     if pid in G['PRODUCTS']:
         G['PRODUCTS'][pid]['custom_emoji_id'] = str(emoji)
     G['CONFIG']['custom_icons_enabled'] = True
-    custom_cat = custom_category(pid)
-    cp = custom_product(pid)
-    if pid in G['PRODUCTS']:
-        label = G['PRODUCTS'][pid]['name']
-    elif pid in UI_ICON_LABELS:
-        label = UI_ICON_LABELS[pid]
-    elif custom_cat:
-        label = custom_cat[1]
-    elif cp:
-        label = cp[1]
-    else:
-        label = pid
     send(api, cid, f'✅ تم حفظ الأيقونة لـ <b>{esc(label)}</b>.',
          kb([[btn('➕ إضافة أيقونة أخرى', 'admin:icons')], [btn('🛍 معاينة المنتجات', 'products')]]))
     return True
@@ -9815,11 +9867,15 @@ def action(api, cid, value):
         currency, _, pid = arg.partition(':')
         price_editor(api, cid, pid, currency)
     elif prefix == 'iconmenu':
-        if arg == 'products': admin_icon_products(api, cid)
+        if arg.startswith('all:'):
+            page = arg.removeprefix('all:')
+            admin_icons(api, cid, int(page) if page.isascii() and page.isdecimal() and len(page) <= 8 else 0)
+        elif arg == 'products': admin_icon_products(api, cid)
         elif arg == 'categories': admin_icon_categories(api, cid)
         elif arg == 'buttons': admin_icon_buttons(api, cid)
         elif arg == 'mainbuttons': admin_main_button_customizer(api, cid)
         elif arg == 'telegrambottom': admin_telegram_bottom_buttons(api, cid)
+        elif arg == 'hometext': admin_home_text_icons(api, cid)
         else: admin_icons(api, cid)
     elif prefix == 'seticon':
         begin_icon_setup(api, cid, arg)
