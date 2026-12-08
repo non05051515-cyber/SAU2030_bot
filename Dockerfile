@@ -6,7 +6,7 @@ COPY test_discounts.py email_codes.py test_email_codes.py order_inputs.py test_o
 COPY merchant_catalog.py telegram_product_admin.py telegram_stock_admin.py test_runner.py notification_bot.py test_notification_bot.py ./
 COPY assets/ ./assets/
 COPY otp_bridge.py category_codes.py test_category_codes.py catalog_language.py button_icons.py test_admin_icons.py test_button_names.py ./
+COPY animated_button_icons.py test_animated_button_icons.py ./
 COPY otp_service/ ./otp_service/
-RUN python -m unittest -v test_discounts test_payment_execution test_subscriptions test_order_inputs test_email_codes test_category_codes test_notification_bot test_runner otp_service.test_server test_admin_icons
+RUN python -m unittest -v test_discounts test_payment_execution test_subscriptions test_order_inputs test_email_codes test_category_codes test_notification_bot test_runner otp_service.test_server test_admin_icons test_animated_button_icons
 CMD ["python", "runner.py"]
-
