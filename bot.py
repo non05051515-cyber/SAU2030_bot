@@ -391,6 +391,9 @@ loyalty.install(storefront, globals())
 import product_order
 product_order.install(storefront, globals())
 
+import button_icons
+button_icons.install(storefront)
+
 def warm_arabic_descriptions():
  try:
   sources={}
