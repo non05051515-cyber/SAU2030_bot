@@ -1,6 +1,7 @@
 """SAU2030 DIGITAL Telegram bot — Arabic / English."""
 import json,os,time,urllib.request,threading,http.client
 import required_group
+import animated_button_icons
 import customer_inbox
 import telegram_payments
 from pathlib import Path
@@ -34,6 +35,7 @@ def btn(t,c):return {'text':t,'callback_data':c}
 class API:
  def __init__(self,t):
   self.t=t;self.u=f'https://api.telegram.org/bot{t}/';self._errors=threading.local();self._connections=threading.local()
+  self._animated_button_icons={}
  @property
  def last_error(self):return getattr(self._errors,'value',None)
  def _conn(self):
@@ -48,7 +50,35 @@ class API:
    try:conn.close()
    except Exception:pass
   self._connections.telegram=None
- def call(self,m,**d):
+ def load_animated_button_icons(self):
+  candidates = animated_button_icons.CANDIDATES
+  ids = list(dict.fromkeys(icon for family in candidates.values() for icon in family))
+  stickers = self.call('getCustomEmojiStickers', custom_emoji_ids=ids)
+  self._animated_button_icons = animated_button_icons.select_animated(stickers or [])
+  unavailable = ', '.join(kind for kind in candidates if kind not in self._animated_button_icons)
+  print(f'Animated button icons: {len(self._animated_button_icons)}/{len(candidates)} verified'
+        + (f'; unavailable: {unavailable}' if unavailable else ''), flush=True)
+
+ def button_markup(self, markup):
+  icons = self._animated_button_icons if CONFIG.get('custom_icons_enabled') else {}
+  return animated_button_icons.decorate(markup, icons)
+
+ def call(self, m, **d):
+  markup = d.get('reply_markup')
+  if not isinstance(markup, dict):
+   return self._request(m, **d)
+  markup = self.button_markup(markup)
+  result = self._request(m, **dict(d, reply_markup=markup))
+  error = self.last_error or {}
+  description = error.get('description', '').lower()
+  if result is None and error.get('code') == 400 and any(
+      reason in description for reason in ('emoji', 'button_type_invalid', 'reply markup')):
+   plain = animated_button_icons.without_icons(markup)
+   if plain != markup:
+    return self._request(m, **dict(d, reply_markup=plain))
+  return result
+
+ def _request(self,m,**d):
   self._errors.value=None
   body=json.dumps(d).encode()
   detail=''
@@ -247,6 +277,7 @@ def main():
      except Exception as e:print('Maintenance error',name,type(e).__name__,str(e),flush=True)
    time.sleep(0.5)
  import threading
+ threading.Thread(target=a.load_animated_button_icons,name='button-icons',daemon=True).start()
  threading.Thread(target=maintenance_loop,name='bot-maintenance',daemon=True).start()
  threading.Thread(target=_run_embedded_capcut_sync,daemon=True).start()
  import payment_diagnostics

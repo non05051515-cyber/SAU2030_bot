@@ -8943,20 +8943,33 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         delivered = False
         if path.is_relative_to(BASE) and path.is_file():
             boundary = 'VEXA' + uuid.uuid4().hex
-            fields = {'chat_id': str(cid), 'caption': caption, 'parse_mode': 'HTML',
-                      'reply_markup': json.dumps(markup, ensure_ascii=False)}
-            body = b''
-            for key, value in fields.items():
-                body += f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
-            body += f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{path.name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
-            body += path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
-            try:
-                api_url = getattr(api, 'base_url', None) or getattr(api, 'u', None)
-                req = urllib.request.Request(api_url + 'sendPhoto', body, {'Content-Type': f'multipart/form-data; boundary={boundary}'})
-                with urllib.request.urlopen(req, timeout=40) as response:
-                    delivered = bool(json.load(response).get('ok'))
-            except Exception as exc:
-                print('Grok card image failed:', type(exc).__name__)
+            fields = {'chat_id': str(cid), 'caption': caption, 'parse_mode': 'HTML'}
+            photo = (f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{path.name}"\r\n'
+                     'Content-Type: application/octet-stream\r\n\r\n').encode()
+            photo += path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
+            decorated = api.button_markup(markup) if hasattr(api, 'button_markup') else markup
+            from animated_button_icons import without_icons
+            plain = without_icons(decorated)
+            attempts = (decorated,) if decorated == plain else (decorated, plain)
+            for keyboard in attempts:
+                fields['reply_markup'] = json.dumps(keyboard, ensure_ascii=False)
+                body = b''.join(
+                    f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+                    for key, value in fields.items()) + photo
+                try:
+                    api_url = getattr(api, 'base_url', None) or getattr(api, 'u', None)
+                    req = urllib.request.Request(api_url + 'sendPhoto', body, {'Content-Type': f'multipart/form-data; boundary={boundary}'})
+                    with urllib.request.urlopen(req, timeout=40) as response:
+                        delivered = bool(json.load(response).get('ok'))
+                    break
+                except urllib.error.HTTPError as exc:
+                    if exc.code == 400 and keyboard != plain:
+                        continue
+                    print('Grok card image failed:', type(exc).__name__)
+                    break
+                except Exception as exc:
+                    print('Grok card image failed:', type(exc).__name__)
+                    break
         if not delivered:
             send(api, cid, caption, markup)
     send(api, cid, tr(cid, 'تصفح أقسام المتجر:', 'Browse store categories:'),
