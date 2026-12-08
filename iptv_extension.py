@@ -24,7 +24,6 @@ _original_amount = s.amount
 _original_category = s.category
 _original_action = s.action
 _original_broadcast = s.broadcast_new_products
-_original_admin_icons = s.admin_icons
 _original_begin_icon_setup = s.begin_icon_setup
 _original_handle_admin_icon = s.handle_admin_icon
 
@@ -111,23 +110,6 @@ def iptv_icon_menu(api, cid):
     rows.append([s.btn('↩️ رجوع للأقسام', 'admin:icons')])
     return s.send(api, cid, '📺 <b>أيقونات طرق تفعيل IPTV</b>\n\nاختر الزر ثم أرسل الأيقونة المتحركة.', s.kb(rows))
 
-
-def admin_icons(api, cid):
-    if cid != s.G['ADMIN_ID']:
-        return s.home(api, cid)
-    # Keep the admin panel compact. The actual product/category/button lists
-    # are handled by storefront's nested icon menus.
-    return s.send(
-        api, cid,
-        '➕ <b>إضافة أيقونة متحركة</b>\n\nاختر أين تريد إضافة الأيقونة:',
-        s.kb([
-            [s.btn('📦 أسماء المنتجات', 'iconmenu:products', style='primary')],
-            [s.btn('📁 أسماء الأقسام', 'iconmenu:categories')],
-            [s.btn('🏠 أيقونات أزرار الرئيسية', 'iconmenu:buttons', style='primary')],
-            [s.btn('📺 أزرار تفعيل IPTV', 'admin:iptvicons')],
-            [s.btn('↩️ لوحة الإدارة', 'admin')]
-        ])
-    )
 
 def begin_icon_setup(api, cid, pid):
     if pid not in DEVICE_ICON_KEYS.values():
@@ -278,7 +260,10 @@ def broadcast_new_products(api):
 s.amount = amount
 s.category = category
 s.action = action
-s.admin_icons = admin_icons
+s.UI_ICON_LABELS.update({
+    icon_key: 'تفعيل IPTV — ' + DEVICE_LABELS[device][0]
+    for device, icon_key in DEVICE_ICON_KEYS.items()
+})
 s.begin_icon_setup = begin_icon_setup
 s.handle_admin_icon = handle_admin_icon
 s.broadcast_new_products = broadcast_new_products

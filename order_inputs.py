@@ -162,10 +162,15 @@ def install(s,namespace):
         old_editor(api,cid,pid)
         if cid==s.G['ADMIN_ID']:
             s.send(api,cid,'بيانات تنفيذ المنتج:',s.kb([[s.btn('طلب بيانات العميل بعد التحويل','inputproduct:'+pid)]]))
+    admin_button = s.btn('طلب بيانات العميل بعد التحويل', 'inputadmin')
+    render_icon = getattr(s, 'admin_panel_icon_button', None)
+    if render_icon:
+        s.UI_ICON_LABELS[s.admin_panel_icon_key('inputadmin')] = admin_button['text']
+
     def admin(api,cid):
         old_admin(api,cid)
         if cid==s.G['ADMIN_ID']:
-            s.send(api,cid,'إعداد طلب بيانات العميل:',s.kb([[s.btn('طلب بيانات العميل بعد التحويل','inputadmin')]]))
+            s.send(api,cid,'إعداد طلب بيانات العميل:',s.kb([[render_icon(admin_button) if render_icon else admin_button]]))
     def orders(api,cid):
         old_orders(api,cid)
         if cid!=s.G['ADMIN_ID']:return
