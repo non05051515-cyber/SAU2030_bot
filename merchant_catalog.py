@@ -102,6 +102,9 @@ def _seed_brand_catalog():
         terms = (("chatgpt",("chatgpt","شات جي بي تي")),("claude",("claude","كلود")),
                  ("youtube",("youtube","يوتيوب")),("capcut",("capcut","كاب كات")),("canva",("canva","كانفا")))
         for pid,pname,category in db.execute("SELECT pid,name,category_id FROM admin_products").fetchall():
+            if pid in {"custom_claude_ai_account", "custom_openai_api_key", "custom_runway_credit"}:
+                db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,0)", (pid,))
+                continue
             search=pname.casefold()
             for lang in ("ar","en"):
                 q=db.execute("SELECT value FROM product_text WHERE pid=? AND field='name' AND lang=?",(pid,lang)).fetchone()
