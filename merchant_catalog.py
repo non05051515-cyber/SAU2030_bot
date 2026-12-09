@@ -8,10 +8,14 @@ import storefront as s
 APPLE = "custom_chatgpt_plus_applepay"
 RESET = "merchant_catalog_public_selection_20261119"
 CATEGORY_NAMES = {
-    "ai_accounts": ("🤖 حسابات AI", "🤖 AI Accounts"),
-    "api_keys": ("🔑 مفاتيح API", "🔑 API Keys"),
+    "chatgpt": ("🤖 ChatGPT", "🤖 ChatGPT"),
+    "claude": ("✳️ Claude", "✳️ Claude"),
+    "youtube": ("▶️ YouTube", "▶️ YouTube"),
+    "capcut": ("✂️ CapCut", "✂️ CapCut"),
+    "canva": ("🎨 Canva", "🎨 Canva"),
 }
-FEATURED_IDS = ("custom_claude_ai_account", "custom_openai_api_key", "custom_runway_credit")
+FEATURED_IDS = ()
+BRAND_SEED_KEY = "soqid_five_brand_catalog_20261209_v1"
 PAGE_SIZE = 12
 
 
@@ -51,6 +55,7 @@ def setup():
             )
             db.execute("INSERT INTO content_migrations VALUES (?,?)", (RESET, s.now_saudi()))
     _seed_ai_catalog()
+    _seed_brand_catalog()
 
 
 def _seed_ai_catalog():
@@ -85,20 +90,51 @@ def _seed_ai_catalog():
         db.execute("INSERT INTO content_migrations VALUES (?,?)", (key, s.now_saudi()))
 
 
+
+def _seed_brand_catalog():
+    products = [["chatgpt","ChatGPT Plus · شهر · شحن رسمي","ChatGPT Plus 1 Month official recharge CDK",null,"اشتراك ChatGPT Plus لمدة شهر. تفاصيل التفعيل والضمان حسب العرض."],["chatgpt","ChatGPT Go · شهر · شحن رسمي","ChatGPT Go 1 Month official recharge CDK",null,"اشتراك ChatGPT Go لمدة شهر. تفاصيل التفعيل والضمان حسب العرض."],["chatgpt","ChatGPT Pro · 100$ · شهر","ChatGPT PRO $100 1 Month official recharge",null,"عرض ChatGPT Pro بقيمة 100 دولار لمدة شهر كما ورد؛ يلزم تأكيد التفاصيل."],["chatgpt","ChatGPT API · 500M tokens · 6 أيام","ChatGPT API 500M tokens · 6D","19.70","رصيد API بسعة 500 مليون رمز لمدة 6 أيام حسب العرض الظاهر."],["chatgpt","ChatGPT API · 100M tokens · 3 أيام","ChatGPT API 100M tokens · 3D","4.80","رصيد API بسعة 100 مليون رمز لمدة 3 أيام حسب العرض الظاهر."],["chatgpt","ChatGPT API · 50M tokens · يومان","ChatGPT API 50M tokens · 2D","2.90","رصيد API بسعة 50 مليون رمز لمدة يومين حسب العرض الظاهر."],["chatgpt","ChatGPT API · 10M tokens · يوم","ChatGPT API 10M tokens · 1D","1.20","رصيد API بسعة 10 ملايين رمز لمدة يوم حسب العرض الظاهر."],["chatgpt","ChatGPT Plus · Apple Pay · شهر","ChatGPT PLUS APPLE PAY 1M NW","5.20","اشتراك ChatGPT Plus لمدة شهر عبر Apple Pay حسب العرض الظاهر."],["chatgpt","ChatGPT Business · 5 مقاعد · شهر","ChatGPT Business Team Admin 5 Slot 1m",null,"مقاعد ChatGPT Business لمدة شهر حسب العرض؛ تفاصيل المقاعد والدعوات تحتاج تأكيدًا."],["chatgpt","ChatGPT Plus · PIXPAY","ChatGPT Plus PIXPAY (Codex verified)",null,"عرض ChatGPT Plus عبر PIXPAY؛ تفاصيل التفعيل والضمان حسب العرض."],["chatgpt","ChatGPT Plus · 12 شهرًا","ChatGPT Plus 12 Months official recharge",null,"اشتراك ChatGPT Plus لمدة 12 شهرًا؛ السعر والتفاصيل غير ظاهرة."],["chatgpt","ChatGPT Pro · 200$ · شهر","ChatGPT PRO 200$ 1 Month official recharge",null,"عرض ChatGPT Pro بقيمة 200 دولار لمدة شهر؛ السعر غير ظاهر."],["chatgpt","ChatGPT Plus · UPI · شهر","ChatGPT Plus 1 Month UPI No Warranty",null,"عرض ChatGPT Plus لمدة شهر عبر UPI؛ الاسم الظاهر يذكر عدم وجود ضمان."],["chatgpt","ChatGPT Pro · 500$ · شهر","ChatGPT PRO 500$ 1 Month official recharge",null,"عرض ChatGPT Pro بقيمة 500 دولار لمدة شهر؛ السعر غير ظاهر."],["claude","Claude API · 500M tokens · 6 أيام","Claude API 500M tokens · 6D","20.20","رصيد Claude API بسعة 500 مليون رمز لمدة 6 أيام."],["claude","Claude API · 100M tokens · 3 أيام","Claude API 100M tokens · 3D","5.42","رصيد Claude API بسعة 100 مليون رمز لمدة 3 أيام."],["claude","Claude API · 50M tokens · يومان","Claude API 50M tokens · 2D","2.88","رصيد Claude API بسعة 50 مليون رمز لمدة يومين."],["claude","Claude API · 10M tokens · يوم","Claude API 10M tokens · 1D","1.20","رصيد Claude API بسعة 10 ملايين رمز لمدة يوم."],["claude","Claude API · 500$ · 30 يومًا","Claude API 500$ 30 Days","8.90","رصيد Claude API بقيمة 500 دولار لمدة 30 يومًا."],["claude","Claude API · 100$ · 30 يومًا","Claude API 100$ 30 Days","1.40","رصيد Claude API بقيمة 100 دولار لمدة 30 يومًا."],["youtube","YouTube Premium · شهر","YouTube Premium 1 Month",null,"اشتراك YouTube Premium لمدة شهر؛ تفاصيل الحساب والتفعيل حسب العرض."],["capcut","CapCut Pro · 6 أشهر","CAPCUT PRO 6 MONTHS","12.00","اشتراك CapCut Pro لمدة 6 أشهر."],["capcut","CapCut Pro · شهر · FW","CapCut Pro 1 Month FW","1.50","اشتراك CapCut Pro لمدة شهر؛ نوع العرض FW كما ورد."],["capcut","CapCut Pro · شهر · 650 رصيد","CapCut Pro 1M Individual 650 Credits",null,"اشتراك CapCut Pro لمدة شهر مع 650 رصيدًا؛ السعر غير ظاهر."],["capcut","CapCut Pro · 7 أيام","CapCut Pro 7D","0.39","اشتراك CapCut Pro لمدة 7 أيام."],["capcut","CapCut Pro · شهر · 1600 رصيد","CAPCUT PRO 1M 1600 CREDITS","1.95","اشتراك CapCut Pro لمدة شهر مع 1600 رصيد."],["capcut","CapCut Pro · شهر · 1200 رصيد","CapCut Pro 1200 credits 1M",null,"اشتراك CapCut Pro لمدة شهر مع 1200 رصيد؛ كان ظاهرًا كغير متوفر."],["capcut","CapCut Ultra · شهر · 53K رصيد","CapCut Ultra 1M 53k Credits",null,"اشتراك CapCut Ultra لمدة شهر مع 53 ألف رصيد؛ كان ظاهرًا كغير متوفر."],["canva","Canva Pro Admin · 500 خطوة","Canva Pro Admin 500 Steps to Follow",null,"عرض Canva Pro Admin كما ورد بالصورة؛ راجع طريقة الحساب والضمان قبل التفعيل."]]
+    now = s.now_saudi()
+    with s.db() as db:
+        if db.execute("SELECT 1 FROM content_migrations WHERE key=?", (BRAND_SEED_KEY,)).fetchone():
+            return
+        db.executemany("INSERT OR IGNORE INTO admin_categories(cid,name,created_at) VALUES (?,?,?)",
+                       [(k,v[0],now) for k,v in CATEGORY_NAMES.items()])
+        terms = (("chatgpt",("chatgpt","شات جي بي تي")),("claude",("claude","كلود")),
+                 ("youtube",("youtube","يوتيوب")),("capcut",("capcut","كاب كات")),("canva",("canva","كانفا")))
+        for pid,pname,category in db.execute("SELECT pid,name,category_id FROM admin_products").fetchall():
+            search=pname.casefold()
+            for lang in ("ar","en"):
+                q=db.execute("SELECT value FROM product_text WHERE pid=? AND field='name' AND lang=?",(pid,lang)).fetchone()
+                if q: search += " " + q[0].casefold()
+            target=next((cat for cat,words in terms if any(w in search for w in words)),None)
+            if target:
+                db.execute("UPDATE admin_products SET category_id=? WHERE pid=?",(target,pid))
+                db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,1)",(pid,))
+            else:
+                db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,0)",(pid,))
+        for i,(cat,ar,en,usd,desc) in enumerate(products,1):
+            pid=f"custom_soqid_{cat}_{i}"
+            sar=str((Decimal(usd)*s.RATE).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)) if usd else "0.00"
+            db.execute("""INSERT OR IGNORE INTO admin_products
+              (pid,name,description,price_sar,available,created_at,category_id,price_usd,stock)
+              VALUES (?,?,?,?,?,?,?,?,?)""",(pid,ar,desc,sar,0,now,cat,usd,0))
+            db.execute("INSERT OR REPLACE INTO product_visibility VALUES (?,1)",(pid,))
+            db.executemany("INSERT OR IGNORE INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)",
+              [(pid,"name","ar",ar),(pid,"name","en",en),(pid,"description","ar",desc),
+               (pid,"description","en","Digital offer as listed; activation and warranty details should be confirmed.")])
+        db.execute("INSERT INTO content_migrations VALUES (?,?)",(BRAND_SEED_KEY,now))
+
+
 def catalog():
     result = {section: [] for section in CATEGORY_NAMES}
     with s.db() as db:
         rows = db.execute("""
-            SELECT pid, category_id, name FROM admin_products
+            SELECT pid, category_id FROM admin_products
             WHERE substr(pid, 1, 7) = 'custom_' ORDER BY rowid
         """).fetchall()
-    for pid, category_id, name in rows:
-        if not s.product_visible(pid):
-            continue
-        if category_id is None:
-            lowered = name.casefold().replace(" ", "")
-            category_id = "chatgpt" if "chatgpt" in lowered else "gemini" if "gemini" in lowered else "direct"
-        result.setdefault(category_id, []).append(pid)
+    for pid, category_id in rows:
+        if s.product_visible(pid) and category_id in result:
+            result[category_id].append(pid)
     return result
 
 
@@ -149,38 +185,13 @@ def setting(key, fallback=""):
 
 
 def shop(api, cid):
-    groups = catalog()
-    buttons = []
-    for category, ids in groups.items():
-        buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
-                             s.ui_icon(category)))
-    rows = [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
-    rows += [
-        [s.btn(s.tr(cid, "🔥 الأكثر مبيعًا", "🔥 Best sellers"), "merchant:bestsellers"),
-         s.btn(s.tr(cid, "❓ الأسئلة الشائعة", "❓ FAQ"), "merchant:faq")],
-        [s.btn(s.tr(cid, "💳 المحفظة", "💳 Wallet"), "wallet", style="primary"),
-         s.btn(s.tr(cid, "🧾 طلباتي", "🧾 My orders"), "myorders")],
-        [s.btn(s.tr(cid, "➕ شحن الرصيد", "➕ Top up"), "wallet:topup", style="success"),
-         s.btn(s.tr(cid, "💬 الدعم", "💬 Support"), "support")],
-        [s.btn("العربية / English", "settings:lang")],
-    ]
-    if cid == s.G["ADMIN_ID"]:
-        rows.append([s.btn("⚙️ لوحة المالك", "admin", style="primary"),
-                     s.btn("📦 إدارة المخزون", "localstockmenu", style="primary")])
-        rows.append([s.btn("إعداد قناة الإعلانات", "merchant:channel", style="primary"),
-                     s.btn("تعديل روابط الترحيب", "merchant:links", style="primary")])
-        rows.append([s.btn("إنشاء وصف مقترح", "merchant:describe", style="primary")])
-    balance = s.wallet_balance(cid).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    text = s.tr(cid,
-        f"<b>SOQID AI · SAU2030 DIGITAL</b>\nمتجر حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك: <b>{balance:.2f} ر.س</b>\nاختر قسمًا لعرض السعر والمخزون المتاح.",
-        f"<b>SOQID AI · SAU2030 DIGITAL</b>\nAI accounts, subscriptions and API keys.\n\n💳 Balance: <b>{balance:.2f} SAR</b>\nChoose a category to see prices and available stock.")
-    links = []
-    for key, label in (("welcome_channel_url", "القناة"), ("welcome_group_url", "المجموعة")):
-        url = setting(key, "")
-        if url and "example.com" not in url and url.startswith("https://"):
-            links.append('<a href="' + s.esc(url) + '">' + s.tr(cid, label, "Channel" if label == "القناة" else "Community") + '</a>')
-    if links:
-        text += "\n\n" + " · ".join(links)
+    rows = []
+    for category in CATEGORY_NAMES:
+        icon = s.product_button_icon(category, cid) or s.ui_icon(category)
+        rows.append([s.btn(category_name(cid, category), "merchant:section:" + category, icon, style="primary")])
+    rows.append([s.btn(s.tr(cid, "↩️ الصفحة الرئيسية", "↩️ Home"), "start")])
+    text = s.tr(cid, "<b>🛍 المنتجات الرقمية</b>\\nاختر المنتج لعرض الوصف والصورة والسعر والتوفر.",
+                    "<b>🛍 Digital products</b>\\nChoose a brand to view its description, image, price and availability.")
     return s.send(api, cid, text, s.kb(rows))
 
 
@@ -252,7 +263,7 @@ def section(api, cid, category, page=0):
         quantity = stock(pid)
         title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
         quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
-        rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "options:" + pid,
+        rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
                            s.product_button_icon(pid, cid) or s.ui_icon(category),
                            style=None if quantity and s.can_order(pid) else "danger")])
     if page or (page + 1) * PAGE_SIZE < len(candidates):
@@ -262,7 +273,7 @@ def section(api, cid, category, page=0):
         if (page + 1) * PAGE_SIZE < len(candidates):
             nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"merchant:section:{category}:{page + 1}"))
         rows.append(nav)
-    rows.append([s.btn(s.tr(cid, "↩️ التصنيفات", "↩️ Categories"), "merchant:shop"),
+    rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
                  s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
     return s.send(api, cid, "<b>" + s.esc(category_name(cid, category)) + "</b>\n\n" + message, s.kb(rows))
