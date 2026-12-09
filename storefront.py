@@ -9957,7 +9957,7 @@ def start(api, cid):
         f'👋 أهلاً بك في متجر اشتراكات وحسابات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>\nاختر خدمة لعرض السعر والمخزون المتاح.',
         f'👋 Welcome to the AI account, subscription and API-key store.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>\nChoose a service to view its price and available stock.')
     rows = [
-        [btn(tr(cid, '🤖 حسابات AI', '🤖 AI Accounts'), 'merchant:section:ai_accounts', style='primary'),
+        [btn(tr(cid, '🛍 المنتجات', '🛍 Products'), 'merchant:section:ai_accounts', ui_icon('ui_products'), style='primary'),
          btn(tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'merchant:section:api_keys', style='primary')],
         [btn(tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
          btn(tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
