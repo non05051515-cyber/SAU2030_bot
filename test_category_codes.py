@@ -34,14 +34,14 @@ class CodePage(unittest.TestCase):
         with self.s.db() as c:
             c.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (?,'en','USD')", (7,))
             c.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (?,'en','USD')", (self.admin,))
-        self.bot.action(self.api,7,'start')
+        self.s.start(self.api,7)
         guest = next(d for m,d in self.api.calls if m=='sendMessage' and 'Your balance:' in d.get('text',''))
         guest_buttons = str(guest['reply_markup'])
         self.assertIn('merchant:shop',guest_buttons)
         self.assertIn('wallet:topup',guest_buttons)
         self.assertNotIn("'callback_data': 'admin'",guest_buttons)
         self.api.calls.clear()
-        self.bot.action(self.api,self.admin,'start')
+        self.s.start(self.api,self.admin)
         owner = next(d for m,d in self.api.calls if m=='sendMessage' and 'Your balance:' in d.get('text',''))
         self.assertIn("'callback_data': 'admin'",str(owner['reply_markup']))
     def test_failed_translation_never_caches_arabic_as_english(self):
