@@ -1,20 +1,189 @@
-"""Railway entry point for the storefront and notification modes."""
+"""Railway entry point for the bot, mini app, and notification mode."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import os
+from pathlib import Path
 from threading import Thread
+from urllib.parse import parse_qsl, urlsplit
+import hashlib
+import hmac
+import json
+import os
+import time
+
+
+MINI_APP_FILES = {
+    "/miniapp": "index.html",
+    "/miniapp/": "index.html",
+    "/miniapp/index.html": "index.html",
+    "/miniapp/style.css": "style.css",
+    "/miniapp/app.js": "app.js",
+}
+SAFE_ACTIONS = {
+    "home", "products", "merchant:shop", "merchant:bestsellers",
+    "merchant:faq", "wallet", "wallet:topup", "myorders", "support",
+    "settings:lang",
+}
+
+
+def _verify_init_data(raw):
+    token = os.getenv("BOT_TOKEN", "")
+    if not token or not raw or len(raw) > 12000:
+        return None
+    try:
+        pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True)
+        if len(pairs) != len({key for key, _ in pairs}):
+            return None
+        values = dict(pairs)
+        received_hash = values.pop("hash", "")
+        if not received_hash:
+            return None
+        check_string = "\n".join(
+            key + "=" + values[key] for key in sorted(values)
+        )
+        secret = hmac.new(
+            b"WebAppData", token.encode("utf-8"), hashlib.sha256
+        ).digest()
+        expected = hmac.new(
+            secret, check_string.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(expected, received_hash):
+            return None
+        auth_date = int(values.get("auth_date", "0"))
+        now = int(time.time())
+        if auth_date <= 0 or auth_date > now + 60 or now - auth_date > 86400:
+            return None
+        user = json.loads(values.get("user", "{}"))
+        user_id = int(user.get("id", 0))
+        return user if user_id > 0 else None
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
 
 
 class _HealthHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path.partition("?")[0] != "/health":
-            self.send_error(404)
-            return
-        body = b"ok\n"
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+    def _reply(self, status, body, content_type, cache="no-store"):
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache)
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(data)
+
+    def _json(self, status, payload):
+        self._reply(status, json.dumps(payload, ensure_ascii=False),
+                    "application/json; charset=utf-8")
+
+    def _body(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if length < 1 or length > 16000:
+            raise ValueError("Invalid request size")
+        if self.headers.get_content_type() != "application/json":
+            raise ValueError("Expected JSON")
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def _storefront(self):
+        import bot
+        if not bot._RUNTIME_INITIALIZED:
+            bot._initialize_runtime()
+        return bot
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path == "/health":
+            return self._reply(200, "ok\n", "text/plain; charset=utf-8")
+        if path == "/":
+            path = "/miniapp/"
+        if path == "/api/catalog":
+            try:
+                bot = self._storefront()
+                import merchant_catalog
+                groups = merchant_catalog.catalog()
+                categories = []
+                for category, product_ids in groups.items():
+                    items = []
+                    for pid in product_ids:
+                        amount = bot.storefront.amount(pid, "SAR")
+                        items.append({
+                            "id": pid,
+                            "name": bot.storefront.name(pid, 0),
+                            "price_sar": str(amount) if amount is not None else None,
+                            "stock": merchant_catalog.stock(pid),
+                            "available": bool(bot.storefront.can_order(pid)),
+                        })
+                    categories.append({
+                        "id": category,
+                        "name": merchant_catalog.category_name(0, category),
+                        "items": items,
+                    })
+                return self._json(200, {"categories": categories})
+            except Exception:
+                return self._json(503, {"error": "catalog_unavailable"})
+        filename = MINI_APP_FILES.get(path)
+        if filename:
+            file_path = Path(__file__).parent / "miniapp" / filename
+            try:
+                body = file_path.read_bytes()
+            except OSError:
+                return self._reply(404, "Not found\n", "text/plain; charset=utf-8")
+            content_type = {
+                "index.html": "text/html; charset=utf-8",
+                "style.css": "text/css; charset=utf-8",
+                "app.js": "application/javascript; charset=utf-8",
+            }[filename]
+            return self._reply(200, body, content_type,
+                               cache="no-cache" if filename == "index.html" else "public, max-age=300")
+        return self._reply(404, "Not found\n", "text/plain; charset=utf-8")
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if path not in ("/api/profile", "/api/action"):
+            return self._reply(404, "Not found\n", "text/plain; charset=utf-8")
+        try:
+            payload = self._body()
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+            return self._json(400, {"error": "invalid_request"})
+        user = _verify_init_data(str(payload.get("init_data", "")))
+        if not user:
+            return self._json(401, {"error": "telegram_auth_required"})
+        try:
+            bot = self._storefront()
+            cid = int(user["id"])
+            approved = cid == bot.ADMIN_ID or bot.required_group.approved(cid)
+            if path == "/api/profile":
+                if not approved:
+                    return self._json(200, {"approved": False})
+                balance = bot.storefront.wallet_balance(cid)
+                with bot.storefront.db() as db:
+                    purchases = db.execute(
+                        "SELECT COUNT(*) FROM orders WHERE cid=? AND status='paid'",
+                        (cid,),
+                    ).fetchone()[0]
+                return self._json(200, {
+                    "approved": True,
+                    "balance_sar": f"{balance:.2f}",
+                    "paid_orders": int(purchases),
+                })
+            if not approved:
+                bot.required_group.prompt(bot.API(os.getenv("BOT_TOKEN", "")), cid)
+                return self._json(403, {"error": "access_required"})
+            action = str(payload.get("action", ""))[:180]
+            allowed = action in SAFE_ACTIONS
+            import merchant_catalog
+            if action.startswith("merchant:section:"):
+                category = action.split(":")[2]
+                allowed = category in merchant_catalog.catalog()
+            elif action.startswith("item:"):
+                pid = action.split(":", 1)[1]
+                allowed = any(pid in products for products in merchant_catalog.catalog().values())
+            if not allowed:
+                return self._json(400, {"error": "invalid_action"})
+            api = bot.API(os.getenv("BOT_TOKEN", ""))
+            if action == "settings:lang":
+                bot.storefront.settings(api, cid, "lang")
+            else:
+                bot.action(api, cid, action)
+            return self._json(200, {"ok": True})
+        except Exception:
+            return self._json(500, {"error": "action_failed"})
 
     def log_message(self, _format, *_args):
         return
@@ -24,7 +193,7 @@ def _start_health_server():
     port = int(os.getenv("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), _HealthHandler)
     server.daemon_threads = True
-    Thread(target=server.serve_forever, name="railway-health", daemon=True).start()
+    Thread(target=server.serve_forever, name="railway-http", daemon=True).start()
     return server
 
 

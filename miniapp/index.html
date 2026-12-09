@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061711">
+  <meta name="description" content="متجر سوق ID للمنتجات الرقمية وحسابات الذكاء الاصطناعي">
+  <title>سوق ID | متجر رقمي متكامل</title>
+  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+  <link rel="stylesheet" href="/miniapp/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main class="app-shell">
+    <header class="brand-row">
+      <div class="brand-mark" aria-label="SOQID AI"><span>SOQ</span><b>ID</b><small>AI</small></div>
+      <div class="brand-copy">
+        <span class="eyebrow">المتجر الرقمي</span>
+        <strong>سوق ID</strong>
+      </div>
+      <span class="online-pill"><i></i> متاح</span>
+    </header>
+
+    <section class="hero-card">
+      <div class="hero-glow"></div>
+      <div class="hero-label"><span>SOQID AI</span><span>خدمات رقمية</span></div>
+      <h1>سوق رقمي<br><em>متكامل</em></h1>
+      <p>حسابات واشتراكات ومفاتيح رقمية، في واجهة واحدة سهلة.</p>
+      <div class="hero-bottom">
+        <button class="primary-button" id="shop-now" type="button">
+          <span>تصفح المنتجات</span><b>←</b>
+        </button>
+        <div class="balance-chip">
+          <span class="chip-icon">👛</span>
+          <span><small>رصيد المحفظة</small><strong id="wallet-balance">— ر.س</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="delivery-card">
+      <div class="delivery-icon">📦</div>
+      <div class="delivery-copy">
+        <strong>تسليم إلكتروني بعد الدفع</strong>
+        <span>تظهر تفاصيل المنتجات والتوفر من كتالوج المتجر.</span>
+      </div>
+      <span class="delivery-check">✓</span>
+    </section>
+
+    <section class="home-view" id="home-view">
+      <div class="section-heading">
+        <div><span class="eyebrow">اختر الخدمة</span><h2>خدمات المتجر</h2></div>
+        <span class="order-count" id="orders-count">— طلب</span>
+      </div>
+      <div class="service-grid">
+        <button class="service-tile featured-tile" data-view="products" data-category="ai_accounts" type="button">
+          <span class="tile-icon">🤖</span><strong>حسابات AI</strong><small>اشتراكات وحسابات</small>
+        </button>
+        <button class="service-tile" data-view="products" data-category="" type="button">
+          <span class="tile-icon">🛍️</span><strong>المنتجات</strong><small>تصفح الكتالوج</small>
+        </button>
+        <button class="service-tile" data-view="products" data-category="api_keys" type="button">
+          <span class="tile-icon">🔗</span><strong>مفاتيح API</strong><small>رصيد وخدمات API</small>
+        </button>
+        <button class="service-tile hot-tile" data-action="merchant:bestsellers" type="button">
+          <span class="tile-icon">🔥</span><strong>الأكثر مبيعًا</strong><small>العروض المطلوبة</small>
+        </button>
+        <button class="service-tile" data-action="wallet:topup" type="button">
+          <span class="tile-icon">💵</span><strong>شحن الرصيد</strong><small>أضف رصيدًا للمحفظة</small>
+        </button>
+        <button class="service-tile dark-tile" data-action="wallet" type="button">
+          <span class="tile-icon">👛</span><strong>المحفظة</strong><small>رصيدك وحركاتك</small>
+        </button>
+        <button class="service-tile" data-action="myorders" type="button">
+          <span class="tile-icon">📦</span><strong>طلباتي</strong><small>متابعة الطلبات</small>
+        </button>
+        <button class="service-tile" data-action="support" type="button">
+          <span class="tile-icon">💬</span><strong>الدعم</strong><small>تواصل مع الدعم</small>
+        </button>
+        <button class="service-tile language-tile" data-action="settings:lang" type="button">
+          <span class="tile-icon">🌐</span><strong>اللغة</strong><small>العربية / English</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="products-view" id="products-view" hidden>
+      <div class="products-title">
+        <button id="back-home" class="back-button" type="button" aria-label="العودة للرئيسية">→</button>
+        <div><span class="eyebrow">كتالوج المتجر</span><h2>المنتجات</h2></div>
+        <button id="refresh-catalog" class="refresh-button" type="button" aria-label="تحديث المنتجات">↻</button>
+      </div>
+      <div class="category-chips" id="category-chips"></div>
+      <div class="product-list" id="product-list">
+        <div class="empty-state">جارٍ تحميل المنتجات…</div>
+      </div>
+      <p class="catalog-note">الأسعار والمخزون تتحدث من بيانات المتجر عند فتح الصفحة.</p>
+    </section>
+
+    <footer class="page-footer">
+      <span class="footer-dot"></span> واجهة سوق ID الرسمية
+      <span class="footer-divider">·</span> خدمة آمنة داخل تيليجرام
+    </footer>
+  </main>
+
+  <nav class="bottom-nav" aria-label="التنقل">
+    <button class="nav-item is-active" data-nav="home" type="button"><span>⌂</span><small>الرئيسية</small></button>
+    <button class="nav-item" data-nav="products" type="button"><span>▦</span><small>المنتجات</small></button>
+    <button class="nav-item" data-action="support" type="button"><span>☏</span><small>الدعم</small></button>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/miniapp/app.js"></script>
+</body>
+</html>

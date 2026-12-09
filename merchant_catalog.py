@@ -8,7 +8,9 @@ import storefront as s
 APPLE = "custom_chatgpt_plus_applepay"
 RESET = "merchant_catalog_public_selection_20261119"
 CATEGORY_NAMES = {
+    "ai_accounts": ("🤖 حسابات AI", "🤖 AI accounts"),
     "chatgpt": ("🤖 ChatGPT", "🤖 ChatGPT"),
+    "api_keys": ("🔑 مفاتيح API", "🔑 API keys"),
     "claude": ("✳️ Claude", "✳️ Claude"),
     "youtube": ("▶️ YouTube", "▶️ YouTube"),
     "capcut": ("✂️ CapCut", "✂️ CapCut"),

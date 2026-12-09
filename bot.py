@@ -260,7 +260,13 @@ def main():
  # This bot uses getUpdates polling; remove any stale webhook first.
  a.call('deleteWebhook',drop_pending_updates=False)
  a.call('setMyCommands',commands=[{'command':'start','description':'Start | ابدأ'},{'command':'products','description':'Products | المنتجات'},{'command':'currency','description':'Currency | العملة'},{'command':'language','description':'Language | اللغة'}])
- a.call('setChatMenuButton',menu_button={'type':'commands'})
+ mini_app_url=os.getenv('MINI_APP_URL','https://sau2030bot-production.up.railway.app/miniapp').strip()
+ if mini_app_url.startswith('https://'):
+  menu_result=a.call('setChatMenuButton',menu_button={'type':'web_app','text':'🛍 المتجر','web_app':{'url':mini_app_url}})
+  if not menu_result:
+   a.call('setChatMenuButton',menu_button={'type':'commands'})
+ else:
+  a.call('setChatMenuButton',menu_button={'type':'commands'})
  if 'broadcast_new_products' in globals():broadcast_new_products(a)
  # Keep maintenance/broadcast work off the message polling path.
  # One worker preserves the original ordering and prevents overlapping ticks.
