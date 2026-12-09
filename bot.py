@@ -114,8 +114,7 @@ def send(a,c,t,k=None):
  return a.call('sendMessage',**d)
 def keyboard(c):
  en=lang(c)=='en';return {'keyboard':[[{'text':'🚀 Start' if en else '🚀 ابدأ'},{'text':'🛍 Products' if en else '🛍 المنتجات'},{'text':'💬 Support' if en else '💬 الدعم'}],[{'text':'👛 Wallet' if en else '👛 المحفظة'},{'text':'🔗 API'}],[{'text':'🛡 Warranty' if en else '🛡 الضمان'},{'text':'🌐 Language' if en else '🌐 اللغة'}]],'resize_keyboard':True,'is_persistent':True}
-def show_start(a,c):
- send(a,c,'👋 <b>مرحبًا بك في SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n💳 اشحن رصيدك، اختر المنتج، وسيتم خصم الرصيد وإنشاء الطلب والتسليم تلقائيًا عند توفر المخزون.\n📦 يمكنك متابعة طلباتك والتواصل مع الدعم من داخل المتجر.\n\n🌐 اختر اللغة للمتابعة:',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')],[btn('🛍 دخول المتجر','enter_store')]]})
+def show_start(a,c):\n storefront.start(a,c)
 def show_language(a,c):send(a,c,'🌐 <b>Choose your language | اختر لغتك</b>',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')]]})
 def pname(c,pid):return EN.get(pid,(PRODUCTS.get(pid,{}).get('name',pid),''))[0] if lang(c)=='en' else PRODUCTS.get(pid,{}).get('name',pid)
 def show_products(a,c):
