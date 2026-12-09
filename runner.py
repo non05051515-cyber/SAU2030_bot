@@ -58,6 +58,37 @@ def _verify_init_data(raw):
         return None
 
 
+def _catalog_groups(bot, merchant_catalog):
+    groups = {
+        category: list(products)
+        for category, products in merchant_catalog.catalog().items()
+    }
+    with bot.storefront.db() as db:
+        categories = db.execute(
+            "SELECT cid FROM admin_categories ORDER BY rowid"
+        ).fetchall()
+        products = db.execute(
+            "SELECT pid,category_id FROM admin_products "
+            "WHERE category_id IS NOT NULL ORDER BY rowid"
+        ).fetchall()
+        direct_products = db.execute(
+            "SELECT pid FROM admin_products WHERE category_id IS NULL ORDER BY rowid"
+        ).fetchall()
+    for (category,) in categories:
+        groups.setdefault(str(category), [])
+    for pid, category in products:
+        if bot.storefront.product_visible(pid):
+            bucket = groups.setdefault(str(category), [])
+            if pid not in bucket:
+                bucket.append(pid)
+    for (pid,) in direct_products:
+        if bot.storefront.product_visible(pid):
+            bucket = groups.setdefault("direct", [])
+            if pid not in bucket:
+                bucket.append(pid)
+    return groups
+
+
 class _HealthHandler(BaseHTTPRequestHandler):
     def _reply(self, status, body, content_type, cache="no-store"):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
@@ -90,13 +121,11 @@ class _HealthHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/health":
             return self._reply(200, "ok\n", "text/plain; charset=utf-8")
-        if path == "/":
-            path = "/miniapp/"
         if path == "/api/catalog":
             try:
                 bot = self._storefront()
                 import merchant_catalog
-                groups = merchant_catalog.catalog()
+                groups = _catalog_groups(bot, merchant_catalog)
                 categories = []
                 for category, product_ids in groups.items():
                     items = []
@@ -106,12 +135,16 @@ class _HealthHandler(BaseHTTPRequestHandler):
                             "id": pid,
                             "name": bot.storefront.name(pid, 0),
                             "price_sar": str(amount) if amount is not None else None,
-                            "stock": merchant_catalog.stock(pid),
+                            "stock": bot.storefront.product_stock(pid),
                             "available": bool(bot.storefront.can_order(pid)),
                         })
+                    if category in merchant_catalog.CATEGORY_NAMES or category == "direct":
+                        label = merchant_catalog.category_name(0, category)
+                    else:
+                        label = bot.storefront.name(category, 0)
                     categories.append({
                         "id": category,
-                        "name": merchant_catalog.category_name(0, category),
+                        "name": label,
                         "items": items,
                     })
                 return self._json(200, {"categories": categories})
@@ -168,17 +201,26 @@ class _HealthHandler(BaseHTTPRequestHandler):
             action = str(payload.get("action", ""))[:180]
             allowed = action in SAFE_ACTIONS
             import merchant_catalog
+            groups = _catalog_groups(bot, merchant_catalog)
+            custom_category = None
+            custom_product = None
             if action.startswith("merchant:section:"):
-                category = action.split(":")[2]
-                allowed = category in merchant_catalog.catalog()
+                custom_category = action.split(":")[2]
+                allowed = custom_category in groups
             elif action.startswith("item:"):
-                pid = action.split(":", 1)[1]
-                allowed = any(pid in products for products in merchant_catalog.catalog().values())
+                custom_product = action.split(":", 1)[1]
+                allowed = any(custom_product in products for products in groups.values())
             if not allowed:
                 return self._json(400, {"error": "invalid_action"})
             api = bot.API(os.getenv("BOT_TOKEN", ""))
             if action == "settings:lang":
                 bot.storefront.settings(api, cid, "lang")
+            elif custom_category and custom_category not in merchant_catalog.CATEGORY_NAMES:
+                bot.storefront.category(api, cid, custom_category)
+            elif custom_product and not any(
+                custom_product in products for products in merchant_catalog.catalog().values()
+            ):
+                bot.storefront.item(api, cid, custom_product)
             else:
                 bot.action(api, cid, action)
             return self._json(200, {"ok": True})
