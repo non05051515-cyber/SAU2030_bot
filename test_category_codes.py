@@ -13,20 +13,20 @@ class CodePage(unittest.TestCase):
         self.p.setUp()
         self.s, self.api, self.bot, self.admin = self.p.s, self.p.api, self.p.bot, self.p.admin
     def tearDown(self): self.p.tearDown()
-    def test_live_ai_catalog_lists_products_and_zero_stock(self):
+    def test_live_brand_catalog_lists_five_brands_and_zero_stock(self):
         import merchant_catalog
         with self.s.db() as c:
             c.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (7,'en','USD')")
         merchant_catalog.setup()
-        self.bot.action(self.api,7,'merchant:section:ai_accounts')
+        self.assertEqual(list(merchant_catalog.catalog()), ['chatgpt','claude','youtube','capcut','canva'])
+        self.bot.action(self.api,7,'merchant:section:chatgpt')
         data=next(d for m,d in self.api.calls if m=='sendMessage' and 'Choose a product to see details.' in d.get('text',''))
-        self.assertIn('AI Accounts',data['text'])
-        self.assertIn('Claude Account',str(data['reply_markup']))
-        self.assertIn('Runway Credit',str(data['reply_markup']))
+        self.assertIn('ChatGPT',data['text'])
+        self.assertIn('ChatGPT API 500M tokens',str(data['reply_markup']))
         self.assertIn('Stock: 0',str(data['reply_markup']))
-        self.bot.action(self.api,7,'merchant:section:api_keys')
+        self.bot.action(self.api,7,'merchant:section:claude')
         data=next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'Choose a product to see details.' in d.get('text',''))
-        self.assertIn('OpenAI API Key',str(data['reply_markup']))
+        self.assertIn('Claude API 500M tokens',str(data['reply_markup']))
 
     def test_start_has_store_actions_and_owner_only_dashboard(self):
         import merchant_catalog
@@ -37,7 +37,7 @@ class CodePage(unittest.TestCase):
         self.bot.show_start(self.api,7)
         guest = next(d for m,d in self.api.calls if m=='sendMessage' and 'Your balance:' in d.get('text',''))
         guest_buttons = str(guest['reply_markup'])
-        self.assertIn('merchant:section:ai_accounts',guest_buttons)
+        self.assertIn('merchant:shop',guest_buttons)
         self.assertIn('wallet:topup',guest_buttons)
         self.assertNotIn("'callback_data': 'admin'",guest_buttons)
         self.api.calls.clear()
