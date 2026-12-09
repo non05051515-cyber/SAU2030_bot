@@ -519,7 +519,7 @@ def customer_link(cid):
 
 UI_ICON_LABELS = {
     'ui_category_description': 'تعديل وصف القسم',
-    'ui_start': '🚀 ابدأ / START', 'ui_products': '🛒 المنتجات', 'ui_topup': '💰 شحن الرصيد',
+    'ui_start': '🚀 ابدأ / START', 'ui_products': '🛍 اسم زر حسابات AI / المنتجات', 'ui_topup': '💰 شحن الرصيد',
     'ui_referrals': '💎 الإحالات', 'ui_account': '📦 طلباتي', 'ui_settings': 'الإعدادات', 'ui_coupon': 'كود الخصم', 'ui_support': '⚡ SAU2030 SUPPORT',
     'ui_report': '⚠️ إبلاغ عن مشكلة', 'ui_currency': '💱 العملة', 'ui_language': '🌐 اللغة',
     'ui_api': '🔗 API', 'ui_warranty': '🛡 الضمان', 'ui_volt': '⚡ SAU2030 SUPPORT',
@@ -6214,6 +6214,7 @@ def admin_panel(api, cid):
                              [btn('🎟 أكواد الخصم', 'couponadmin:list')],
                              [btn('إعداد صفحة أكواد ChatGPT', 'codeui:panel', style='primary')],
                              [btn('✏️ تعديل الأسماء', 'admin:names', style='primary')],
+                             [btn('✏️ تعديل الأزرار', 'admin:buttonlabels', style='primary')],
                              [btn('✏️ تعديل السعر', 'admin:prices')],
                              [btn('🎛 إعداد عرض بيانات المنتج', 'admin:info', style='primary')],
                              [btn('📦 تعديل توفر المنتج', 'admin:stock')],
