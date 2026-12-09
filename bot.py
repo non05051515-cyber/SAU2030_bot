@@ -246,7 +246,6 @@ def _initialize_runtime():
  import merchant_catalog
  merchant_catalog.setup()
  merchant_catalog.install(globals())
- globals()['show_start'] = storefront.start
  threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
  _RUNTIME_INITIALIZED = True
 
@@ -506,23 +505,6 @@ def apply_chatgpt_stock_update():
  print('ChatGPT stock update verified:',rows,flush=True)
 
 _initialize_runtime()
-
-def show_start(a,c):
- storefront.reset_navigation_state(c)
- with storefront.db() as conn:
-  conn.execute('INSERT OR IGNORE INTO preferences(cid) VALUES (?)',(c,))
- balance=storefront.wallet_balance(c).quantize(storefront.Decimal('0.01'),rounding=storefront.ROUND_HALF_UP)
- label=storefront.ui_label('ui_products',tr(c,'🛍 المنتجات','🛍 Products'))
- rows=[[storefront.btn(label,'merchant:shop',storefront.ui_icon('ui_products'),style='primary')],
-       [storefront.btn(tr(c,'➕ شحن الرصيد','➕ Top up'),'wallet:topup',style='success'),
-        storefront.btn(tr(c,'👛 المحفظة','👛 Wallet'),'wallet')],
-       [storefront.btn(tr(c,'📦 طلباتي','📦 My orders'),'myorders'),
-        storefront.btn(tr(c,'💬 الدعم','💬 Support'),'support')],
-       [storefront.btn('🌐 العربية / English','settings:lang',storefront.ui_icon('ui_language'))]]
- if c==ADMIN_ID: rows.insert(0,[storefront.btn('⚙️ لوحة المالك','admin',style='primary')])
- text=tr(c,f'👋 أهلاً بك في متجر المنتجات الرقمية.\n\n💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>\nاختر المنتجات لعرض الوصف والسعر والتوفر.',
-           f'👋 Welcome to the digital products store.\n\n💳 Your balance: <b>{balance:.2f} SAR</b>\nChoose products to view descriptions, prices and availability.')
- storefront.card(a,c,'assets/soqid_bot_design_03_synthwave.png','SOQID AI · SAU2030 DIGITAL',text,storefront.kb(rows))
 
 if __name__=='__main__':
  main()
