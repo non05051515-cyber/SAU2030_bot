@@ -9,6 +9,7 @@
   let catalog = [];
   let selectedCategory = "";
   let toastTimer;
+  let backHandlerBound = false;
 
   if (tg) {
     tg.ready();
@@ -49,7 +50,10 @@
     renderProducts();
     if (tg && tg.BackButton) {
       tg.BackButton.show();
-      tg.BackButton.onClick(showHome);
+      if (!backHandlerBound) {
+        tg.BackButton.onClick(showHome);
+        backHandlerBound = true;
+      }
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (!catalog.length) loadCatalog();

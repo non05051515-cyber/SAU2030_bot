@@ -215,6 +215,10 @@ class _HealthHandler(BaseHTTPRequestHandler):
             api = bot.API(os.getenv("BOT_TOKEN", ""))
             if action == "settings:lang":
                 bot.storefront.settings(api, cid, "lang")
+            elif action == "merchant:bestsellers":
+                merchant_catalog.bestsellers(api, cid)
+            elif action == "merchant:faq":
+                merchant_catalog.faq(api, cid)
             elif custom_category and custom_category not in merchant_catalog.CATEGORY_NAMES:
                 bot.storefront.category(api, cid, custom_category)
             elif custom_product and not any(
