@@ -506,5 +506,12 @@ def apply_chatgpt_stock_update():
 
 _initialize_runtime()
 
+_previous_action = action
+def action(a,c,x):
+ if x == 'start':
+  return storefront.start(a,c)
+ return _previous_action(a,c,x)
+handle_action = action
+
 if __name__=='__main__':
  main()
