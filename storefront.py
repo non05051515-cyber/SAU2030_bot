@@ -520,7 +520,7 @@ def customer_link(cid):
 UI_ICON_LABELS = {
     'ui_category_description': 'تعديل وصف القسم',
     'ui_start': '🚀 ابدأ / START', 'ui_products': '🛒 المنتجات', 'ui_topup': '💰 شحن الرصيد',
-    'ui_referrals': '💎 الإحالات', 'ui_account': '📦 طلباتي', 'ui_settings': 'الإعدادات', 'ui_coupon': 'كود الخصم', 'ui_support': '⚡ SAU2030 SUPPORT',
+    'ui_referrals': '💎 الإحالات', 'ui_offers': 'العروض', 'ui_wallet': 'المحفظة', 'ui_orders': 'طلباتي', 'ui_account': '📦 طلباتي', 'ui_settings': 'الإعدادات', 'ui_coupon': 'كود الخصم', 'ui_support': '⚡ SAU2030 SUPPORT',
     'ui_report': '⚠️ إبلاغ عن مشكلة', 'ui_currency': '💱 العملة', 'ui_language': '🌐 اللغة',
     'ui_api': '🔗 API', 'ui_warranty': '🛡 الضمان', 'ui_volt': '⚡ SAU2030 SUPPORT',
     'ui_community': '📢 مجتمع SAU2030 DIGITAL',
@@ -2845,15 +2845,18 @@ def admin_telegram_bottom_buttons(api, cid):
 
 
 MAIN_CUSTOMIZABLE_BUTTONS = (
-    ('ui_start', '🚀 ابدأ'),
-    ('ui_products', '🛍 المنتجات'),
-    ('ui_support', '⚡ SAU2030 SUPPORT'),
-    ('pay_wallet', '👛 المحفظة'),
-    ('ui_api', '🔗 API'),
-    ('ui_warranty', '🛡 الضمان'),
-    ('ui_language', '🌐 اللغة / Language'),
-    ('ui_currency', '💱 العملة / Currency'),
-    ('ui_referrals', '💎 الإحالات'),
+    ('ui_start', 'ابدأ'),
+    ('ui_products', 'المنتجات'),
+    ('ui_support', 'الدعم'),
+    ('pay_wallet', 'المحفظة'),
+    ('ui_wallet', 'المحفظة'),
+    ('ui_orders', 'طلباتي'),
+    ('ui_offers', 'العروض'),
+    ('ui_api', 'مفاتيح API'),
+    ('ui_warranty', 'الضمان'),
+    ('ui_language', 'اللغة / Language'),
+    ('ui_currency', 'العملة / Currency'),
+    ('ui_referrals', 'الإحالات'),
     ('ui_chatgpt', 'التحدث مع ChatGPT'),
 )
 
@@ -9952,24 +9955,22 @@ def start(api, cid):
     with db() as conn:
         conn.execute('INSERT OR IGNORE INTO preferences(cid) VALUES (?)', (cid,))
     balance_sar = wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-    title = 'SOQID AI · SAU2030 DIGITAL'
     text = tr(cid,
-        f'👋 أهلاً بك في متجر اشتراكات وحسابات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>\nاختر خدمة لعرض السعر والمخزون المتاح.',
-        f'👋 Welcome to the AI account, subscription and API-key store.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>\nChoose a service to view its price and available stock.')
+        f'<b>SOQID AI · SAU2030 DIGITAL</b>\n\n👋 أهلاً بك في متجر المنتجات الرقمية.\nاختر المنتج لعرض السعر والمخزون المتاح.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>',
+        f'<b>SOQID AI · SAU2030 DIGITAL</b>\n\n👋 Welcome to our digital products store.\nChoose a product to view its price and stock.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>')
     rows = [
-        [btn(tr(cid, '🛍 المنتجات', '🛍 Products'), 'merchant:section:ai_accounts', ui_icon('ui_products'), style='primary'),
-         btn(tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'merchant:section:api_keys', style='primary')],
-        [btn(tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
-         btn(tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
-        [btn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
-         btn(tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders')],
-        [btn(tr(cid, '❓ الأسئلة الشائعة', '❓ FAQ'), 'merchant:faq'),
-         btn(tr(cid, '💬 الدعم', '💬 Support'), 'support')],
-        [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'))],
+        [btn(tr(cid, 'المنتجات', 'Products'), 'merchant:section:ai_accounts', ui_icon('ui_products'), style='primary'),
+         btn(tr(cid, 'مفاتيح API', 'API Keys'), 'merchant:section:api_keys', ui_icon('ui_api'), style='primary')],
+        [btn(tr(cid, 'العروض', 'Offers'), 'merchant:bestsellers', ui_icon('ui_offers'), style='primary'),
+         btn(tr(cid, 'شحن الرصيد', 'Top up'), 'wallet:topup', ui_icon('ui_topup'), style='primary')],
+        [btn(tr(cid, 'المحفظة', 'Wallet'), 'wallet', ui_icon('ui_wallet'), style='primary'),
+         btn(tr(cid, 'طلباتي', 'My orders'), 'myorders', ui_icon('ui_orders'), style='primary')],
+        [btn(tr(cid, 'الدعم', 'Support'), 'support', ui_icon('ui_support'), style='primary')],
+        [btn('العربية / English', 'settings:lang', ui_icon('ui_language'), style='primary')],
     ]
     if cid == G.get('ADMIN_ID'):
         rows.insert(0, [btn('⚙️ لوحة المالك', 'admin', style='primary')])
-    card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, kb(rows))
+    send(api, cid, text, kb(rows))
     try:
         import merchant_catalog
         merchant_catalog.featured(api, cid)
