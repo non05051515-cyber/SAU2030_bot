@@ -636,7 +636,12 @@ def button_names_categories(api, cid):
         custom = conn.execute('SELECT cid,name FROM admin_categories ORDER BY rowid').fetchall()
     categories = [(pid, p['name']) for pid, p in G['PRODUCTS'].items()] + custom
     rows = [[btn(name(pid, cid), 'txtpick:name:' + pid)] for pid, _ in categories]
-    send(api, cid, '📁 اختر القسم لتغيير الاسم الظاهر على زره:',
+    # The main AI Accounts/products button is a storefront UI label, not a
+    # catalogue category. Show it here too and route it through the button-label
+    # editor so its callback and product listings remain unchanged.
+    rows.insert(0, [btn(ui_label('ui_products', tr(cid, '🛍 حسابات AI / المنتجات', '🛍 AI Accounts / Products')),
+                       'buttonlabel:ui_products', ui_icon('ui_products'))])
+    send(api, cid, '📁 اختر القسم أو زر حسابات AI لتغيير الاسم الظاهر عليه:',
          kb(rows + [[btn('↩️ إدارة الأزرار', 'admin:buttonlabels')]]))
 
 
