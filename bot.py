@@ -216,7 +216,7 @@ def action(a,c,x):
  if x.startswith('lang:'):
   set_lang(c,x.split(':',1)[1]);show_home(a,c)
  elif x in ('home','enter_store'):show_home(a,c)
- elif x=='start':storefront.start(a,c)
+ elif x=='start':show_start(a,c)
  elif x=='products':show_products(a,c)
  elif x=='language':show_language(a,c)
  elif x.startswith('product:'):show_product(a,c,x.split(':',1)[1])
@@ -319,7 +319,7 @@ def main():
       if data in ('ads:stop','ads:resume'):
        action(a,c,data);continue
       if data=='required_group:verify':
-       if required_group.verify(a,c) and not channel_catalog.resume(a,c):storefront.start(a,c)
+       if required_group.verify(a,c) and not channel_catalog.resume(a,c):show_start(a,c)
       elif c==ADMIN_ID or required_group.approved(c):
        if data in ('home','enter_store'):
         storefront.home(a,c);continue
@@ -369,7 +369,7 @@ def main():
     if txt.startswith('/start'):
      parts=txt.split(maxsplit=1)
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
-     storefront.start(a,c)
+     show_start(a,c)
     elif txt=='/pandoraicons' and c==ADMIN_ID:pandora_stock_notifications.begin_import(a,c)
     elif txt.startswith('/products'):show_products(a,c)
     elif txt.startswith('/currency'):action(a,c,'settings:currency')
@@ -506,7 +506,23 @@ def apply_chatgpt_stock_update():
  print('ChatGPT stock update verified:',rows,flush=True)
 
 _initialize_runtime()
-show_start = storefront.start
+
+def show_start(a,c):
+ storefront.reset_navigation_state(c)
+ with storefront.db() as conn:
+  conn.execute('INSERT OR IGNORE INTO preferences(cid) VALUES (?)',(c,))
+ balance=storefront.wallet_balance(c).quantize(storefront.Decimal('0.01'),rounding=storefront.ROUND_HALF_UP)
+ label=storefront.ui_label('ui_products',tr(c,'🛍 المنتجات','🛍 Products'))
+ rows=[[storefront.btn(label,'merchant:shop',storefront.ui_icon('ui_products'),style='primary')],
+       [storefront.btn(tr(c,'➕ شحن الرصيد','➕ Top up'),'wallet:topup',style='success'),
+        storefront.btn(tr(c,'👛 المحفظة','👛 Wallet'),'wallet')],
+       [storefront.btn(tr(c,'📦 طلباتي','📦 My orders'),'myorders'),
+        storefront.btn(tr(c,'💬 الدعم','💬 Support'),'support')],
+       [storefront.btn('🌐 العربية / English','settings:lang',storefront.ui_icon('ui_language'))]]
+ if c==ADMIN_ID: rows.insert(0,[storefront.btn('⚙️ لوحة المالك','admin',style='primary')])
+ text=tr(c,f'👋 أهلاً بك في متجر المنتجات الرقمية.\\n\\n💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>\\nاختر المنتجات لعرض الوصف والسعر والتوفر.',
+           f'👋 Welcome to the digital products store.\\n\\n💳 Your balance: <b>{balance:.2f} SAR</b>\\nChoose products to view descriptions, prices and availability.')
+ storefront.card(a,c,'assets/soqid_bot_design_03_synthwave.png','SOQID AI · SAU2030 DIGITAL',text,storefront.kb(rows))
 
 if __name__=='__main__':
  main()
