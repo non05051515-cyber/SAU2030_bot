@@ -246,6 +246,7 @@ def _initialize_runtime():
  import merchant_catalog
  merchant_catalog.setup()
  merchant_catalog.install(globals())
+ globals()['show_start'] = storefront.start
  threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
  _RUNTIME_INITIALIZED = True
 
