@@ -216,7 +216,7 @@ def action(a,c,x):
  if x.startswith('lang:'):
   set_lang(c,x.split(':',1)[1]);show_home(a,c)
  elif x in ('home','enter_store'):show_home(a,c)
- elif x=='start':show_start(a,c)
+ elif x=='start':storefront.start(a,c)
  elif x=='products':show_products(a,c)
  elif x=='language':show_language(a,c)
  elif x.startswith('product:'):show_product(a,c,x.split(':',1)[1])
@@ -319,7 +319,7 @@ def main():
       if data in ('ads:stop','ads:resume'):
        action(a,c,data);continue
       if data=='required_group:verify':
-       if required_group.verify(a,c) and not channel_catalog.resume(a,c):show_start(a,c)
+       if required_group.verify(a,c) and not channel_catalog.resume(a,c):storefront.start(a,c)
       elif c==ADMIN_ID or required_group.approved(c):
        if data in ('home','enter_store'):
         storefront.home(a,c);continue
@@ -369,7 +369,7 @@ def main():
     if txt.startswith('/start'):
      parts=txt.split(maxsplit=1)
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
-     show_start(a,c)
+     storefront.start(a,c)
     elif txt=='/pandoraicons' and c==ADMIN_ID:pandora_stock_notifications.begin_import(a,c)
     elif txt.startswith('/products'):show_products(a,c)
     elif txt.startswith('/currency'):action(a,c,'settings:currency')
