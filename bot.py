@@ -520,8 +520,8 @@ def show_start(a,c):
         storefront.btn(tr(c,'💬 الدعم','💬 Support'),'support')],
        [storefront.btn('🌐 العربية / English','settings:lang',storefront.ui_icon('ui_language'))]]
  if c==ADMIN_ID: rows.insert(0,[storefront.btn('⚙️ لوحة المالك','admin',style='primary')])
- text=tr(c,f'👋 أهلاً بك في متجر المنتجات الرقمية.\\n\\n💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>\\nاختر المنتجات لعرض الوصف والسعر والتوفر.',
-           f'👋 Welcome to the digital products store.\\n\\n💳 Your balance: <b>{balance:.2f} SAR</b>\\nChoose products to view descriptions, prices and availability.')
+ text=tr(c,f'👋 أهلاً بك في متجر المنتجات الرقمية.\n\n💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>\nاختر المنتجات لعرض الوصف والسعر والتوفر.',
+           f'👋 Welcome to the digital products store.\n\n💳 Your balance: <b>{balance:.2f} SAR</b>\nChoose products to view descriptions, prices and availability.')
  storefront.card(a,c,'assets/soqid_bot_design_03_synthwave.png','SOQID AI · SAU2030 DIGITAL',text,storefront.kb(rows))
 
 if __name__=='__main__':
