@@ -506,6 +506,7 @@ def apply_chatgpt_stock_update():
  print('ChatGPT stock update verified:',rows,flush=True)
 
 _initialize_runtime()
+show_start = storefront.start
 
 if __name__=='__main__':
  main()
