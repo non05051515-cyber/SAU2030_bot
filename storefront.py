@@ -634,14 +634,20 @@ def button_names_categories(api, cid):
         return home(api, cid)
     with db() as conn:
         custom = conn.execute('SELECT cid,name FROM admin_categories ORDER BY rowid').fetchall()
-    categories = [(pid, p['name']) for pid, p in G['PRODUCTS'].items()] + custom
-    rows = [[btn(name(pid, cid), 'txtpick:name:' + pid)] for pid, _ in categories]
-    # The main AI Accounts/products button is a storefront UI label, not a
-    # catalogue category. Show it here too and route it through the button-label
-    # editor so its callback and product listings remain unchanged.
-    rows.insert(0, [btn(ui_label('ui_products', tr(cid, '🛍 حسابات AI / المنتجات', '🛍 AI Accounts / Products')),
-                       'buttonlabel:ui_products', ui_icon('ui_products'))])
-    send(api, cid, '📁 اختر القسم أو زر حسابات AI لتغيير الاسم الظاهر عليه:',
+    categories = [('ai_accounts', tr(cid, '🤖 حسابات AI', '🤖 AI Accounts'))]
+    categories += [(pid, p['name']) for pid, p in G['PRODUCTS'].items() if pid != 'ai_accounts']
+    categories += [(pid, label) for pid, label in custom if pid != 'ai_accounts']
+    rows = []
+    seen = set()
+    for pid, label in categories:
+        if pid in seen:
+            continue
+        seen.add(pid)
+        display = name(pid, cid) or label
+        if pid == 'ai_accounts' and display == pid:
+            display = label
+        rows.append([btn(display, 'txtpick:name:' + pid)])
+    send(api, cid, '📁 اختر القسم الذي تريد تغيير اسمه:',
          kb(rows + [[btn('↩️ إدارة الأزرار', 'admin:buttonlabels')]]))
 
 
@@ -1109,7 +1115,7 @@ def handle_category_description(api, message):
 def admin_text_editor(api, cid, field, pid, lang=None):
     if cid != G['ADMIN_ID'] or field not in ('name', 'description'):
         return
-    if pid not in VARIANTS and pid not in G['PRODUCTS'] and not custom_product(pid) and not custom_category(pid):
+    if pid not in VARIANTS and pid not in G['PRODUCTS'] and not custom_product(pid) and not custom_category(pid) and pid != 'ai_accounts':
         return
     if lang not in ('ar', 'en'):
         return send(api, cid, 'اختر لغة النص الذي تريد تعديله:\n\n🇸🇦 عند تعديل العربية سيتم تحديث الإنجليزية تلقائيًا.', kb(([[btn('✨ توليد وصف تلقائي', 'autodesc:' + pid, style='success')]] if field == 'description' else []) + [[btn('🇸🇦 العربية + تحديث English', f'txtedit:{field}:ar:{pid}'), btn('🇺🇸 English يدوي', f'txtedit:{field}:en:{pid}')], [btn('إلغاء', 'admin')]]))
@@ -1370,6 +1376,8 @@ def handle_admin_text(api, message):
             conn.execute('INSERT OR REPLACE INTO product_text VALUES (?,?,?,?)', (pid, field, 'en', translated_en))
         if translated_ar:
             conn.execute('INSERT OR REPLACE INTO product_text VALUES (?,?,?,?)', (pid, field, 'ar', translated_ar))
+        if field == 'name' and pid == 'ai_accounts':
+            conn.execute("DELETE FROM ui_button_labels WHERE key='ui_products'")
         if field == 'description':
             conn.execute('INSERT OR REPLACE INTO description_emoji VALUES (?,?,?,?)',
                          (pid, lang, text, description_message_html(message, text)))
@@ -8769,6 +8777,22 @@ def custom_product(pid):
 
 def name(pid, cid=0):
     pid = LEGACY.get(pid, pid)
+    if pid == 'ai_accounts':
+        with db() as conn:
+            conn.execute('CREATE TABLE IF NOT EXISTS ui_button_labels (key TEXT PRIMARY KEY, label TEXT NOT NULL)')
+            category_name = conn.execute(
+                "SELECT 1 FROM product_text WHERE pid=? AND field='name' LIMIT 1", (pid,)
+            ).fetchone()
+            legacy_label = conn.execute(
+                "SELECT label FROM ui_button_labels WHERE key='ui_products'"
+            ).fetchone()
+            if not category_name and legacy_label:
+                conn.execute('INSERT OR REPLACE INTO product_text VALUES (?,?,?,?)',
+                             (pid, 'name', 'ar', legacy_label[0]))
+                conn.execute('INSERT OR REPLACE INTO product_text VALUES (?,?,?,?)',
+                             (pid, 'name', 'en', legacy_label[0]))
+                conn.execute("DELETE FROM ui_button_labels WHERE key='ui_products'")
+                return legacy_label[0]
     if pid == 'youtube':
         return text_override(pid, 'name', prefs(cid)[0], 'YouTube')
     if pid in VARIANTS:
@@ -8780,7 +8804,6 @@ def name(pid, cid=0):
     if cp:
         return text_override(pid, 'name', prefs(cid)[0], cp[1])
     return text_override(pid, 'name', prefs(cid)[0], G['PRODUCTS'].get(pid, {}).get('name', pid))
-
 
 def start(api, cid):
     reset_navigation_state(cid)
