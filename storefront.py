@@ -3613,7 +3613,8 @@ def item(api, cid, pid):
             text += '\n\n<b>' + tr(cid,'تفاصيل المنتج','Product details') + '</b>\n' + styled_product_description(pid, cid)
         rows = [[btn(tr(cid, '🛒 طلب المنتج', '🛒 Order'), 'buy:' + pid)]] if can_order(pid) else []
         rows += [[btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')], nav(cid, 'product:' + category_id)]
-        card(api, cid, None, name(pid, cid), text, kb(rows), pid=pid)
+        image_path = f"assets/{category_id}.png" if category_id in ("chatgpt", "claude", "youtube", "capcut", "canva") else None
+        card(api, cid, image_path, name(pid, cid), text, kb(rows), pid=pid)
         return
     lang = prefs(cid)[0]
     available = ''
@@ -9967,24 +9968,17 @@ def start(api, cid):
     balance_sar = wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     title = 'SOQID AI · SAU2030 DIGITAL'
     text = tr(cid,
-        f'👋 أهلاً بك في متجر اشتراكات وحسابات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>\nاختر خدمة لعرض السعر والمخزون المتاح.',
-        f'👋 Welcome to the AI account, subscription and API-key store.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>\nChoose a service to view its price and available stock.')
+        f'👋 أهلاً بك في متجر اشتراكات والمنتجات الرقمية.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>\nاختر المنتجات لعرض الوصف والسعر والمخزون المتاح.',
+        f'👋 Welcome to the digital product store.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>\nChoose products to view descriptions, prices and stock.')
+    product_label = ui_label('ui_products', tr(cid, '🛍 المنتجات', '🛍 Products'))
     rows = [
-        [btn(tr(cid, '🤖 حسابات AI', '🤖 AI Accounts'), 'merchant:section:ai_accounts', style='primary'),
-         btn(tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'merchant:section:api_keys', style='primary')],
-        [btn(tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
-         btn(tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
-        [btn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
-         btn(tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders')],
-        [btn(tr(cid, '❓ الأسئلة الشائعة', '❓ FAQ'), 'merchant:faq'),
+        [btn(product_label, 'merchant:shop', ui_icon('ui_products'), style='primary')],
+        [btn(tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success'),
+         btn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet')],
+        [btn(tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders'),
          btn(tr(cid, '💬 الدعم', '💬 Support'), 'support')],
         [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'))],
     ]
     if cid == G.get('ADMIN_ID'):
         rows.insert(0, [btn('⚙️ لوحة المالك', 'admin', style='primary')])
     card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, kb(rows))
-    try:
-        import merchant_catalog
-        merchant_catalog.featured(api, cid)
-    except Exception as exc:
-        print('Featured products unavailable:', type(exc).__name__, flush=True)
