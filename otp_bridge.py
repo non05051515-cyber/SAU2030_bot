@@ -28,7 +28,7 @@ def install(s):
         try:
             req=Request(endpoint+'/tickets',data=json.dumps(data).encode(),headers={'Authorization':'Bearer '+secret,'Content-Type':'application/json'})
             with urlopen(req,timeout=8) as r:token=json.load(r)['token']
-            if not re.fullmatch(r'[A-Za-z0-9_-]{32}',token): raise ValueError('invalid_ticket')
+            if not re.fullmatch(r'(?:[A-Za-z0-9_-]{32}|S[23456789A-HJ-NP-Z]{5})',token): raise ValueError('invalid_ticket')
         except Exception as exc:
             print('OTP handoff:',type(exc).__name__,flush=True)
             return original(store,cid,oid)
