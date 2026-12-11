@@ -54,10 +54,17 @@ def issue(data):
             if old[:2] != (cid, email): raise ValueError('order_binding_conflict')
             # Reopening a purchase link never resets quota or extends its expiry.
             return old[2]
-        token = secrets.token_urlsafe(24)
-        c.execute('INSERT INTO tickets(oid,cid,email,token,expires,quota) VALUES (?,?,?,?,?,?)',
-                  (oid,cid,email,token,expires,quota))
-        return token
+        # Six-character, human-readable Telegram start code. The database UNIQUE
+        # constraint and this locked lookup prevent duplicate codes.
+        alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+        for _ in range(64):
+            token = 'S' + ''.join(secrets.choice(alphabet) for _ in range(5))
+            if c.execute('SELECT 1 FROM tickets WHERE token=?', (token,)).fetchone():
+                continue
+            c.execute('INSERT INTO tickets(oid,cid,email,token,expires,quota) VALUES (?,?,?,?,?,?)',
+                      (oid,cid,email,token,expires,quota))
+            return token
+        raise RuntimeError('ticket_code_space_exhausted')
 
 
 def telegram(method, **data):
