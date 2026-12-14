@@ -519,5 +519,12 @@ def action(a,c,x):
  return _previous_action(a,c,x)
 handle_action = action
 
+import payment_mode as _pm
+_previous_action_stars=action
+def action(a,c,x):
+    if _pm.blocked_callback(x): return storefront._blocked_notice(a,c)
+    return _previous_action_stars(a,c,x)
+handle_action=action
+
 if __name__=='__main__':
  main()
