@@ -140,7 +140,7 @@ class NotificationTests(unittest.TestCase):
                     "reply_to_message": {"message_id": 55}, "text": value}})
         arabic = [item for row in n.keyboard(12)["inline_keyboard"] for item in row if "url" in item]
         english = [item for row in n.keyboard(11)["inline_keyboard"] for item in row if "url" in item]
-        self.assertEqual(arabic, [{"text": "📢 جديد المتجر", "url": "https://t.me/fixture_channel"}])
+        self.assertEqual(arabic, [{"text": "📢 جديد المتجر", "url": "https://t.me/fixture_channel", "style": "success"}])
         self.assertEqual(english[0]["text"], "📢 What's new")
         self.assertIsNone(n.telegram_link("https://t.me.invalid/example"))
 
@@ -243,11 +243,11 @@ class NotificationTests(unittest.TestCase):
             connection.execute("INSERT INTO bot_state VALUES ('bot-icons:channel','1234')")
         first = [item for row in n.keyboard(12)["inline_keyboard"] for item in row if "url" in item]
         self.assertEqual(first[0]["icon_custom_emoji_id"], "1234")
-        self.assertEqual(first[0]["text"], "قناة المتجر")
-        with patch.object(n, "telegram", side_effect=[n.TelegramError(400), None]) as send:
+        self.assertEqual(first[0]["text"], "قناة المتجر"); self.assertEqual(first[0], {"text": "قناة المتجر", "icon_custom_emoji_id": "1234", "url": "https://t.me/fixture_channel", "style": "success"})
+        with patch.object(n, "telegram", side_effect=[None, n.TelegramError(400), None]) as send:
             n.welcome(12)
             rows = send.call_args.kwargs["reply_markup"]["inline_keyboard"]
-            self.assertIn([{"text": "📢 قناة المتجر", "url": "https://t.me/fixture_channel"}], rows)
+            self.assertIn([{"text": "📢 قناة المتجر", "url": "https://t.me/fixture_channel", "style": "success"}], rows)
 
     def test_stock_outbox_retry_does_not_create_a_second_delivery(self):
         result = (200, {"events": [self.event]})
