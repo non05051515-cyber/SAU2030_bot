@@ -9999,3 +9999,41 @@ def install(namespace):
                          'Start 🚀': 'start', 'Products 🛍': 'products', 'Support 💬': 'support'})
     namespace['MENU'] = menu_actions
 
+
+# --- Stars-only payment mode + coming-soon welcome (additive) ---
+import payment_mode as _pm
+import telegram_payments as _tp
+_orig_start=start; _orig_payments=payments; _orig_wallet=wallet
+def _external_rows(): return _pm.external_payment_buttons()
+def _blocked_notice(api,cid):
+ send(api,cid,'⭐ داخل تيليجرام الدفع بنجوم تيليجرام فقط.\n⭐ Inside Telegram, payment is by Telegram Stars only.\n🌐 لطرق الدفع الأخرى افتح الموقع خارج تيليجرام:',kb(_external_rows()+[[btn('🏠 الرئيسية | Home','home')]]))
+def _send_coming_soon(api,cid):
+ if not _pm.coming_soon_enabled(): return
+ value=_pm.coming_soon_animation()
+ try:
+  if value.startswith(('http://','https://')) or '/' not in value:
+   api.call('sendAnimation',chat_id=cid,animation=value,caption=_pm.COMING_SOON_TEXT)
+  elif os.path.exists(value):
+   import requests as _rq
+   with open(value,'rb') as fh:
+    _rq.post(api.base_url+'/sendAnimation',data={'chat_id':str(cid),'caption':_pm.COMING_SOON_TEXT},files={'animation':fh},timeout=30)
+ except Exception:
+  pass
+def start(api,cid):
+ _send_coming_soon(api,cid)
+ return _orig_start(api,cid)
+def wallet(api,cid):
+ if _pm.stars_only():
+  rows=_external_rows()+[[btn('🏠 الرئيسية | Home','home')]]
+  send(api,cid,'👛 <b>المحفظة | Wallet</b>\n⭐ داخل تيليجرام الدفع بالنجوم فقط، وشحن المحفظة بطرق أخرى يتم من الموقع خارج تيليجرام.\nInside Telegram: Stars only. Top up by other methods on the website.',kb(rows));return
+ return _orig_wallet(api,cid)
+def payments(api,cid,pid):
+ if not _pm.stars_only(): return _orig_payments(api,cid,pid)
+ if not can_order(pid): return _orig_payments(api,cid,pid)
+ total,usd,coupon=checkout_totals(cid,pid)
+ amount=_tp.stars(usd)
+ rows=[[btn('⭐ نجوم تيليجرام | Telegram Stars ('+str(amount)+')','paystars:'+pid)]]
+ rows+=_external_rows()
+ rows.append([btn('🏷️ كود خصم | Coupon','coupon:'+pid),btn('⬅️ رجوع | Back','buy:'+pid)])
+ summary_text=summary(cid,pid)+chr(10)+'⭐ <b>'+str(amount)+' Telegram Stars</b>'
+ send(api,cid,summary_text+'\n\n⭐ داخل تيليجرام الدفع بنجوم تيليجرام فقط.\nInside Telegram, payment is by Telegram Stars only.\n🌐 لطرق الدفع الأخرى افتح الموقع في متصفح خارجي:',kb(rows))

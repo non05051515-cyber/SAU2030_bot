@@ -459,6 +459,13 @@ def apply_chatgpt_stock_update():
           for pid in sorted(ids)]
  print('ChatGPT stock update verified:',rows,flush=True)
 
+import payment_mode as _pm
+_prev_action_pm=action
+def action(a,c,x):
+    if _pm.blocked_callback(x): return storefront._blocked_notice(a,c)
+    return _prev_action_pm(a,c,x)
+handle_action=action
+
 if __name__=='__main__':
  apply_requested_catalog_updates()
  import merchant_catalog
