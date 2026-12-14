@@ -22,6 +22,7 @@ import telegram_stock_admin
 DATA = Path(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "/data"))
 DATABASE = DATA / "soqid-notifications.sqlite3"
 STORE_URL = os.getenv("STOREFRONT_URL", "").rstrip("/")
+DEFAULT_WELCOME_PHOTO = "https://soqid.app/soqid-welcome.webp"
 ADMIN_ID = int(os.getenv("NOTIFICATIONS_ADMIN_ID", "8386371522"))
 BOT_USERNAME = ""
 MINI_APP_READY = False
@@ -619,20 +620,20 @@ def keyboard(cid, custom_icons=True):
         [appearance_button("store", language, icons, web_app={"url": store_link()}, style="primary")],
         [appearance_button(subscription, language, icons, callback_data="notifications:off" if enabled else "notifications:on",
                            style="danger" if enabled else "success")],
-        [appearance_button("language", language, icons, callback_data="notifications:language")],
+        [appearance_button("language", language, icons, callback_data="notifications:language", style="primary")],
     ]
     catalog_links = read_state("appearance:catalog-links") or {}
     social = []
     for key in ("channel", "group"):
         url = read_state(f"appearance:links:{key}") or catalog_links.get(key)
         if url:
-            social.append(appearance_button(key, language, icons, url=url))
+            social.append(appearance_button(key, language, icons, url=url, style="success" if key == "channel" else "primary"))
     if social:
         rows.append(social)
     if cid == ADMIN_ID:
-        rows.append([appearance_button("settings", language, icons, callback_data="manage:appearance")])
+        rows.append([appearance_button("settings", language, icons, callback_data="manage:appearance", style="danger")])
     if cid in mini_admin_ids():
-        rows.append([appearance_button("admin", language, icons, callback_data="admin")])
+        rows.append([appearance_button("admin", language, icons, callback_data="admin", style="success")])
     return {"inline_keyboard": rows}
 
 
@@ -648,7 +649,7 @@ def welcome(cid, include_photo=True):
     status = (("Notifications enabled." if enabled else "Notifications paused.") if english
               else ("الإشعارات مفعّلة." if enabled else "الإشعارات متوقفة."))
     text = greeting + "\n\n" + status
-    photo = read_state("appearance:photo") if include_photo else None
+    photo = (read_state("appearance:photo") or DEFAULT_WELCOME_PHOTO) if include_photo else None
     if photo:
         try:
             telegram("sendPhoto", chat_id=cid, photo=photo)
