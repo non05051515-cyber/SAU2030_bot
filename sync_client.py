@@ -86,13 +86,13 @@ class SyncClient:
         payload = {
             "action": "apply_wallet",
             "tg_user_id": int(tg_user_id),
-            "delta": str(Decimal(str(delta)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
-            "kind": str(kind),
+            "delta": float(Decimal(str(delta)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+            "kind": "admin_adjust" if str(kind) in {"transfer", "wallet_transfer_debit", "wallet_transfer_credit"} else str(kind),
             "source": SOURCE,
             "idempotency_key": str(idempotency_key),
         }
         if reference is not None:
-            payload["reference"] = str(reference)
+            payload["reference"] = f"wallet_transfer:{reference}" if str(kind) in {"transfer", "wallet_transfer_debit", "wallet_transfer_credit"} else str(reference)
         if username:
             payload["username"] = str(username)
         if first_name:
@@ -109,7 +109,7 @@ class SyncClient:
             "external_id": str(external_id),
             "product_name": str(product_name),
             "quantity": max(1, int(quantity)),
-            "total_amount": str(Decimal(str(total_amount)).quantize(
+            "total_amount": float(Decimal(str(total_amount)).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP)),
             "status": mapped,
         })
