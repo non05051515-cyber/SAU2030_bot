@@ -117,6 +117,8 @@ def approve(s, api, actor, decision, oid):
                             ('paid' if decision == 'accept' else 'rejected', oid, 'review')).rowcount
     if not changed:
         return
+    if hasattr(s, 'sync_order'):
+        s.sync_order(oid)
     if decision == 'reject':
         s.send(api, customer, '❌ تم رفض إثبات الدفع.')
         return s.send(api, actor, '❌ تم رفض الطلب #' + s.esc(oid))
@@ -245,6 +247,8 @@ def fulfill(s, api, oid):
             with s.db() as c:
                 c.execute('UPDATE orders SET status=? WHERE id=?',('delivered',oid))
                 c.execute('UPDATE payment_execution SET notified=1 WHERE order_id=? AND lease_owner=?',(oid,owner))
+            if hasattr(s, 'sync_order'):
+                s.sync_order(oid)
             if hasattr(s,'bind_code_delivery'):
                 s.bind_code_delivery(oid,'\n'.join(clean))
                 s.show_code_button(api,cid,oid)
@@ -337,6 +341,56 @@ def wallet_pay(s, api, cid, pid):
     if not s.can_order(pid):
         return s.payments(api,cid,pid)
     message_id = getattr(EVENT,'message_id',None)
+    if getattr(s, 'sync_enabled', lambda: False)():
+        if message_id is None:
+            return s.send(api,cid,'افتح صفحة الدفع واضغط زر المحفظة لإتمام الطلب.')
+        source = 'wallet:'+str(cid)+':'+str(message_id)+':'+pid
+        cost,usd,_,_ = s.checkout_totals(cid,pid)
+        qty = s.product_options.selected(s,cid,pid)
+        with s.db() as c:
+            c.execute('BEGIN IMMEDIATE')
+            prepare(c)
+            old = c.execute('SELECT order_id FROM payment_sources WHERE source=?',(source,)).fetchone()
+        if old:
+            oid = old[0]
+        else:
+            oid = uuid.uuid5(uuid.NAMESPACE_URL, 'sau2030_bot:'+source).hex.upper()
+            try:
+                result = s.sync_apply_wallet(
+                    cid, -Decimal(str(usd)), 'purchase',
+                    'purchase:sau2030_bot:'+oid, oid)
+            except Exception as exc:
+                if getattr(exc, 'code', '') == 'insufficient_balance':
+                    return s.send(api,cid,'رصيد المحفظة غير كافٍ.')
+                print('SOQID sync purchase failed: ' + type(exc).__name__, flush=True)
+                return s.send(api,cid,'تعذر التحقق من الرصيد المركزي. لم يُخصم الرصيد ولم يُنشأ الطلب؛ حاول لاحقًا.')
+            with s.db() as c:
+                c.execute('BEGIN IMMEDIATE')
+                existing = c.execute('SELECT order_id FROM payment_sources WHERE source=?',(source,)).fetchone()
+                if existing:
+                    oid = existing[0]
+                    old = existing
+                else:
+                    c.execute('INSERT OR IGNORE INTO wallets(cid,balance_sar) VALUES (?,?)',
+                              (cid, '0'))
+                    c.execute('UPDATE wallets SET balance_sar=? WHERE cid=?',
+                              (result['balance_local'], cid))
+                    c.execute('INSERT INTO orders VALUES (?,?,?,?,?,?,?,?)',
+                              (oid,cid,pid,'wallet',str(usd),str(cost),'paid',s.now_saudi()))
+                    c.execute('INSERT INTO quantity_snapshots VALUES (?,?,?)',
+                              ('order',oid,qty))
+                    c.execute('INSERT INTO payment_sources VALUES (?,?)',(source,oid))
+                    old = None
+        if hasattr(s, 'sync_order'):
+            s.sync_order(oid)
+        if not old:
+            notify_order(s, oid)
+        if s.fulfill_paid_order(api,oid):
+            return
+        s.send(api,cid,'✅ تم الدفع من المحفظة. رقم الطلب: '+oid)
+        if not old:
+            s.send(api,s.G['ADMIN_ID'],'🛒 طلب محفظة مدفوع #'+oid)
+        return
     if message_id is None and not needs_supplier(s,pid):
         return s._legacy_wallet_pay(api,cid,pid)
     if message_id is None:
@@ -435,6 +489,8 @@ def receipt_order(s, cid, pid, method, usd, sar, message_id):
         c.execute('DELETE FROM receipts WHERE cid=?',(cid,))
         c.execute('DELETE FROM payment_quotes WHERE cid=? AND pid=? AND method=?',(cid,pid,method))
     notify_order(s, oid)
+    if hasattr(s, 'sync_order'):
+        s.sync_order(oid)
     return oid
 
 
@@ -456,6 +512,8 @@ def crypto_check(s, api, cid, invoice_ref):
                            (Decimal(usd)*s.RATE).quantize(Decimal('0.01')),qty[0] if qty else 1)
         c.execute('UPDATE crypto_orders SET status=? WHERE id=?',('paid',invoice_ref))
     notify_order(s, oid)
+    if hasattr(s, 'sync_order'):
+        s.sync_order(oid)
     if s.fulfill_paid_order(api,oid):
         return
     return s.send(api,cid,'✅ تم تأكيد الدفع. رقم الطلب: '+oid)

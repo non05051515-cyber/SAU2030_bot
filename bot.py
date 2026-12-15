@@ -200,6 +200,7 @@ def handle_admin_delivery(a,m):
   if x.get('order_id'):
    with storefront.db() as conn:
     conn.execute('UPDATE orders SET status="delivered" WHERE id=?', (x['order_id'],))
+   if hasattr(storefront,'sync_order'):storefront.sync_order(x['order_id'])
   if x.get('order_id') and hasattr(storefront,'bind_code_delivery'):
    storefront.bind_code_delivery(x['order_id'],m.get('text','') or m.get('caption',''))
    storefront.show_code_button(a,customer,x['order_id'])
@@ -444,6 +445,8 @@ product_order.install(storefront, globals())
 
 import button_icons
 button_icons.install(storefront, globals())
+import sync_client
+sync_client.install(storefront, globals())
 
 def warm_arabic_descriptions():
  try:
