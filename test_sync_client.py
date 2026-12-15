@@ -86,7 +86,7 @@ class SyncClientTests(unittest.TestCase):
         self.assertEqual(calls, [{
             "action": "apply_wallet",
             "tg_user_id": 7,
-            "delta": "-2.50",
+            "delta": -2.5,
             "kind": "purchase",
             "source": "sau2030_bot",
             "idempotency_key": "purchase:sau2030_bot:order-1",
@@ -123,7 +123,7 @@ class SyncClientTests(unittest.TestCase):
             "external_id": "local-1",
             "product_name": "Product",
             "quantity": 2,
-            "total_amount": "10.50",
+            "total_amount": 10.5,
             "status": "pending",
         })
 
