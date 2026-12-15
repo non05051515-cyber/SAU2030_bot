@@ -63,6 +63,7 @@ def action(api,cid,value):
    if decision=='accept':
     oid=execution.create_order(s,db,'gift:'+ref,row[0],row[1],'telegram_gift','paid',row[2],row[3],row[4])
   if decision=='accept':
+   if hasattr(s,'sync_order'):s.sync_order(oid)
    _notify_order(oid)
    s.fulfill_paid_order(api,oid)
    s.send(api,row[0],'✅ تم التحقق من وصول الهدية. رقم طلبك: <code>'+oid+'</code>')
@@ -94,6 +95,7 @@ def paid(api,m):
   changed=db.execute('UPDATE star_invoices SET charge_id=?,status=? WHERE payload=? AND status=?',(charge,'paid',payload,'pending')).rowcount
   if not changed:return True
   oid=execution.create_order(s,db,'stars:'+payload,cid,row[1],'telegram_stars','paid',row[3],row[4],row[5])
+ if hasattr(s,'sync_order'):s.sync_order(oid)
  _notify_order(oid)
  s.fulfill_paid_order(api,oid)
  s.send(api,cid,'✅ تم تأكيد دفع '+str(row[2])+' ⭐. رقم طلبك: <code>'+oid+'</code>.')

@@ -386,6 +386,84 @@ def install(namespace):
         return True
 
     def complete_wallet_credit(api, cid):
+        if sg.get('sync_enabled', lambda: False)():
+            with sg['db']() as conn:
+                conn.execute('BEGIN IMMEDIATE')
+                row = conn.execute(
+                    "SELECT value FROM admin_state WHERE cid=? AND action='wallet_credit_admin'",
+                    (cid,),
+                ).fetchone()
+                if not row:
+                    return sg['send'](api, cid, 'ℹ️ لا توجد إضافة رصيد بانتظار التأكيد.',
+                                      sg['kb']([[sg['btn']('↩️ لوحة الإدارة', 'admin')]]))
+                try:
+                    state = json.loads(row[0])
+                    customer = int(state['customer'])
+                    amount = sg['Decimal'](state['amount']).quantize(sg['Decimal']('0.01'))
+                except Exception:
+                    conn.execute(
+                        "DELETE FROM admin_state WHERE cid=? AND action='wallet_credit_admin'",
+                        (cid,),
+                    )
+                    return sg['send'](api, cid, '⚠️ انتهت صلاحية بيانات العملية. ابدأ الإضافة من جديد.',
+                                      sg['kb']([[sg['btn']('↩️ لوحة الإدارة', 'admin')]]))
+                if state.get('step') != 'confirm' or customer <= 0 or amount <= 0:
+                    return sg['send'](api, cid, '⚠️ العملية غير مكتملة. ابدأ الإضافة من جديد.',
+                                      sg['kb']([[sg['btn']('↩️ لوحة الإدارة', 'admin')]]))
+                operation_id = state.get('sync_operation_id') or uuid.uuid4().hex
+                state['sync_operation_id'] = operation_id
+                conn.execute(
+                    "UPDATE admin_state SET value=? WHERE cid=? AND action='wallet_credit_admin'",
+                    (json.dumps(state), cid),
+                )
+            delta_usd = (amount / sg['RATE']).quantize(
+                sg['Decimal']('0.01'), rounding=sg['ROUND_HALF_UP'])
+            try:
+                result = sg['sync_apply_wallet'](
+                    customer, delta_usd, 'admin_adjustment',
+                    'admin_adjustment:sau2030_bot:' + operation_id, operation_id)
+            except Exception as exc:
+                print('SOQID sync admin adjustment failed: ' + type(exc).__name__, flush=True)
+                return sg['send'](api, cid, 'تعذر مزامنة الإضافة المركزية؛ أعد المحاولة.')
+            updated = sg['Decimal'](result['balance_local'])
+            with sg['db']() as conn:
+                conn.execute('BEGIN IMMEDIATE')
+                row = conn.execute(
+                    "SELECT value FROM admin_state WHERE cid=? AND action='wallet_credit_admin'",
+                    (cid,),
+                ).fetchone()
+                if not row:
+                    return
+                try:
+                    state = json.loads(row[0])
+                except Exception:
+                    return
+                if state.get('sync_operation_id') != operation_id:
+                    return
+                conn.execute('CREATE TABLE IF NOT EXISTS admin_wallet_adjustments (id TEXT PRIMARY KEY, admin_cid INTEGER NOT NULL, customer_cid INTEGER NOT NULL, amount_sar TEXT NOT NULL, balance_before TEXT NOT NULL, balance_after TEXT NOT NULL, created_at TEXT NOT NULL)')
+                conn.execute('INSERT OR IGNORE INTO wallets(cid,balance_sar) VALUES (?,?)',
+                             (customer, '0'))
+                conn.execute('UPDATE wallets SET balance_sar=? WHERE cid=?',
+                             (str(updated), customer))
+                conn.execute('INSERT OR IGNORE INTO admin_wallet_adjustments VALUES (?,?,?,?,?,?,?)',
+                             (operation_id, cid, customer, str(amount),
+                              str(updated - amount), str(updated), sg['now_saudi']()))
+                conn.execute(
+                    "DELETE FROM admin_state WHERE cid=? AND action='wallet_credit_admin'",
+                    (cid,),
+                )
+            notified = True
+            try:
+                notified = bool(sg['send'](api, customer,
+                    f'💳 تمت إضافة <b>{amount:.2f} ريال</b> إلى محفظتك في VEXA STORE.\n'
+                    f'رصيدك الحالي: <b>{updated:.2f} ريال</b>'))
+            except Exception:
+                notified = False
+            note = '' if notified else '\n\nتعذر إرسال إشعار للعميل، لكن تمت إضافة الرصيد بنجاح.'
+            return sg['send'](api, cid,
+                f'✅ تمت إضافة <b>{amount:.2f} ريال</b> إلى محفظة العميل <code>{customer}</code>.\n'
+                f'رصيده الجديد: <b>{updated:.2f} ريال</b>{note}',
+                sg['kb']([[sg['btn']('↩️ لوحة الإدارة', 'admin')]]))
         with sg['db']() as conn:
             conn.execute('BEGIN IMMEDIATE')
             row = conn.execute("SELECT value FROM admin_state WHERE cid=? AND action='wallet_credit_admin'", (cid,)).fetchone()
