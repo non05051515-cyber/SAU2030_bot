@@ -175,7 +175,7 @@ def unit_price(pid, cid):
 
 def category_name(cid, category):
     if category in AI_SECTIONS:
-        return AI_SECTIONS[category][s.lang(cid) == 'en']
+        return AI_SECTIONS[category][getattr(s, 'lang', lambda _cid: 'ar')(cid) == 'en']
     if category in CATEGORY_NAMES:
         return s.tr(cid, *CATEGORY_NAMES[category])
     if category == "direct":
