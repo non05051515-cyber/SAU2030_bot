@@ -45,7 +45,7 @@ def mini_admin_ids():
 
 
 def verified_mini_admin(init_data):
-    token = os.getenv("BOT_TOKEN", "")
+    token = (os.getenv("BOT_TOKEN") or "").strip()
     if not token or not isinstance(init_data, str) or len(init_data) > 12000:
         return False
     try:
@@ -70,7 +70,7 @@ def verified_mini_admin(init_data):
 
 def telegram(method, **params):
     request = urllib.request.Request(
-        "https://api.telegram.org/bot" + os.environ["BOT_TOKEN"] + "/" + method,
+        "https://api.telegram.org/bot" + os.environ["BOT_TOKEN"].strip() + "/" + method,
         data=json.dumps(params).encode(),
         headers={"Content-Type": "application/json"},
     )
@@ -295,7 +295,7 @@ def handle_icon_reply(message, cid):
 
 def mini_admin_button(cid, english, receipt=None):
     url = STORE_URL + "/admin"
-    bot_id = os.getenv("BOT_TOKEN", "").partition(":")[0]
+    bot_id = (os.getenv("BOT_TOKEN") or "").strip().partition(":")[0]
     secret = os.getenv("STOCK_NOTIFICATIONS_SECRET", "")
     if bot_id.isascii() and bot_id.isdecimal() and len(secret) >= 24:
         context = f"{bot_id}.{cid}.{int(time.time())}"
@@ -912,7 +912,7 @@ def website_topup_config():
     memo = os.getenv("PAYMENT_USDT_TON_MEMO", "").strip()
     if memo and methods and methods[-1]["id"] == "ton":
         methods[-1]["memo"] = memo
-    bot_id = os.environ["BOT_TOKEN"].partition(":")[0]
+    bot_id = os.environ["BOT_TOKEN"].strip().partition(":")[0]
     return {"bot_id": bot_id, "methods": methods, "admin_ids": [str(cid) for cid in sorted(mini_admin_ids())]}
 
 

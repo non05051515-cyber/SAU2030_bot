@@ -99,7 +99,7 @@ def product_image(bot, photos):
         path = info.get("file_path", "")
         if not re.fullmatch(r"photos/[A-Za-z0-9_.-]+", path):
             continue
-        url = "https://api.telegram.org/file/bot" + os.environ["BOT_TOKEN"] + "/" + path
+        url = "https://api.telegram.org/file/bot" + os.environ["BOT_TOKEN"].strip() + "/" + path
         with urllib.request.urlopen(url, timeout=8) as response:
             data = response.read(250001)
         if len(data) <= 250000 and data.startswith(b"\xff\xd8\xff"):

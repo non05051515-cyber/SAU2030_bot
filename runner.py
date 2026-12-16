@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import os
+import group_notifications
 import time
 
 
@@ -25,7 +26,7 @@ SAFE_ACTIONS = {
 
 
 def _verify_init_data(raw):
-    token = os.getenv("BOT_TOKEN", "")
+    token = (os.getenv("BOT_TOKEN") or "").strip()
     if not token or not raw or len(raw) > 12000:
         return None
     try:
@@ -119,6 +120,11 @@ class _HealthHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/group-notice/status":
+            try:
+                return self._json(200, group_notifications.status())
+            except Exception as exc:
+                return self._json(502, {"ok": False, "error": str(exc)})
         if path == "/health":
             return self._reply(200, "ok\n", "text/plain; charset=utf-8")
         if path == "/api/catalog":
@@ -168,6 +174,17 @@ class _HealthHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == "/group-notice":
+            secret = (os.getenv("GROUP_NOTICE_SECRET") or os.getenv("SYNC_SECRET") or "").strip()
+            given = (self.headers.get("x-sync-secret") or "").strip()
+            if not secret or not hmac.compare_digest(given, secret):
+                return self._json(401, {"ok": False, "error": "unauthorized"})
+            try:
+                event = self._body()
+            except Exception:
+                return self._json(400, {"ok": False, "error": "bad json"})
+            result = group_notifications.handle_event(event if isinstance(event, dict) else {})
+            return self._json(200 if result.get("ok") else 502, result)
         if path not in ("/api/profile", "/api/action"):
             return self._reply(404, "Not found\n", "text/plain; charset=utf-8")
         try:
@@ -196,7 +213,7 @@ class _HealthHandler(BaseHTTPRequestHandler):
                     "paid_orders": int(purchases),
                 })
             if not approved:
-                bot.required_group.prompt(bot.API(os.getenv("BOT_TOKEN", "")), cid)
+                bot.required_group.prompt(bot.API((os.getenv("BOT_TOKEN") or "").strip()), cid)
                 return self._json(403, {"error": "access_required"})
             action = str(payload.get("action", ""))[:180]
             allowed = action in SAFE_ACTIONS
@@ -212,7 +229,7 @@ class _HealthHandler(BaseHTTPRequestHandler):
                 allowed = any(custom_product in products for products in groups.values())
             if not allowed:
                 return self._json(400, {"error": "invalid_action"})
-            api = bot.API(os.getenv("BOT_TOKEN", ""))
+            api = bot.API((os.getenv("BOT_TOKEN") or "").strip())
             if action == "settings:lang":
                 bot.storefront.settings(api, cid, "lang")
             elif action == "merchant:bestsellers":

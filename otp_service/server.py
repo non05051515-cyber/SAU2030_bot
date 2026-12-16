@@ -61,7 +61,7 @@ def issue(data):
 
 
 def telegram(method, **data):
-    token = os.environ['OTP_BOT_TOKEN']
+    token = os.environ['OTP_BOT_TOKEN'].strip()
     raw = json.dumps(data).encode()
     with urlopen(Request('https://api.telegram.org/bot'+token+'/'+method, data=raw,
                          headers={'Content-Type':'application/json'}), timeout=40) as r:
