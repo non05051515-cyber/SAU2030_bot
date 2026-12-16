@@ -354,7 +354,7 @@ def main():
      with storefront.db() as receipt_db:
       awaiting_receipt=receipt_db.execute('SELECT 1 FROM receipts WHERE cid=?',(c,)).fetchone()
      if awaiting_receipt and storefront.receipt(a,m):continue
-    if 'handle_order_input' in globals() and handle_order_input(a,m):continue
+    if not txt.startswith('/start') and 'handle_order_input' in globals() and handle_order_input(a,m):continue
     customer_inbox.capture(m)
     if txt.startswith('/start'):channel_catalog.remember(c,txt)
     if c!=ADMIN_ID and not required_group.approved(c):
@@ -362,7 +362,15 @@ def main():
       required_group.prompt(a,c)
      else:required_group.prompt(a,c)
      continue
-    if txt.startswith('/start') and channel_catalog.resume(a,c):continue
+    if txt.startswith('/start'):
+     # /start always escapes any stuck admin/input state and shows welcome.
+     try:
+      with storefront.db() as state_db:state_db.execute('DELETE FROM admin_state WHERE cid=?',(c,))
+     except Exception:pass
+     if channel_catalog.resume(a,c):continue
+     parts=txt.split(maxsplit=1)
+     if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
+     show_start(a,c);continue
     if 'handle_private_message' in globals() and handle_private_message(a,m):continue
     if pandora_stock_notifications.import_message(a,m):continue
     if customer_inbox.handle(a,m):continue
