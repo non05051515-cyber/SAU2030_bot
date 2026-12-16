@@ -17,6 +17,64 @@ CATEGORY_NAMES = {
 FEATURED_IDS = ()
 BRAND_SEED_KEY = "soqid_five_brand_catalog_20261209_v1"
 PAGE_SIZE = 12
+# Welcome buttons حسابات AI / مفاتيح API read the same central catalog the
+# mini-app admin panel edits (admin_products, synced to soqid.app).  The
+# editable category_id (ai_accounts / api_keys) decides first, so the owner
+# can move any product between the two buttons from the panel; otherwise
+# brand-category AI products are accounts unless the name says key/credit.
+AI_SECTIONS = {
+    "ai_accounts": ("🤖 حسابات AI", "🤖 AI Accounts"),
+    "api_keys": ("🔑 مفاتيح API", "🔑 API Keys"),
+}
+AI_BRAND_CATEGORIES = {
+    "chatgpt", "claude", "gemini", "grok", "perplexity", "cursor",
+    "copilot", "midjourney", "openai", "anthropic", "deepseek", "qwen",
+    "kimi", "sora", "veo", "kling", "runway", "elevenlabs", "suno",
+}
+KEY_WORDS = ("api key", "apikey", "api credit", "cdk", "token",
+             "مفتاح", "مفاتيح", "رصيد api", "كود تفعيل")
+ACCOUNT_WORDS = ("account", "حساب", "subscription", "اشتراك", "chatgpt",
+                 "claude", "gemini", "grok", "perplexity", "cursor",
+                 "copilot", "midjourney", "openai", "anthropic", "deepseek")
+NON_AI_WORDS = ("youtube", "يوتيوب", "capcut", "canva", "netflix",
+                "spotify", "vpn", "office", "windows", "adobe", "disney",
+                "shahid", "steam", "xbox", "playstation", "nitro")
+
+
+def classify_ai_product(category_id, name):
+    category = str(category_id or "").strip().lower()
+    if category in AI_SECTIONS:
+        return category
+    text = str(name or "").strip().lower()
+    if any(w in text for w in KEY_WORDS) or " api" in text or text.startswith("api"):
+        return "api_keys"
+    if category in AI_BRAND_CATEGORIES:
+        return "ai_accounts"
+    if any(w in text for w in NON_AI_WORDS):
+        return None
+    if any(w in text for w in ACCOUNT_WORDS):
+        return "ai_accounts"
+    return None
+
+
+def ai_catalog():
+    groups = {section: [] for section in AI_SECTIONS}
+    try:
+        with s.db() as db:
+            rows = db.execute(
+                "SELECT id, name, category_id FROM admin_products "
+                "WHERE id LIKE 'custom_%' AND visible=1 ORDER BY rowid").fetchall()
+    except Exception:
+        return groups
+    for pid, name, category_id in rows:
+        section = classify_ai_product(category_id, name)
+        if section:
+            groups[section].append(pid)
+    return groups
+
+
+def product_style(pid):
+    return "success" if stock(pid) > 0 and s.can_order(pid) else "danger"
 
 
 def _ensure_settings_schema():
@@ -116,6 +174,8 @@ def unit_price(pid, cid):
 
 
 def category_name(cid, category):
+    if category in AI_SECTIONS:
+        return AI_SECTIONS[category][s.lang(cid) == 'en']
     if category in CATEGORY_NAMES:
         return s.tr(cid, *CATEGORY_NAMES[category])
     if category == "direct":
@@ -244,10 +304,13 @@ def description_preview(api, cid, pid):
 
 
 def section(api, cid, category, page=0):
-    groups = catalog()
-    if category not in groups:
-        return shop(api, cid)
-    candidates = groups[category]
+    if category in AI_SECTIONS:
+        candidates = ai_catalog()[category]
+    else:
+        groups = catalog()
+        if category not in groups:
+            return shop(api, cid)
+        candidates = groups[category]
     page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
     rows = []
     for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
@@ -256,7 +319,7 @@ def section(api, cid, category, page=0):
         quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
         rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
                            s.product_button_icon(pid, cid) or s.ui_icon(category),
-                           style=None if quantity and s.can_order(pid) else "danger")])
+                           style=product_style(pid))])
     if page or (page + 1) * PAGE_SIZE < len(candidates):
         nav = []
         if page:
@@ -293,7 +356,7 @@ def bestsellers(api, cid):
         quantity = stock(pid)
         stock_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
         label = f"🔥 {s.name(pid, cid)} · {unit_price(pid, cid)} · {stock_label} · {total}"
-        rows.append([s.btn(label, "options:" + pid, style=None if quantity and s.can_order(pid) else "danger")])
+        rows.append([s.btn(label, "options:" + pid, style=product_style(pid))])
     text = s.tr(cid, "🔥 <b>الأكثر مبيعًا</b>", "🔥 <b>Best sellers</b>")
     if not rows:
         text += "\n\n" + s.tr(cid, "سيظهر الترتيب بعد اكتمال أول طلبات البيع.",
@@ -463,7 +526,7 @@ def install(namespace):
                     return s.send(api, cid, "تم حفظ المنتجات.")
                 if channel_target() is not None:
                     return s.send(api, cid, "إعلانات المنتجات تُرسل تلقائيًا للقناة المضافة عند توفر المخزون.")
-                visible = {pid for group in catalog().values() for pid in group}
+                visible = {pid for group in catalog().values() for pid in group} | {pid for group in ai_catalog().values() for pid in group}
                 for pid in value.split(":", 2)[2].split(",")[:5]:
                     if pid in visible:
                         qty = stock(pid)
