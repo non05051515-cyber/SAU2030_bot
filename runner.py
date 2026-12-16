@@ -175,7 +175,7 @@ class _HealthHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlsplit(self.path).path
         if path == "/group-notice":
-            secret = (os.getenv("GROUP_NOTICE_SECRET") or os.getenv("SYNC_SECRET") or "").strip()
+            secret = (os.getenv("GROUP_NOTICE_SECRET") or os.getenv("SOQID_SYNC_SECRET") or os.getenv("SYNC_SECRET") or "").strip()
             given = (self.headers.get("x-sync-secret") or "").strip()
             if not secret or not hmac.compare_digest(given, secret):
                 return self._json(401, {"ok": False, "error": "unauthorized"})
