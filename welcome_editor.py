@@ -48,6 +48,7 @@ def show(api, cid):
     ]
     if cid == s.G.get('ADMIN_ID'):
         rows.insert(0, [s.btn('⚙️ لوحة المالك', 'admin', style='primary')])
+    rows.insert(-1, [{'text': s.tr(cid, '🌐 الموقع الميني', '🌐 Open Mini App'), 'web_app': {'url': 'https://soqid.app'}, 'style': 'success'}])
     keyboard = s.kb(rows)
     title = 'SOQID AI · SAU2030 DIGITAL'
     photo = values.get('cover_photo')
