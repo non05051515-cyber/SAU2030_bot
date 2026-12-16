@@ -62,12 +62,12 @@ def ai_catalog():
     try:
         with s.db() as db:
             rows = db.execute(
-                "SELECT id, name, category_id FROM admin_products "
-                "WHERE id LIKE 'custom_%' AND visible=1 ORDER BY rowid").fetchall()
+                "SELECT pid, name, category_id FROM admin_products "
+                "WHERE substr(pid, 1, 7) = 'custom_' ORDER BY rowid").fetchall()
     except Exception:
         return groups
     for pid, name, category_id in rows:
-        section = classify_ai_product(category_id, name)
+        section = classify_ai_product(category_id, name) if s.product_visible(pid) else None
         if section:
             groups[section].append(pid)
     return groups
@@ -503,7 +503,7 @@ def install(namespace):
             return section(api, cid, value[8:])
         if value.startswith(("options:", "item:", "buy:")) and not admin:
             pid = value.split(":", 1)[1]
-            if not any(pid in group for group in catalog().values()):
+            if not any(pid in group for group in list(catalog().values()) + list(ai_catalog().values())):
                 if value.startswith("buy:"):
                     return original_action(api, cid, value)
                 return shop(api, cid)
