@@ -537,7 +537,9 @@ def install(namespace):
     def message_input(api, message):
         return owner_input(api, message) or channel_input(api, message) or original_input(api, message)
 
-    s.home, s.products = shop, shop
+    if not getattr(s, '_pandora_home_override', False):
+        s.home = shop
+    s.products = shop
     namespace.update(action=action, handle_action=action,
                      show_start=s.start,
                      show_home=namespace.get('show_home', shop), show_products=shop,
