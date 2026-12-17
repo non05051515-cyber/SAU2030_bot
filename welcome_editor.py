@@ -327,11 +327,11 @@ def install(namespace):
         # start/products/support; wallet/API/warranty; language/currency;
         # referrals; ChatGPT; and owner-only orders.
         row_keys = [
-            ['main_a_start', 'main_a_products', 'main_a_support'],
-            ['main_a_wallet', 'main_a_api', 'main_a_warranty'],
-            ['main_a_language', 'main_a_currency'],
-            ['main_a_referrals'],
-            ['main_a_chatgpt'],
+            ['ui_start', 'ui_products', 'ui_volt'],
+            ['ui_account', 'ui_api', 'ui_warranty'],
+            ['ui_language', 'ui_currency'],
+            ['ui_referrals'],
+            ['ui_chatgpt'],
         ]
         menu_map = s.G.setdefault('MENU', {})
         for ri, keys in enumerate(row_keys):
@@ -358,10 +358,10 @@ def install(namespace):
             old_text = button.get('text', '')
             action_value = menu_map.get(old_text)
             if action_value is not None:
-                label = s.ui_label('main_a_orders', s.tr(cid, *MAIN_A_BUTTONS['main_a_orders']))
+                label = s.ui_label('ui_admin', s.tr(cid, *MAIN_A_BUTTONS['ui_admin']))
                 menu_map[label] = action_value
                 button['text'] = label
-                icon = s.ui_icon('main_a_orders')
+                icon = s.ui_icon('ui_admin')
                 if icon:
                     button['icon_custom_emoji_id'] = icon
         markup['keyboard'] = rows
@@ -379,6 +379,9 @@ def install(namespace):
     s.admin_button_labels = button_labels_with_sections
 
     def action(api, cid, value):
+        if value in ('iconmenu:mainbuttons', 'admin:mainbuttons'):
+            if cid == s.G.get('ADMIN_ID'):
+                return _menu_edit_panel(api, cid, 'mainA')
         if value.startswith('buttonmenu:'):
             if cid != s.G.get('ADMIN_ID'):
                 return
@@ -390,11 +393,6 @@ def install(namespace):
             if len(parts) == 4 and parts[1] == 'choose' and parts[2] in ('mainA', 'shopA'):
                 return _menu_button_options(api, cid, parts[2], parts[3])
             return _menu_edit_panel(api, cid, 'mainA')
-            if cid != s.G.get('ADMIN_ID'):
-                return
-            kind = value.split(':', 1)[1]
-            if kind in ('mainA', 'shopA'):
-                return _menu_edit_panel(api, cid, kind)
         if value == 'store:terms':
             return s.send(api, cid, s.tr(
                 cid,
