@@ -274,18 +274,23 @@ def stock_total(ids):
 def shop(api, cid):
     groups = catalog()
     ai_groups = ai_catalog()
+    s.UI_ICON_LABELS.setdefault("ui_shop_search", "🔍 ابحث عن المنتجات / Search products")
+    s.UI_ICON_LABELS.setdefault("ui_shop_available", "✅ المتوفر / Available")
+    s.UI_ICON_LABELS.setdefault("shop_all_products", "🛍️ جميع المنتجات / All products")
     rows = [
-        [s.btn(s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products"),
-               "merchant:search")],
-        [s.btn(s.tr(cid, "✅ المتوفر", "✅ Available"),
-               "merchant:available")],
+        [s.btn(s.ui_label("ui_shop_search", s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products")),
+               "merchant:search", s.ui_icon("ui_shop_search"))],
+        [s.btn(s.ui_label("ui_shop_available", s.tr(cid, "✅ المتوفر", "✅ Available")),
+               "merchant:available", s.ui_icon("ui_shop_available"))],
     ]
     ai_buttons = []
     for category, ids in ai_groups.items():
         if not shop_section_visible(category):
             continue
         count = stock_total(ids)
-        label = s.ui_label(category, category_name(cid, category))
+        category_default = category_name(cid, category)
+        s.UI_ICON_LABELS.setdefault(category, category_default)
+        label = s.ui_label(category, category_default)
         ai_buttons.append(s.btn(f"{label} ({count})",
                                 "merchant:section:" + category,
                                 s.ui_icon(category), style="primary"))
@@ -297,7 +302,9 @@ def shop(api, cid):
         if not shop_section_visible(category):
             continue
         count = stock_total(ids)
-        label = category_name(cid, category)
+        category_default = category_name(cid, category)
+        s.UI_ICON_LABELS.setdefault(category, category_default)
+        label = s.ui_label(category, category_default)
         buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
                              s.product_button_icon(category, cid) or s.ui_icon(category),
                              style="primary"))
