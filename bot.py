@@ -431,6 +431,7 @@ handle_action = action
 broadcast_admin.install(globals())
 chatgpt_extension.install(globals())
 import pandora_home
+pandora_home.install(storefront)
 tick_auto_ads = broadcast_admin.tick_auto_ads
 tick_product_broadcast = broadcast_admin.tick_product_broadcast
 
@@ -546,7 +547,6 @@ def apply_chatgpt_stock_update():
  print('ChatGPT stock update verified:',rows,flush=True)
 
 _initialize_runtime()
-pandora_home.install(storefront)
 
 _previous_action = action
 def action(a,c,x):
