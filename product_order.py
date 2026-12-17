@@ -151,10 +151,10 @@ def install(store, namespace):
                 except Exception:
                     payload = {}
                 raw = (message.get('text') or '').strip().translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
-            if raw.startswith('/'):
-                with store.db() as conn:
-                    conn.execute('DELETE FROM admin_state WHERE cid=?', (cid,))
-                return False
+                if raw.startswith('/'):
+                    with store.db() as conn:
+                        conn.execute('DELETE FROM admin_state WHERE cid=? AND action=?', (cid, 'product_order_position'))
+                    return False
                 try:
                     position = int(raw)
                 except ValueError:
