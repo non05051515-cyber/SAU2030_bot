@@ -160,7 +160,7 @@ def prefs(cid):
             if language not in ('ar', 'en'):
                 language = 'ar'
             currency = 'SAR' if language == 'ar' else 'USD'
-            conn.execute('INSERT INTO preferences(cid,lang,currency) VALUES (?,?,?)', (cid, language, currency))
+            conn.execute('INSERT OR IGNORE INTO preferences(cid,lang,currency) VALUES (?,?,?)', (cid, language, currency))
             row = (language, currency)
     return row
 
