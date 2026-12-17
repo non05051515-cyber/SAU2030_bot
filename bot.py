@@ -410,7 +410,11 @@ def main():
     elif txt in MENU:action(a,c,MENU[txt])
     else:show_home(a,c)
   except KeyboardInterrupt:break
-  except Exception as e:print('Error:',e);time.sleep(3)
+  except Exception as e:
+   import traceback
+   traceback.print_exc()
+   print('Error:',e,flush=True)
+   time.sleep(3)
 import storefront
 from storefront import install
 install(globals())
