@@ -254,6 +254,11 @@ def shop(api, cid):
             continue
         buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
                              s.product_button_icon(category, cid) or s.ui_icon(category)))
+    ai_groups = ai_catalog()
+    for category, ids in ai_groups.items():
+        if ids and shop_section_visible(category):
+            buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
+                                 s.product_button_icon(category, cid) or s.ui_icon(category)))
     rows = [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
     rows += [
         [s.btn(s.tr(cid, "🔥 الأكثر مبيعًا", "🔥 Best sellers"), "merchant:bestsellers"),
@@ -294,7 +299,7 @@ def shop_settings_menu(api, cid):
 
 def shop_sections_menu(api, cid):
     rows = []
-    for category in CATEGORY_NAMES:
+    for category in tuple(CATEGORY_NAMES) + tuple(AI_SECTIONS):
         visible = shop_section_visible(category)
         label = category_name(cid, category)
         state = "✅ ظاهر" if visible else "🙈 مخفي"
@@ -454,7 +459,7 @@ def section(api, cid, category, page=0):
 
 def featured(api, cid):
     rows = []
-    for category in CATEGORY_NAMES:
+    for category in tuple(CATEGORY_NAMES) + tuple(AI_SECTIONS):
         if not shop_section_visible(category):
             continue
         rows.append([s.btn(category_name(cid, category), "merchant:section:" + category,
