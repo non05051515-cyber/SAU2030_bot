@@ -36,8 +36,8 @@ def show(api, cid):
     text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
     rows = [
-        [s.btn(s.tr(cid, '🤖 حسابات AI', '🤖 AI Accounts'), 'merchant:section:ai_accounts', style='primary'),
-         s.btn(s.tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'merchant:section:api_keys', style='primary')],
+        [s.btn(s.ui_label('shop_all_products', s.tr(cid, '🛍️ المنتجات', '🛍️ Products')),
+               'merchant:shop', s.ui_icon('shop_all_products'), style='primary')],
         [s.btn(s.tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
          s.btn(s.tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
         [s.btn(s.tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
@@ -68,11 +68,6 @@ def show(api, cid):
             sent = s.send(api, cid, text, keyboard)
     else:
         sent = s.card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, keyboard)
-    try:
-        import merchant_catalog
-        merchant_catalog.featured(api, cid)
-    except Exception as exc:
-        print('Featured products unavailable:', type(exc).__name__, flush=True)
     return sent
 
 
