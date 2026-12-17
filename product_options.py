@@ -88,11 +88,11 @@ def page(s, api, cid, pid):
     else:
         rows.append([button(s,'🔕 إيقاف تنبيه التوفر' if subscribed else '🔔 تفعيل تنبيه التوفر',
                             'stockalert:'+pid,'ui_stock_alert','primary')])
-    rows.append([button(s,'📃 ملاحظات التسليم','deliverynote:'+pid,'ui_delivery_note')])
+    rows.append([button(s,'📃 ملاحظات التسليم','deliverynote:'+pid,'ui_delivery_note','primary')])
     v = s.VARIANTS.get(pid)
     cp = s.custom_product(pid)
     parent = v['category'] if v else cp[5] if cp else None
-    rows.append([button(s,'↩️ رجوع','product:'+parent if parent else 'products','ui_back')])
+    rows.append([button(s,'↩️ رجوع','product:'+parent if parent else 'products','ui_back','danger')])
     text = '<b>'+s.esc(s.name(pid,cid))+'</b>\n\n'+s.info_block(pid,cid)
     balance_usd = (s.wallet_balance(cid) / s.RATE).quantize(s.Decimal('0.01'), rounding=s.ROUND_HALF_UP)
     balance_icon_id = s.ui_icon('ui_wallet_balance')
@@ -107,7 +107,7 @@ def page(s, api, cid, pid):
     else:
         text += '\n\n' + s.tr(cid, '🔴 نفدت الكمية — أبلغني عند التوفر.', '🔴 Out of stock — notify me when available.')
     description = s.clean_product_description(s.product_description_html(pid,cid))
-    text += '\n\n━━━━━━━━━━━━━━\n\n' + s.info_icon(pid,'description','') + ' <b>' + s.tr(cid,'الوصف:','Description:') + '</b>\n' + description
+    text += '\n\n' + s.info_icon(pid,'description','') + ' <b>' + s.tr(cid,'الوصف:','Description:') + '</b>\n<blockquote>' + description + '</blockquote>'
     s.card(api,cid,v.get('image') if v else None,s.name(pid,cid),text,s.product_keyboard(cid, rows, 'o:' + pid),pid=pid)
 
 
