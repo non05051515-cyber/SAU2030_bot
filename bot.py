@@ -260,7 +260,18 @@ def main():
  a=API(t)
  # This bot uses getUpdates polling; remove any stale webhook first.
  a.call('deleteWebhook',drop_pending_updates=False)
- a.call('setMyCommands',commands=[{'command':'start','description':'Start | ابدأ'},{'command':'products','description':'Products | المنتجات'},{'command':'currency','description':'Currency | العملة'},{'command':'language','description':'Language | اللغة'}])
+ a.call('setMyCommands',commands=[
+  {'command':'start','description':'القائمة الرئيسية | Main menu'},
+  {'command':'shop','description':'المتجر | Shop'},
+  {'command':'wallet','description':'المحفظة | Wallet'},
+  {'command':'orders','description':'طلباتي | Orders'},
+  {'command':'profile','description':'حسابي | Profile'},
+  {'command':'referrals','description':'ادعُ واربح | Refer and earn'},
+  {'command':'api','description':'مفاتيح API | API'},
+  {'command':'support','description':'الدعم | Support'},
+  {'command':'language','description':'اللغة | Language'},
+  {'command':'supplier','description':'كن مورّدًا | Become a supplier'}
+ ])
  mini_app_url=os.getenv('MINI_APP_URL','https://sau2030bot-production.up.railway.app/miniapp').strip()
  if mini_app_url.startswith('https://'):
   menu_result=a.call('setChatMenuButton',menu_button={'type':'web_app','text':'🛍 المتجر','web_app':{'url':mini_app_url}})
@@ -344,7 +355,7 @@ def main():
      continue
     m=u.get('message',{});c=m.get('chat',{}).get('id')
     if not c or m.get('chat',{}).get('type')!='private':continue
-    save_user(c);txt=m.get('text','')
+    save_user(c);txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
     # Record incoming messages, including receipts and completed payment updates,
     # before specialist handlers consume them.
     storefront.track_customer_activity(m.get('from', {}).get('id'), message=m)
@@ -385,9 +396,16 @@ def main():
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
      show_start(a,c)
     elif txt=='/pandoraicons' and c==ADMIN_ID:pandora_stock_notifications.begin_import(a,c)
-    elif txt.startswith('/products'):show_products(a,c)
-    elif txt.startswith('/currency'):action(a,c,'settings:currency')
-    elif txt.startswith('/language'):action(a,c,'settings:lang')
+    elif command in ('/shop','/products'):action(a,c,'merchant:shop')
+    elif command=='/wallet':action(a,c,'wallet')
+    elif command=='/orders':action(a,c,'myorders')
+    elif command=='/profile':action(a,c,'wallet')
+    elif command=='/referrals':action(a,c,'referrals')
+    elif command=='/api':action(a,c,'api')
+    elif command=='/support':action(a,c,'support')
+    elif command=='/supplier':action(a,c,'support')
+    elif command=='/currency':action(a,c,'settings:currency')
+    elif command=='/language':action(a,c,'settings:lang')
     elif txt in MENU:action(a,c,MENU[txt])
     else:show_home(a,c)
   except KeyboardInterrupt:break
