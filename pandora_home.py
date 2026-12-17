@@ -51,6 +51,7 @@ def install(storefront):
             [button("🔄 نبدأ من جديد", "home")],
             [button("🏦 إضافة / إدارة طرق الدفع", "pm:list")],
             [button("✏️ تعديل اسم الزر + أيقونة متحركة", "ownerbuttons:menu")],
+            [button("📝 إعداد رسالة جميع المنتجات والأقسام", "merchant:shopsettings")],
             [button("⚙️ أزرار أخرى", "admin:buttonlabels")],
             [button("📦 إدارة التوفر والكمية", "admin:stock")],
             [button("🎟 أكواد الخصم", "couponadmin:list")],
