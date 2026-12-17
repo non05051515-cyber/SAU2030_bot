@@ -1,6 +1,6 @@
-"""Pandora-style customer home menu for SOQID.
+"""SOQID customer home and owner control panel.
 
-This changes only the /start and home presentation; it does not clear store data.
+Only presentation and existing callbacks are changed. Store records remain intact.
 """
 import os
 
@@ -33,12 +33,26 @@ def install(storefront):
             [button("🏷 Become our supplier", "support")],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
-            rows.append([button("⚙️ Admin panel", "admin")])
+            rows.append([button("👑 لوحة المالك", "admin")])
         storefront.send(api, cid, text, storefront.kb(rows))
 
     def start(api, cid):
         storefront.reset_navigation_state(cid)
         home(api, cid)
 
+    def owner_panel(api, cid):
+        if cid != storefront.G.get("ADMIN_ID"):
+            return home(api, cid)
+        button = storefront.btn
+        rows = [
+            [button("🔄 نبدأ من جديد", "home")],
+            [button("🏦 إضافة / إدارة طرق الدفع", "pm:list")],
+            [button("✏️ تعديل أسماء الأزرار", "admin:buttonlabels")],
+            [button("📦 إدارة التوفر والكمية", "admin:stock")],
+            [button("↩️ رجوع للمتجر", "home")],
+        ]
+        storefront.send(api, cid, "👑 <b>لوحة المالك</b>\nاختر الإجراء المطلوب:", storefront.kb(rows))
+
     storefront.home = home
     storefront.start = start
+    storefront.admin_panel = owner_panel
