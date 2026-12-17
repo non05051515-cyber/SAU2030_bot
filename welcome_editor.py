@@ -432,6 +432,15 @@ def install(namespace):
         return result
     s.admin_button_labels = button_labels_with_sections
 
+    def main_button_editor(api, cid):
+        if cid != s.G.get('ADMIN_ID'):
+            return s.home(api, cid)
+        return _menu_edit_panel(api, cid, 'mainA')
+
+    # Route the existing homepage-button editor entry to the searchable editor.
+    s.admin_main_button_customizer = main_button_editor
+    namespace['admin_main_button_customizer'] = main_button_editor
+
     def action(api, cid, value):
         if value in ('iconmenu:mainbuttons', 'admin:mainbuttons'):
             if cid == s.G.get('ADMIN_ID'):
