@@ -246,6 +246,17 @@ def render_shop_intro(cid, balance):
     return safe.replace("{balance}", "<b>" + safe_balance + "</b>")
 
 
+def shop_shortcut_visible():
+    try:
+        with s.db() as db:
+            row = db.execute(
+                "SELECT hidden FROM owner_button_hidden WHERE kind='shop' AND item_id='shop_all_products'"
+            ).fetchone()
+        return not bool(row and row[0])
+    except Exception:
+        return True
+
+
 def shop(api, cid):
     groups = catalog()
     buttons = []
@@ -254,12 +265,11 @@ def shop(api, cid):
             continue
         buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
                              s.product_button_icon(category, cid) or s.ui_icon(category)))
-    ai_groups = ai_catalog()
-    for category, ids in ai_groups.items():
-        if ids and shop_section_visible(category):
-            buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
-                                 s.product_button_icon(category, cid) or s.ui_icon(category)))
-    rows = [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
+    rows = []
+    if shop_shortcut_visible():
+        label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
+        rows.append([s.btn(label, "merchant:section:all_products", s.ui_icon("shop_all_products"), style="primary")])
+    rows += [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
     rows += [
         [s.btn(s.tr(cid, "🔥 الأكثر مبيعًا", "🔥 Best sellers"), "merchant:bestsellers"),
          s.btn(s.tr(cid, "❓ الأسئلة الشائعة", "❓ FAQ"), "merchant:faq")],
@@ -428,7 +438,14 @@ def description_preview(api, cid, pid):
 
 
 def section(api, cid, category, page=0):
-    if category in AI_SECTIONS:
+    if category == "all_products":
+        groups = catalog()
+        candidates = [pid for key, ids in groups.items() if shop_section_visible(key) for pid in ids]
+        ai_groups = ai_catalog()
+        candidates += [pid for key, ids in ai_groups.items()
+                       if shop_section_visible(key) for pid in ids]
+        candidates = list(dict.fromkeys(candidates))
+    elif category in AI_SECTIONS:
         candidates = ai_catalog()[category]
     else:
         groups = catalog()
@@ -441,9 +458,9 @@ def section(api, cid, category, page=0):
         quantity = stock(pid)
         title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
         quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
+        item_icon = s.product_button_icon(pid, cid) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
         rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
-                           s.product_button_icon(pid, cid) or s.ui_icon(category),
-                           style=product_style(pid))])
+                           item_icon, style=product_style(pid))])
     if page or (page + 1) * PAGE_SIZE < len(candidates):
         nav = []
         if page:
@@ -454,12 +471,13 @@ def section(api, cid, category, page=0):
     rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
                  s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
-    return s.send(api, cid, "<b>" + s.esc(category_name(cid, category)) + "</b>\n\n" + message, s.kb(rows))
+    title = s.tr(cid, "🛍️ المنتجات", "🛍️ Products") if category == "all_products" else category_name(cid, category)
+    return s.send(api, cid, "<b>" + s.esc(title) + "</b>\n\n" + message, s.kb(rows))
 
 
 def featured(api, cid):
     rows = []
-    for category in tuple(CATEGORY_NAMES) + tuple(AI_SECTIONS):
+    for category in CATEGORY_NAMES:
         if not shop_section_visible(category):
             continue
         rows.append([s.btn(category_name(cid, category), "merchant:section:" + category,
@@ -467,7 +485,8 @@ def featured(api, cid):
     text = s.tr(cid,
         "✨ <b>المنتجات المميزة</b> — اختر القسم لعرض المنتجات والوصف والصورة.",
         "✨ <b>Featured products</b> — choose a category to see products, descriptions and images.")
-    rows.append([s.btn(s.tr(cid, "🛍 جميع المنتجات", "🛍 All products"), "merchant:shop")])
+    all_label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
+    rows.append([s.btn(all_label, "merchant:section:all_products", s.ui_icon("shop_all_products"))])
     return s.send(api, cid, text, s.kb(rows))
 
 
