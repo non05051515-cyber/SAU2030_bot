@@ -25,7 +25,7 @@ def install(storefront):
         button = storefront.btn
         rows = [
             [{"text": "🔹 visit website", "url": website}],
-            [button("🛍 Shop", "products"), button("💰 Wallet", "wallet")],
+            [button("🛍 Shop", "merchant:shop"), button("💰 Wallet", "wallet")],
             [button("📦 Orders", "myorders"), button("👤 Profile", "wallet")],
             [button("🌟 Refer & Earn", "referrals"), button("🔗 API", "api")],
             [button("💬 Support", "support")],
@@ -56,3 +56,5 @@ def install(storefront):
     storefront.home = home
     storefront.start = start
     storefront.admin_panel = owner_panel
+    storefront.G["show_home"] = home
+    storefront.G["show_start"] = start
