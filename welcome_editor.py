@@ -27,6 +27,22 @@ def button(key, action):
     return s.btn(s.ui_label(key, LABELS[key]), action, s.ui_icon(key))
 
 
+def home_button(cid, key, ar, en, action, style=None):
+    default = s.tr(cid, ar, en)
+    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
+    return s.btn(s.ui_label(key, default), action, s.ui_icon(key), style=style)
+
+
+def home_web_app_button(cid, key, ar, en, url):
+    default = s.tr(cid, ar, en)
+    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
+    button = {'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'primary'}
+    icon = s.ui_icon(key)
+    if icon:
+        button['icon_custom_emoji_id'] = icon
+    return button
+
+
 def show(api, cid):
     s.reset_navigation_state(cid)
     values = settings()
@@ -36,19 +52,18 @@ def show(api, cid):
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
     website = 'https://soqid.app'
     rows = [
-        [{'text': s.tr(cid, '🛍️ فتح المتجر', '🛍️ Open Store'),
-          'web_app': {'url': website}, 'style': 'primary'}],
-        [s.btn(s.tr(cid, '🛍️ المنتجات', '🛍️ Products'), 'merchant:shop', style='primary'),
-         s.btn(s.tr(cid, '💳 المحفظة', '💳 Wallet'), 'wallet')],
-        [s.btn(s.tr(cid, '🌟 الإحالات', '🌟 Referrals'), 'referrals'),
-         s.btn(s.tr(cid, '🆘 الدعم', '🆘 Support'), 'support', style='danger')],
-        [s.btn(s.tr(cid, '⚙️ الإعدادات', '⚙️ Settings'), 'settings:lang')],
-        [s.btn(s.tr(cid, '🛡️ شروط الاستخدام', '🛡️ Terms of Use'), 'store:terms')],
-        [s.btn('🗂️ API Control Panel', 'api')],
-        [s.btn(s.tr(cid, '🎬 شرح استخدام الموقع', '🎬 How to use the website'), 'store:guide')],
+        [home_web_app_button(cid, 'ui_open_store', '🛍️ فتح المتجر', '🛍️ Open Store', website)],
+        [home_button(cid, 'ui_products', '🛍️ المنتجات', '🛍️ Products', 'merchant:shop', style='primary'),
+         home_button(cid, 'ui_main_wallet', '💳 المحفظة', '💳 Wallet', 'wallet')],
+        [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
+         home_button(cid, 'ui_main_support', '🆘 الدعم', '🆘 Support', 'support', style='danger')],
+        [home_button(cid, 'ui_main_settings', '⚙️ الإعدادات', '⚙️ Settings', 'settings:lang')],
+        [home_button(cid, 'ui_main_terms', '🛡️ شروط الاستخدام', '🛡️ Terms of Use', 'store:terms')],
+        [home_button(cid, 'ui_api', '🗂️ لوحة API', '🗂️ API Control Panel', 'api')],
+        [home_button(cid, 'ui_main_guide', '🎬 شرح استخدام الموقع', '🎬 How to use the website', 'store:guide')],
     ]
     if cid == s.G.get('ADMIN_ID'):
-        rows.append([s.btn(s.tr(cid, '⚙️ لوحة المالك', '⚙️ Owner Panel'), 'admin', style='primary')])
+        rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
     keyboard = s.kb(rows)
     title = 'SOQID AI · SAU2030 DIGITAL'
     photo = values.get('cover_photo')
