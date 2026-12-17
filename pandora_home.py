@@ -22,6 +22,13 @@ HOME_BUTTONS = (
 )
 
 
+SHOP_PAGE_BUTTONS = (
+    ("shop_all_products", "🛍️ المنتجات", "🛍️ Products"),
+    ("ai_accounts", "🤖 حسابات AI", "🤖 AI Accounts"),
+    ("api_keys", "🔑 مفاتيح API", "🔑 API Keys"),
+)
+
+
 def home_button(storefront, cid, key, action, style=None):
     entry = next((item for item in HOME_BUTTONS if item[0] == key), None)
     if not entry:
