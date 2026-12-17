@@ -388,6 +388,8 @@ def _install_owner_button_editor(storefront):
                                      (canonical, 0 if current else 1))
                 show_detail(api, cid, token)
             elif parts[1] == "back":
+                with storefront.db() as conn:
+                    conn.execute("DELETE FROM admin_state WHERE cid=? AND action='owner_button_edit'", (cid,))
                 show_list(api, cid, kind, page)
         return True
 
