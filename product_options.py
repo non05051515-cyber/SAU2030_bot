@@ -107,7 +107,8 @@ def page(s, api, cid, pid):
     else:
         text += '\n\n' + s.tr(cid, '🔴 نفدت الكمية — أبلغني عند التوفر.', '🔴 Out of stock — notify me when available.')
     description = s.clean_product_description(s.product_description_html(pid,cid))
-    text += '\n\n' + s.info_icon(pid,'description','') + ' <b>' + s.tr(cid,'الوصف:','Description:') + '</b>\n<blockquote>' + description + '</blockquote>'
+    if description:
+        text += '\n\n' + s.info_icon(pid,'description','') + ' <b>' + s.tr(cid,'الوصف:','Description:') + '</b>\n<blockquote>' + description + '</blockquote>'
     s.card(api,cid,v.get('image') if v else None,s.name(pid,cid),text,s.product_keyboard(cid, rows, 'o:' + pid),pid=pid)
 
 
