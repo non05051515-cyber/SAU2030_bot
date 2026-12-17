@@ -7,6 +7,41 @@ import json
 import secrets
 
 
+HOME_BUTTONS = (
+    ("home_website", "🌐 زيارة الموقع", "🌐 Visit website"),
+    ("home_shop", "🛍 المتجر", "🛍 Shop"),
+    ("home_wallet", "💰 المحفظة", "💰 Wallet"),
+    ("home_orders", "📦 طلباتي", "📦 Orders"),
+    ("home_profile", "👤 حسابي", "👤 Profile"),
+    ("home_referrals", "🌟 الإحالات", "🌟 Refer & Earn"),
+    ("home_api", "🔗 API", "🔗 API"),
+    ("home_support", "💬 الدعم", "💬 Support"),
+    ("home_language", "🌐 اللغة", "🌐 Language"),
+    ("home_supplier", "🏷️ كن مورّدًا", "🏷️ Become our supplier"),
+    ("home_owner", "👑 لوحة المالك", "👑 Owner panel"),
+)
+
+
+def home_button(storefront, cid, key, action, style=None):
+    entry = next((item for item in HOME_BUTTONS if item[0] == key), None)
+    if not entry:
+        return storefront.btn(key, action, storefront.ui_icon(key), style=style)
+    _, ar, en = entry
+    label = storefront.ui_label(key, storefront.tr(cid, ar, en))
+    if key == "home_website":
+        website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+        if not website.startswith(("https://", "http://")):
+            website = "https://soqid.app"
+        button = {"text": label, "url": website}
+        icon = storefront.ui_icon(key)
+        if icon:
+            button["icon_custom_emoji_id"] = icon
+        if style:
+            button["style"] = style
+        return button
+    return storefront.btn(label, action, storefront.ui_icon(key), style=style)
+
+
 def install(storefront):
     storefront._pandora_home_override = True
     def home(api, cid):
@@ -25,18 +60,20 @@ def install(storefront):
             "🌐 Website: " + website + "\n\n"
             "Choose a service:"
         )
-        button = storefront.btn
         rows = [
-            [{"text": "🔹 visit website", "url": website}],
-            [button("🛍 Shop", "merchant:shop"), button("💰 Wallet", "wallet")],
-            [button("📦 Orders", "myorders"), button("👤 Profile", "wallet")],
-            [button("🌟 Refer & Earn", "referrals"), button("🔗 API", "api")],
-            [button("💬 Support", "support")],
-            [button("🌐 Language", "settings:lang")],
-            [button("🏷 Become our supplier", "support")],
+            [home_button(storefront, cid, "home_website", "website", style="primary")],
+            [home_button(storefront, cid, "home_shop", "merchant:shop"),
+             home_button(storefront, cid, "home_wallet", "wallet")],
+            [home_button(storefront, cid, "home_orders", "myorders"),
+             home_button(storefront, cid, "home_profile", "wallet")],
+            [home_button(storefront, cid, "home_referrals", "referrals"),
+             home_button(storefront, cid, "home_api", "api")],
+            [home_button(storefront, cid, "home_support", "support")],
+            [home_button(storefront, cid, "home_language", "settings:lang")],
+            [home_button(storefront, cid, "home_supplier", "support")],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
-            rows.append([button("👑 لوحة المالك", "admin")])
+            rows.append([home_button(storefront, cid, "home_owner", "admin")])
         storefront.send(api, cid, text, storefront.kb(rows))
 
     def start(api, cid):
@@ -117,6 +154,9 @@ def _install_owner_button_editor(storefront):
 
     def button_items(kind, cid):
         items, seen = [], set()
+        if kind == "home":
+            return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+                    for key, ar, en in HOME_BUTTONS]
         if kind == "categories":
             for pid, product in storefront.G.get("PRODUCTS", {}).items():
                 if pid not in seen:
@@ -159,6 +199,7 @@ def _install_owner_button_editor(storefront):
         rows = [
             [storefront.btn("📦 المنتجات", "ownerbuttons:list:products:0")],
             [storefront.btn("📁 الأقسام", "ownerbuttons:list:categories:0")],
+            [storefront.btn("🏠 أزرار الصفحة الرئيسية", "ownerbuttons:list:home:0")],
             [storefront.btn("↩️ لوحة المالك", "admin")],
         ]
         storefront.send(api, cid,
@@ -166,7 +207,7 @@ def _install_owner_button_editor(storefront):
             storefront.kb(rows))
 
     def show_list(api, cid, kind, page=0):
-        if kind not in ("products", "categories"):
+        if kind not in ("products", "categories", "home"):
             return show_menu(api, cid)
         ensure_tables()
         items = button_items(kind, cid)
@@ -184,7 +225,8 @@ def _install_owner_button_editor(storefront):
                     (token, cid, kind, item_id, page))
                 rows.append([storefront.btn(
                     str(label)[:60], "ownerbuttons:item:" + token, storefront.ui_icon(item_id))])
-        title = "المنتجات" if kind == "products" else "الأقسام"
+        title = {"products": "المنتجات", "categories": "الأقسام",
+                 "home": "أزرار الصفحة الرئيسية"}[kind]
         if page > 0 or page < last_page:
             nav = []
             if page > 0:
@@ -204,6 +246,11 @@ def _install_owner_button_editor(storefront):
                 (token, cid)).fetchone()
 
     def item_label(cid, kind, item_id):
+        if kind == "home":
+            entry = next((item for item in HOME_BUTTONS if item[0] == item_id), None)
+            if entry:
+                return storefront.ui_label(item_id, storefront.tr(cid, entry[1], entry[2]))
+            return item_id
         return (storefront.category_label(item_id, cid) if kind == "categories"
                 else storefront.name(item_id, cid))
 
@@ -221,12 +268,16 @@ def _install_owner_button_editor(storefront):
             return show_menu(api, cid)
         kind, item_id, page = item
         label = item_label(cid, kind, item_id)
-        hidden = category_hidden(item_id) if kind == "categories" else not storefront.product_visible(item_id)
+        hidden = (category_hidden(item_id) if kind == "categories" else
+                  (False if kind == "home" else not storefront.product_visible(item_id)))
         visibility_text = "✅ إظهار الزر في المتجر" if hidden else "🗑 حذف الزر كاملًا من المتجر"
         rows = [
             [storefront.btn("✏️ تعديل الاسم + الأيقونة المتحركة", "ownerbuttons:edit:" + token)],
             [storefront.btn("🎞 تغيير الأيقونة فقط", "ownerbuttons:icon:" + token)],
-            [storefront.btn(visibility_text, "ownerbuttons:hide:" + token)],
+        ]
+        if kind != "home":
+            rows.append([storefront.btn(visibility_text, "ownerbuttons:hide:" + token)])
+        rows += [
             [storefront.btn("🧹 مسح الاسم والأيقونة المخصصة", "ownerbuttons:reset:" + token)],
             [storefront.btn("↩️ رجوع للقائمة", "ownerbuttons:back:" + token)],
         ]
@@ -307,11 +358,16 @@ def _install_owner_button_editor(storefront):
             if not label or len(label) > 64:
                 storefront.send(api, cid, "أرسل اسمًا من 1 إلى 64 حرفًا. ويمكنك إرفاق إيموجي متحركة معه.")
                 return True
-            field = "category_name" if kind == "categories" else "name"
             canonical = storefront.LEGACY.get(str(item_id), str(item_id))
             with storefront.db() as conn:
-                conn.execute("INSERT OR REPLACE INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)",
-                             (canonical, field, "ar", label))
+                if kind == "home":
+                    conn.execute("CREATE TABLE IF NOT EXISTS ui_button_labels(key TEXT PRIMARY KEY, label TEXT NOT NULL)")
+                    conn.execute("INSERT OR REPLACE INTO ui_button_labels(key,label) VALUES (?,?)",
+                                 (str(item_id), label))
+                else:
+                    field = "category_name" if kind == "categories" else "name"
+                    conn.execute("INSERT OR REPLACE INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)",
+                                 (canonical, field, "ar", label))
             if emoji_id:
                 set_icon(str(item_id), emoji_id)
                 return finish_edit(api, cid, token, "✅ تم حفظ الاسم والأيقونة المتحركة معًا.")
@@ -381,7 +437,7 @@ def _install_owner_button_editor(storefront):
                         else:
                             conn.execute("INSERT OR REPLACE INTO owner_button_hidden(kind,item_id,hidden) VALUES ('category',?,1)",
                                          (str(item_id),))
-                else:
+                elif kind != "home":
                     current = storefront.product_visible(item_id)
                     canonical = storefront.LEGACY.get(str(item_id), str(item_id))
                     with storefront.db() as conn:
