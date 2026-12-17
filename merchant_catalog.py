@@ -235,7 +235,13 @@ Choose a category to see prices and available stock."""
 
 def render_shop_intro(cid, balance):
     template = shop_intro_template(cid)
-    safe = s.esc(template).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
+    safe = s.esc(template)
+    safe = re.sub(
+        r"\[\[tgemoji:(\d+):([^\]]{1,20})\]\]",
+        lambda match: '<tg-emoji emoji-id="' + match.group(1) + '">' +
+                      s.esc(match.group(2)) + '</tg-emoji>',
+        safe,
+    ).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
     safe_balance = f"{balance:.2f}"
     return safe.replace("{balance}", "<b>" + safe_balance + "</b>")
 
@@ -278,12 +284,12 @@ def shop(api, cid):
 
 def shop_settings_menu(api, cid):
     rows = [
-        [s.btn("🇸🇦 تعديل رسالة المتجر بالعربي", "merchant:shoptext:ar")],
-        [s.btn("🇬🇧 تعديل رسالة المتجر بالإنجليزي", "merchant:shoptext:en")],
+        [s.btn("🇸🇦 تعديل نص المتجر + أيقونة متحركة", "merchant:shoptext:ar")],
+        [s.btn("🇬🇧 تعديل النص الإنجليزي + أيقونة متحركة", "merchant:shoptext:en")],
         [s.btn("👁 إظهار / إخفاء أزرار الأقسام", "merchant:shopsections")],
         [s.btn("↩️ لوحة المالك", "admin")],
     ]
-    return s.send(api, cid, "🛍 <b>إعداد رسالة جميع المنتجات والأقسام</b>\nعدّل النص الذي يظهر أعلى الأقسام، أو اختر الأقسام التي تريد إظهار أزرارها.", s.kb(rows))
+    return s.send(api, cid, "🛍 <b>إعداد رسالة جميع المنتجات والأقسام</b>\nعدّل النص الظاهر أعلى الأقسام، وأدرج الإيموجي المتحركة المخصصة داخل الرسالة نفسها لتظهر بجانبها، أو تحكم بظهور أزرار الأقسام.", s.kb(rows))
 
 
 def shop_sections_menu(api, cid):
@@ -297,6 +303,37 @@ def shop_sections_menu(api, cid):
     return s.send(api, cid, "اختر القسم لتبديل ظهور زره أسفل رسالة المتجر. الإخفاء لا يحذف القسم أو منتجاته.", s.kb(rows))
 
 
+def _text_with_custom_emoji(message):
+    text = message.get("text") or ""
+    entities = [entity for entity in (message.get("entities") or [])
+                if entity.get("type") == "custom_emoji" and entity.get("custom_emoji_id")]
+    if not entities:
+        return text.strip(), 0
+
+    def char_index(utf16_offset):
+        units = 0
+        for index, char in enumerate(text):
+            if units >= utf16_offset:
+                return index
+            units += len(char.encode("utf-16-le")) // 2
+            if units >= utf16_offset:
+                return index + 1
+        return len(text)
+
+    replacements = []
+    for entity in entities[:5]:
+        start_units = int(entity.get("offset", 0))
+        end_units = start_units + int(entity.get("length", 0))
+        left, right = char_index(start_units), char_index(end_units)
+        fallback = text[left:right]
+        emoji_id = str(entity["custom_emoji_id"])
+        if fallback and emoji_id.isdigit():
+            replacements.append((left, right, f"[[tgemoji:{emoji_id}:{fallback}]]"))
+    for left, right, marker in sorted(replacements, reverse=True):
+        text = text[:left] + marker + text[right:]
+    return text.strip(), len(replacements)
+
+
 def shop_settings_input(api, message):
     cid = message.get("chat", {}).get("id")
     if cid != s.G.get("ADMIN_ID"):
@@ -305,21 +342,25 @@ def shop_settings_input(api, message):
         row = db.execute("SELECT value FROM admin_state WHERE cid=? AND action='merchant_shop_text'", (cid,)).fetchone()
     if not row:
         return False
-    raw = (message.get("text") or "").strip()
-    lang = row[0] if row[0] in ("ar", "en") else "ar"
-    if raw.lower() in ("/cancel", "/start"):
+    raw_text = message.get("text") or ""
+    if raw_text.strip().lower() in ("/cancel", "/start"):
         with s.db() as db:
             db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_shop_text'", (cid,))
         shop_settings_menu(api, cid)
         return True
+    raw, icon_count = _text_with_custom_emoji(message)
+    lang = row[0] if row[0] in ("ar", "en") else "ar"
     if not raw or len(raw) > 1500:
-        s.send(api, cid, "أرسل نصًا من 1 إلى 1500 حرف، أو /cancel للإلغاء.")
+        s.send(api, cid, "أرسل نصًا من 1 إلى 1500 حرف. أدرج الإيموجي المتحركة المخصصة ضمن النص، أو أرسل /cancel للإلغاء.")
         return True
     with s.db() as db:
         db.execute("INSERT OR REPLACE INTO merchant_settings(key,value) VALUES (?,?)",
                    ("shop_intro_" + lang, raw))
         db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_shop_text'", (cid,))
-    s.send(api, cid, "✅ تم حفظ نص المتجر. استخدم {balance} في النص لإظهار رصيد العميل تلقائيًا.")
+    confirmation = "✅ تم حفظ نص المتجر"
+    confirmation += " والأيقونة المتحركة" if icon_count else ""
+    confirmation += ". استخدم {balance} لإظهار رصيد العميل تلقائيًا."
+    s.send(api, cid, confirmation)
     shop_settings_menu(api, cid)
     return True
 
@@ -565,7 +606,7 @@ def install(namespace):
             with s.db() as db:
                 db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,'merchant_shop_text',?)", (cid, lang))
             current = shop_intro_template(cid, lang)
-            return s.send(api, cid, "أرسل نص رسالة المتجر. استخدم {balance} لإدراج رصيد العميل تلقائيًا.\nيمكنك وضع أسطر جديدة، والحد الأقصى 1500 حرف.\n\nالنص الحالي:\n" + current + "\n\nأرسل /cancel للإلغاء.")
+            return s.send(api, cid, "أرسل نص رسالة المتجر. أدرج الإيموجي المتحركة المخصصة داخل النص نفسه لتظهر بجانبه. استخدم {balance} لعرض رصيد العميل، ويمكنك وضع أسطر جديدة. الحد الأقصى 1500 حرف.\n\nالنص الحالي:\n" + current + "\n\nأرسل /cancel للإلغاء.")
         if value.startswith("merchant:shopsection:"):
             if not admin:
                 return
