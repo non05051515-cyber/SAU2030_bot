@@ -260,12 +260,16 @@ def main():
  a=API(t)
  # This bot uses getUpdates polling; remove any stale webhook first.
  a.call('deleteWebhook',drop_pending_updates=False)
- a.call('setMyCommands',commands=[
+ commands=[
   {'command':'start','description':'ابدأ | Start'},
   {'command':'wallet','description':'المحفظة | Wallet'}
- ])
- # Keep the bot's lower-left menu on Telegram commands; the Mini App
- # remains available through the store's own navigation.
+ ]
+ a.call('setMyCommands',commands=commands)
+ if ADMIN_ID:
+  # Override any per-chat Mini App menu button previously saved for the owner.
+  a.call('setMyCommands',commands=commands,scope={'type':'chat','chat_id':ADMIN_ID})
+  a.call('setChatMenuButton',chat_id=ADMIN_ID,menu_button={'type':'commands'})
+ # Keep the default lower-left menu on Telegram commands, not the Mini App.
  a.call('setChatMenuButton',menu_button={'type':'commands'})
  if 'broadcast_new_products' in globals():broadcast_new_products(a)
  # Keep maintenance/broadcast work off the message polling path.
