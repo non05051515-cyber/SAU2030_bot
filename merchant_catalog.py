@@ -210,10 +210,42 @@ def setting(key, fallback=""):
     return row[0] if row else fallback
 
 
+def shop_section_visible(category):
+    return setting("shop_section_visible:" + str(category), "1") != "0"
+
+
+def shop_intro_template(cid, lang=None):
+    lang = lang or s.prefs(cid)[0]
+    lang = "en" if lang == "en" else "ar"
+    key = "shop_intro_" + lang
+    if lang == "en":
+        fallback = """<b>SOQID AI · SAU2030 DIGITAL</b>
+AI accounts, subscriptions and API keys.
+
+💳 Balance: {balance} SAR
+Choose a category to see prices and available stock."""
+    else:
+        fallback = """<b>SOQID AI · SAU2030 DIGITAL</b>
+متجر حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.
+
+💳 رصيدك: {balance} ر.س
+اختر قسمًا لعرض السعر والمخزون المتاح."""
+    return setting(key, fallback)
+
+
+def render_shop_intro(cid, balance):
+    template = shop_intro_template(cid)
+    safe = s.esc(template).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
+    safe_balance = f"{balance:.2f}"
+    return safe.replace("{balance}", "<b>" + safe_balance + "</b>")
+
+
 def shop(api, cid):
     groups = catalog()
     buttons = []
     for category, ids in groups.items():
+        if not shop_section_visible(category):
+            continue
         buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
                              s.product_button_icon(category, cid) or s.ui_icon(category)))
     rows = [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
@@ -233,17 +265,63 @@ def shop(api, cid):
                      s.btn("تعديل روابط الترحيب", "merchant:links", style="primary")])
         rows.append([s.btn("إنشاء وصف مقترح", "merchant:describe", style="primary")])
     balance = s.wallet_balance(cid).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    text = s.tr(cid,
-        f"<b>SOQID AI · SAU2030 DIGITAL</b>\\nمتجر حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\\n\\n💳 رصيدك: <b>{balance:.2f} ر.س</b>\\nاختر قسمًا لعرض السعر والمخزون المتاح.",
-        f"<b>SOQID AI · SAU2030 DIGITAL</b>\\nAI accounts, subscriptions and API keys.\\n\\n💳 Balance: <b>{balance:.2f} SAR</b>\\nChoose a category to see prices and available stock.")
+    text = render_shop_intro(cid, balance)
     links = []
     for key, label in (("welcome_channel_url", "القناة"), ("welcome_group_url", "المجموعة")):
         url = setting(key, "")
         if url and "example.com" not in url and url.startswith("https://"):
             links.append('<a href="' + s.esc(url) + '">' + s.tr(cid, label, "Channel" if label == "القناة" else "Community") + '</a>')
     if links:
-        text += "\\n\\n" + " · ".join(links)
+        text += "\n\n" + " · ".join(links)
     return s.send(api, cid, text, s.kb(rows))
+
+
+def shop_settings_menu(api, cid):
+    rows = [
+        [s.btn("🇸🇦 تعديل رسالة المتجر بالعربي", "merchant:shoptext:ar")],
+        [s.btn("🇬🇧 تعديل رسالة المتجر بالإنجليزي", "merchant:shoptext:en")],
+        [s.btn("👁 إظهار / إخفاء أزرار الأقسام", "merchant:shopsections")],
+        [s.btn("↩️ لوحة المالك", "admin")],
+    ]
+    return s.send(api, cid, "🛍 <b>إعداد رسالة جميع المنتجات والأقسام</b>\nعدّل النص الذي يظهر أعلى الأقسام، أو اختر الأقسام التي تريد إظهار أزرارها.", s.kb(rows))
+
+
+def shop_sections_menu(api, cid):
+    rows = []
+    for category in CATEGORY_NAMES:
+        visible = shop_section_visible(category)
+        label = category_name(cid, category)
+        state = "✅ ظاهر" if visible else "🙈 مخفي"
+        rows.append([s.btn(f"{state} · {label}", "merchant:shopsection:" + category)])
+    rows.append([s.btn("↩️ رجوع لإعدادات الرسالة", "merchant:shopsettings")])
+    return s.send(api, cid, "اختر القسم لتبديل ظهور زره أسفل رسالة المتجر. الإخفاء لا يحذف القسم أو منتجاته.", s.kb(rows))
+
+
+def shop_settings_input(api, message):
+    cid = message.get("chat", {}).get("id")
+    if cid != s.G.get("ADMIN_ID"):
+        return False
+    with s.db() as db:
+        row = db.execute("SELECT value FROM admin_state WHERE cid=? AND action='merchant_shop_text'", (cid,)).fetchone()
+    if not row:
+        return False
+    raw = (message.get("text") or "").strip()
+    lang = row[0] if row[0] in ("ar", "en") else "ar"
+    if raw.lower() in ("/cancel", "/start"):
+        with s.db() as db:
+            db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_shop_text'", (cid,))
+        shop_settings_menu(api, cid)
+        return True
+    if not raw or len(raw) > 1500:
+        s.send(api, cid, "أرسل نصًا من 1 إلى 1500 حرف، أو /cancel للإلغاء.")
+        return True
+    with s.db() as db:
+        db.execute("INSERT OR REPLACE INTO merchant_settings(key,value) VALUES (?,?)",
+                   ("shop_intro_" + lang, raw))
+        db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_shop_text'", (cid,))
+    s.send(api, cid, "✅ تم حفظ نص المتجر. استخدم {balance} في النص لإظهار رصيد العميل تلقائيًا.")
+    shop_settings_menu(api, cid)
+    return True
 
 
 def owner_input(api, message):
@@ -336,6 +414,8 @@ def section(api, cid, category, page=0):
 def featured(api, cid):
     rows = []
     for category in CATEGORY_NAMES:
+        if not shop_section_visible(category):
+            continue
         rows.append([s.btn(category_name(cid, category), "merchant:section:" + category,
                            s.ui_icon(category), style="primary")])
     text = s.tr(cid,
@@ -468,6 +548,35 @@ def install(namespace):
 
     def action(api, cid, value):
         admin = cid == s.G["ADMIN_ID"]
+        if value == "merchant:shopsettings":
+            if not admin:
+                return
+            return shop_settings_menu(api, cid)
+        if value == "merchant:shopsections":
+            if not admin:
+                return
+            return shop_sections_menu(api, cid)
+        if value.startswith("merchant:shoptext:"):
+            if not admin:
+                return
+            lang = value.split(":")[-1]
+            if lang not in ("ar", "en"):
+                return shop_settings_menu(api, cid)
+            with s.db() as db:
+                db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,'merchant_shop_text',?)", (cid, lang))
+            current = shop_intro_template(cid, lang)
+            return s.send(api, cid, "أرسل نص رسالة المتجر. استخدم {balance} لإدراج رصيد العميل تلقائيًا.\nيمكنك وضع أسطر جديدة، والحد الأقصى 1500 حرف.\n\nالنص الحالي:\n" + current + "\n\nأرسل /cancel للإلغاء.")
+        if value.startswith("merchant:shopsection:"):
+            if not admin:
+                return
+            category = value.split(":", 2)[2]
+            if category not in CATEGORY_NAMES:
+                return shop_sections_menu(api, cid)
+            key = "shop_section_visible:" + category
+            with s.db() as db:
+                db.execute("INSERT OR REPLACE INTO merchant_settings(key,value) VALUES (?,?)",
+                           (key, "0" if shop_section_visible(category) else "1"))
+            return shop_sections_menu(api, cid)
         if value.startswith(("merchant:links", "merchant:describe", "merchant:desc_")):
             if not admin:
                 return
@@ -535,7 +644,7 @@ def install(namespace):
         return original_action(api, cid, value)
 
     def message_input(api, message):
-        return owner_input(api, message) or channel_input(api, message) or original_input(api, message)
+        return shop_settings_input(api, message) or owner_input(api, message) or channel_input(api, message) or original_input(api, message)
 
     if not getattr(s, '_pandora_home_override', False):
         s.home = shop
