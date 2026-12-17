@@ -50,6 +50,10 @@ def install(storefront):
             [button("🏦 إضافة / إدارة طرق الدفع", "pm:list")],
             [button("✏️ تعديل أسماء الأزرار", "admin:buttonlabels")],
             [button("📦 إدارة التوفر والكمية", "admin:stock")],
+            [button("🎟 أكواد الخصم", "couponadmin:list")],
+            [button("🔐 إعداد صفحة أكواد ChatGPT", "codeui:panel")],
+            [button("🔗 إعداد رابط المورد", "admin:pandoralink")],
+            [button("📊 الإحصائيات", "admin:stats")],
             [button("↩️ رجوع للمتجر", "home")],
         ]
         storefront.send(api, cid, "👑 <b>لوحة المالك</b>\nاختر الإجراء المطلوب:", storefront.kb(rows))
