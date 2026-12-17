@@ -6,6 +6,7 @@ import os
 
 
 def install(storefront):
+    storefront._pandora_home_override = True
     def home(api, cid):
         website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
         if not website.startswith(("https://", "http://")):
