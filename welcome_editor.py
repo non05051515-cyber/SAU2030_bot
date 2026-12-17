@@ -52,6 +52,38 @@ def register_menu_labels():
         s.UI_ICON_LABELS.setdefault(key, ar + ' / ' + en)
 
 
+def settings():
+    with s.db() as conn:
+        conn.execute('CREATE TABLE IF NOT EXISTS welcome_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        return dict(conn.execute('SELECT key,value FROM welcome_settings'))
+
+
+def save(key, value):
+    settings()
+    with s.db() as conn:
+        conn.execute('INSERT OR REPLACE INTO welcome_settings VALUES (?,?)', (key, value))
+
+
+def button(key, action):
+    return s.btn(s.ui_label(key, LABELS[key]), action, s.ui_icon(key))
+
+
+def home_button(cid, key, ar, en, action, style=None):
+    default = s.tr(cid, ar, en)
+    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
+    return s.btn(s.ui_label(key, default), action, s.ui_icon(key), style=style)
+
+
+def home_web_app_button(cid, key, ar, en, url):
+    default = s.tr(cid, ar, en)
+    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
+    button = {'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'primary'}
+    icon = s.ui_icon(key)
+    if icon:
+        button['icon_custom_emoji_id'] = icon
+    return button
+
+
 def _shop_edit_keys():
     import merchant_catalog as mc
     keys = ['ui_shop_search', 'ui_shop_available']
