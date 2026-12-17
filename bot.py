@@ -261,24 +261,12 @@ def main():
  # This bot uses getUpdates polling; remove any stale webhook first.
  a.call('deleteWebhook',drop_pending_updates=False)
  a.call('setMyCommands',commands=[
-  {'command':'start','description':'القائمة الرئيسية | Main menu'},
-  {'command':'shop','description':'المتجر | Shop'},
-  {'command':'wallet','description':'المحفظة | Wallet'},
-  {'command':'orders','description':'طلباتي | Orders'},
-  {'command':'profile','description':'حسابي | Profile'},
-  {'command':'referrals','description':'ادعُ واربح | Refer and earn'},
-  {'command':'api','description':'مفاتيح API | API'},
-  {'command':'support','description':'الدعم | Support'},
-  {'command':'language','description':'اللغة | Language'},
-  {'command':'supplier','description':'كن مورّدًا | Become a supplier'}
+  {'command':'start','description':'ابدأ | Start'},
+  {'command':'wallet','description':'المحفظة | Wallet'}
  ])
- mini_app_url=os.getenv('MINI_APP_URL','https://sau2030bot-production.up.railway.app/miniapp').strip()
- if mini_app_url.startswith('https://'):
-  menu_result=a.call('setChatMenuButton',menu_button={'type':'web_app','text':'🛍 المتجر','web_app':{'url':mini_app_url}})
-  if not menu_result:
-   a.call('setChatMenuButton',menu_button={'type':'commands'})
- else:
-  a.call('setChatMenuButton',menu_button={'type':'commands'})
+ # Keep the bot's lower-left menu on Telegram commands; the Mini App
+ # remains available through the store's own navigation.
+ a.call('setChatMenuButton',menu_button={'type':'commands'})
  if 'broadcast_new_products' in globals():broadcast_new_products(a)
  # Keep maintenance/broadcast work off the message polling path.
  # One worker preserves the original ordering and prevents overlapping ticks.
