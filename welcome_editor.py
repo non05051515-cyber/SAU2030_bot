@@ -8,18 +8,27 @@ DEFAULTS = {
 }
 
 MAIN_A_BUTTONS = {
-    'main_a_start': ('🚀 ابدأ', '🚀 Start'),
-    'main_a_products': ('🛍️ المنتجات', '🛍️ Products'),
-    'main_a_support': ('⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'),
-    'main_a_wallet': ('👛 المحفظة', '👛 Wallet'),
-    'main_a_api': ('🔗 API', '🔗 API'),
-    'main_a_warranty': ('🛡 الضمان', '🛡 Warranty'),
-    'main_a_language': ('🌐 اللغة / Language', '🌐 Language'),
-    'main_a_currency': ('💱 العملة / Currency', '💱 Currency'),
-    'main_a_referrals': ('💎 الإحالات', '💎 Referrals'),
-    'main_a_chatgpt': ('🤖 التحدث مع ChatGPT', '🤖 Chat with ChatGPT'),
-    'main_a_orders': ('🧾 لوحة الطلبات', '🧾 My orders'),
+    'ui_open_store': ('🛍️ زيارة الموقع', '🛍️ Visit website'),
+    'ui_start': ('🚀 ابدأ', '🚀 Start'),
+    'ui_products': ('🛍️ المنتجات', '🛍️ Products'),
+    'ui_volt': ('⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'),
+    'ui_main_wallet': ('💳 المحفظة', '💳 Wallet'),
+    'ui_account': ('👛 المحفظة', '👛 Wallet'),
+    'ui_api': ('🔗 API', '🔗 API'),
+    'ui_warranty': ('🛡️ الضمان', '🛡️ Warranty'),
+    'ui_language': ('🌐 اللغة', '🌐 Language'),
+    'ui_currency': ('💱 العملة', '💱 Currency'),
+    'ui_referrals': ('💎 الإحالات', '💎 Referrals'),
+    'ui_main_referrals': ('💎 الإحالات', '💎 Referrals'),
+    'ui_main_support': ('🆘 الدعم', '🆘 Support'),
+    'ui_main_settings': ('⚙️ الإعدادات', '⚙️ Settings'),
+    'ui_main_terms': ('🛡️ شروط الاستخدام', '🛡️ Terms of Use'),
+    'ui_main_guide': ('🎬 شرح استخدام الموقع', '🎬 How to use the website'),
+    'ui_main_owner': ('⚙️ لوحة المالك', '⚙️ Owner Panel'),
+    'ui_chatgpt': ('🤖 التحدث مع ChatGPT', '🤖 Chat with ChatGPT'),
+    'ui_admin': ('🧾 لوحة الطلبات', '🧾 My orders'),
 }
+
 SHOP_BUTTONS = {
     'ui_shop_search': ('🔍 ابحث عن المنتجات', '🔍 Search products'),
     'ui_shop_available': ('✅ المتوفر', '✅ Available'),
@@ -34,84 +43,81 @@ def register_menu_labels():
         s.UI_ICON_LABELS.setdefault(key, ar + ' / ' + en)
 
 
-def _edit_row(key, label):
-    return [s.btn('✏️ ' + label, 'buttonlabel:' + key),
-            s.btn('🎨 الأيقونة', 'seticon:' + key)]
-
-
-def _shop_edit_keys():
-    import merchant_catalog as mc
+def _button_catalog(kind, cid):
     register_menu_labels()
-    keys = ['ui_shop_search', 'ui_shop_available']
-    for category in list(mc.ai_catalog()) + list(mc.catalog()):
-        if category in ('ai_accounts', 'api_keys'):
-            default = mc.category_name(s.G.get('ADMIN_ID'), category)
-        else:
-            default = mc.category_name(s.G.get('ADMIN_ID'), category)
-        s.UI_ICON_LABELS.setdefault(category, default + ' / ' + default)
-        if category not in keys:
-            keys.append(category)
-    keys.append('shop_all_products')
-    return keys
+    if kind == 'mainA':
+        return [(key, s.ui_label(key, s.tr(cid, *labels)))
+                for key, labels in MAIN_A_BUTTONS.items()]
+    import merchant_catalog as mc
+    specs = []
+    for key in _shop_edit_keys():
+        labels = SHOP_BUTTONS.get(key)
+        default = s.tr(cid, *labels) if labels else mc.category_name(cid, key)
+        specs.append((key, s.ui_label(key, default)))
+    return specs
 
 
 def _menu_edit_panel(api, cid, kind):
-    register_menu_labels()
-    if kind == 'mainA':
-        specs = [(key, s.ui_label(key, s.tr(cid, *labels))) for key, labels in MAIN_A_BUTTONS.items()]
-        title = '🧭 <b>القائمة الرئيسية A</b> — أزرار القائمة السفلية'
-    else:
-        import merchant_catalog as mc
-        specs = []
-        for key in _shop_edit_keys():
-            labels = SHOP_BUTTONS.get(key)
-            if labels:
-                default = s.tr(cid, *labels)
-            else:
-                default = mc.category_name(cid, key)
-            specs.append((key, s.ui_label(key, default)))
-        title = '🛍️ <b>صفحة المنتجات والأقسام</b> — البحث والتوفر والأقسام وجميع المنتجات'
-    rows = []
-    for key, label in specs:
-        rows.extend([_edit_row(key, label)])
+    specs = _button_catalog(kind, cid)
+    title = ('🧭 <b>القائمة الرئيسية A</b> — ابحث عن الزر أو اختره من القائمة.'
+             if kind == 'mainA' else
+             '🛍️ <b>صفحة المنتجات والأقسام</b> — ابحث عن الزر أو اختره من القائمة.')
+    rows = [[s.btn('🔍 البحث عن زر بالاسم', 'buttonmenu:search:' + kind)]]
+    rows.extend([[s.btn(label, 'buttonmenu:choose:' + kind + ':' + key)]
+                 for key, label in specs])
     rows.append([s.btn('↩️ رجوع لإدارة الأسماء والأيقونات', 'admin:buttonlabels')])
     return s.send(api, cid, title, s.kb(rows))
 
-LABELS = {'ui_welcome': 'تعديل الرسالة الترحيبية', 'ui_welcome_ar': 'تعديل النص العربي',
-          'ui_welcome_en': 'تعديل النص الإنجليزي', 'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
-          'ui_welcome_remove': 'حذف صورة الترحيب', 'ui_welcome_preview': 'معاينة رسالة الترحيب'}
+
+def _menu_button_options(api, cid, kind, key):
+    labels = dict(_button_catalog(kind, cid))
+    if key not in labels:
+        return _menu_edit_panel(api, cid, kind)
+    return s.send(api, cid, '⚙️ <b>' + s.esc(labels[key]) + '</b>\\nاختر ما تريد تعديله:',
+        s.kb([[s.btn('✏️ تعديل الاسم', 'buttonlabel:' + key)],
+              [s.btn('🎨 إضافة / تغيير الأيقونة', 'seticon:' + key)],
+              [s.btn('↩️ رجوع للقائمة', 'buttonmenu:' + kind)]]))
 
 
-def settings():
+def _start_button_search(api, cid, kind):
+    if cid != s.G.get('ADMIN_ID'):
+        return
     with s.db() as conn:
-        conn.execute('CREATE TABLE IF NOT EXISTS welcome_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
-        return dict(conn.execute('SELECT key,value FROM welcome_settings'))
+        conn.execute('INSERT OR REPLACE INTO admin_state VALUES (?,?,?)',
+                     (cid, 'button_search', kind))
+    return s.send(api, cid, '🔍 أرسل اسم الزر الذي تبحث عنه. يمكنك كتابة جزء من الاسم.',
+                  s.kb([[s.btn('❌ إلغاء', 'buttonmenu:' + kind)]]))
 
 
-def save(key, value):
-    settings()
+def _receive_button_search(api, message):
+    cid = message.get('chat', {}).get('id')
+    if cid != s.G.get('ADMIN_ID'):
+        return False
     with s.db() as conn:
-        conn.execute('INSERT OR REPLACE INTO welcome_settings VALUES (?,?)', (key, value))
-
-
-def button(key, action):
-    return s.btn(s.ui_label(key, LABELS[key]), action, s.ui_icon(key))
-
-
-def home_button(cid, key, ar, en, action, style=None):
-    default = s.tr(cid, ar, en)
-    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
-    return s.btn(s.ui_label(key, default), action, s.ui_icon(key), style=style)
-
-
-def home_web_app_button(cid, key, ar, en, url):
-    default = s.tr(cid, ar, en)
-    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
-    button = {'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'primary'}
-    icon = s.ui_icon(key)
-    if icon:
-        button['icon_custom_emoji_id'] = icon
-    return button
+        row = conn.execute("SELECT value FROM admin_state WHERE cid=? AND action='button_search'",
+                           (cid,)).fetchone()
+    if not row:
+        return False
+    query = (message.get('text') or '').strip()
+    with s.db() as conn:
+        conn.execute("DELETE FROM admin_state WHERE cid=? AND action='button_search'", (cid,))
+    kind = row[0] if row[0] in ('mainA', 'shopA') else 'mainA'
+    if query.startswith('/') or not query:
+        _menu_edit_panel(api, cid, kind)
+        return True
+    matches = [(key, label) for key, label in _button_catalog(kind, cid)
+               if query.casefold() in label.casefold()]
+    rows = [[s.btn(label, 'buttonmenu:choose:' + kind + ':' + key)]
+            for key, label in matches[:30]]
+    if not rows:
+        s.send(api, cid, 'لم أجد زرًا بهذا الاسم. جرّب كلمة أقصر.',
+               s.kb([[s.btn('🔍 بحث جديد', 'buttonmenu:search:' + kind)],
+                     [s.btn('↩️ رجوع', 'buttonmenu:' + kind)]]))
+        return True
+    rows.append([s.btn('🔍 بحث جديد', 'buttonmenu:search:' + kind)])
+    rows.append([s.btn('↩️ رجوع', 'buttonmenu:' + kind)])
+    s.send(api, cid, 'اختر الزر المطلوب لتظهر خيارات تعديل الاسم والأيقونة:', s.kb(rows))
+    return True
 
 
 def show(api, cid):
@@ -275,6 +281,8 @@ def menu(api, cid):
 
 
 def receive(api, message):
+    if _receive_button_search(api, message):
+        return True
     cid = message.get('chat', {}).get('id')
     if cid != s.G['ADMIN_ID']:
         return False
@@ -372,6 +380,16 @@ def install(namespace):
 
     def action(api, cid, value):
         if value.startswith('buttonmenu:'):
+            if cid != s.G.get('ADMIN_ID'):
+                return
+            parts = value.split(':')
+            if len(parts) == 2 and parts[1] in ('mainA', 'shopA'):
+                return _menu_edit_panel(api, cid, parts[1])
+            if len(parts) == 3 and parts[1] == 'search' and parts[2] in ('mainA', 'shopA'):
+                return _start_button_search(api, cid, parts[2])
+            if len(parts) == 4 and parts[1] == 'choose' and parts[2] in ('mainA', 'shopA'):
+                return _menu_button_options(api, cid, parts[2], parts[3])
+            return _menu_edit_panel(api, cid, 'mainA')
             if cid != s.G.get('ADMIN_ID'):
                 return
             kind = value.split(':', 1)[1]
