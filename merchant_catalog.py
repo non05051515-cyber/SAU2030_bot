@@ -266,8 +266,8 @@ def shop(api, cid):
         buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
                              s.product_button_icon(category, cid) or s.ui_icon(category)))
     ai_buttons = [
-        s.btn(category_name(cid, category), "merchant:section:" + category,
-              s.ui_icon(category), style="primary")
+        s.btn(s.ui_label(category, category_name(cid, category)),
+              "merchant:section:" + category, s.ui_icon(category), style="primary")
         for category in AI_SECTIONS if shop_section_visible(category)
     ]
     rows = [ai_buttons] if ai_buttons else []
