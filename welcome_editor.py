@@ -7,6 +7,15 @@ DEFAULTS = {
     'en': '👋 <b>Welcome to SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 AI accounts, subscriptions and API keys.\n\n🛍 Choose a product to see its price and stock.\n📦 Delivery is automatic after payment when inventory is available.',
 }
 
+LABELS = {
+    'ui_welcome': 'تعديل الرسالة الترحيبية',
+    'ui_welcome_ar': 'تعديل النص العربي',
+    'ui_welcome_en': 'تعديل النص الإنجليزي',
+    'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
+    'ui_welcome_remove': 'حذف صورة الترحيب',
+    'ui_welcome_preview': 'معاينة رسالة الترحيب',
+}
+
 MAIN_A_BUTTONS = {
     'ui_open_store': ('🛍️ زيارة الموقع', '🛍️ Visit website'),
     'ui_start': ('🚀 ابدأ', '🚀 Start'),
@@ -43,6 +52,19 @@ def register_menu_labels():
         s.UI_ICON_LABELS.setdefault(key, ar + ' / ' + en)
 
 
+def _shop_edit_keys():
+    import merchant_catalog as mc
+    keys = ['ui_shop_search', 'ui_shop_available']
+    for category in list(mc.ai_catalog()) + list(mc.catalog()):
+        if category not in keys:
+            keys.append(category)
+        default = mc.category_name(s.G.get('ADMIN_ID'), category)
+        s.UI_ICON_LABELS.setdefault(category, default + ' / ' + default)
+    if 'shop_all_products' not in keys:
+        keys.append('shop_all_products')
+    return keys
+
+
 def _button_catalog(kind, cid):
     register_menu_labels()
     if kind == 'mainA':
@@ -73,7 +95,7 @@ def _menu_button_options(api, cid, kind, key):
     labels = dict(_button_catalog(kind, cid))
     if key not in labels:
         return _menu_edit_panel(api, cid, kind)
-    return s.send(api, cid, '⚙️ <b>' + s.esc(labels[key]) + '</b>\\nاختر ما تريد تعديله:',
+    return s.send(api, cid, '⚙️ <b>' + s.esc(labels[key]) + '</b>\nاختر ما تريد تعديله:',
         s.kb([[s.btn('✏️ تعديل الاسم', 'buttonlabel:' + key)],
               [s.btn('🎨 إضافة / تغيير الأيقونة', 'seticon:' + key)],
               [s.btn('↩️ رجوع للقائمة', 'buttonmenu:' + kind)]]))
@@ -372,7 +394,7 @@ def install(namespace):
     def button_labels_with_sections(api, cid):
         result = old_button_labels(api, cid)
         if cid == s.G.get('ADMIN_ID'):
-            s.send(api, cid, '🧩 <b>إدارة القوائم الجديدة</b>\\nاختر مجموعة الأزرار التي تريد تعديل أسمائها أو أيقوناتها المتحركة.',
+            s.send(api, cid, '🧩 <b>إدارة القوائم الجديدة</b>\nاختر مجموعة الأزرار التي تريد تعديل أسمائها أو أيقوناتها المتحركة.',
                    s.kb([[s.btn('🧭 القائمة الرئيسية A', 'buttonmenu:mainA')],
                          [s.btn('🛍️ صفحة المنتجات والأقسام', 'buttonmenu:shopA')]]))
         return result
@@ -396,13 +418,13 @@ def install(namespace):
         if value == 'store:terms':
             return s.send(api, cid, s.tr(
                 cid,
-                '🛡️ <b>شروط الاستخدام</b>\\n\\nاقرأ وصف المنتج والضمان والتوفر قبل إتمام الطلب. يتم تنفيذ الطلب بعد تأكيد الدفع وعند توفر المخزون. للاستفسارات تواصل مع الدعم.',
-                '🛡️ <b>Terms of Use</b>\\n\\nReview the product description, warranty, and stock before ordering. Orders are fulfilled after payment is confirmed and while stock is available. Contact support if you need help.'))
+                '🛡️ <b>شروط الاستخدام</b>\n\nاقرأ وصف المنتج والضمان والتوفر قبل إتمام الطلب. يتم تنفيذ الطلب بعد تأكيد الدفع وعند توفر المخزون. للاستفسارات تواصل مع الدعم.',
+                '🛡️ <b>Terms of Use</b>\n\nReview the product description, warranty, and stock before ordering. Orders are fulfilled after payment is confirmed and while stock is available. Contact support if you need help.'))
         if value == 'store:guide':
             return s.send(api, cid, s.tr(
                 cid,
-                '🎬 <b>شرح استخدام الموقع</b>\\n\\n1. افتح المنتجات واختر القسم والمنتج.\\n2. راجع السعر والتوفر والوصف.\\n3. أكمل الدفع وتابع الطلب من المحفظة وطلباتي.',
-                '🎬 <b>How to use the website</b>\\n\\n1. Open Products and choose a category and item.\\n2. Review the price, stock, and description.\\n3. Complete payment, then track your order in Wallet and My Orders.'))
+                '🎬 <b>شرح استخدام الموقع</b>\n\n1. افتح المنتجات واختر القسم والمنتج.\n2. راجع السعر والتوفر والوصف.\n3. أكمل الدفع وتابع الطلب من المحفظة وطلباتي.',
+                '🎬 <b>How to use the website</b>\n\n1. Open Products and choose a category and item.\n2. Review the price, stock, and description.\n3. Complete payment, then track your order in Wallet and My Orders.'))
         if wholesale_action(api, cid, value):
             return
         if value.startswith('welcome:') or value == 'admin:welcome':
