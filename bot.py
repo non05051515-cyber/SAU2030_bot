@@ -258,6 +258,9 @@ def main():
  t=(os.getenv('BOT_TOKEN') or '').strip()
  if not t:raise RuntimeError('BOT_TOKEN missing')
  a=API(t)
+ # Telegram can keep a separate localized bot name for Arabic users.
+ # Keep it aligned with the owner-confirmed public name.
+ a.call('setMyName',name='SOQID.AI',language_code='ar')
  # This bot uses getUpdates polling; remove any stale webhook first.
  a.call('deleteWebhook',drop_pending_updates=False)
  commands=[
