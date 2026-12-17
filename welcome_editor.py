@@ -35,20 +35,22 @@ def show(api, cid):
     balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
+    website = (os.getenv('STOREFRONT_URL') or 'https://soqid.app').strip()
+    if not website.startswith(('https://', 'http://')):
+        website = 'https://soqid.app'
     rows = [
-        [s.btn(s.ui_label('shop_all_products', s.tr(cid, '🛍️ المنتجات', '🛍️ Products')),
-               'merchant:shop', s.ui_icon('shop_all_products'), style='primary')],
-        [s.btn(s.tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
-         s.btn(s.tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
-        [s.btn(s.tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
-         s.btn(s.tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders')],
-        [s.btn(s.tr(cid, '❓ الأسئلة الشائعة', '❓ FAQ'), 'merchant:faq'),
-         s.btn(s.tr(cid, '💬 الدعم', '💬 Support'), 'support')],
-        [s.btn('🌐 العربية / English', 'settings:lang', s.ui_icon('ui_language'))],
+        [{'text': s.tr(cid, '🌐 فتح الموقع', '🌐 Open Website'), 'url': website, 'style': 'primary'}],
+        [s.btn(s.tr(cid, '🛍️ المنتجات', '🛍️ Products'), 'merchant:shop', style='primary'),
+         s.btn(s.tr(cid, '💳 المحفظة', '💳 Wallet'), 'wallet')],
+        [s.btn(s.tr(cid, '🌟 الإحالات', '🌟 Referrals'), 'referrals'),
+         s.btn(s.tr(cid, '🆘 الدعم', '🆘 Support'), 'support', style='danger')],
+        [s.btn(s.tr(cid, '⚙️ الإعدادات', '⚙️ Settings'), 'settings:lang')],
+        [s.btn(s.tr(cid, '🛡️ شروط الاستخدام', '🛡️ Terms of Use'), 'store:terms')],
+        [s.btn('🗂️ API Control Panel', 'api')],
+        [s.btn(s.tr(cid, '🎬 شرح استخدام الموقع', '🎬 How to use the website'), 'store:guide')],
     ]
     if cid == s.G.get('ADMIN_ID'):
-        rows.insert(0, [s.btn('⚙️ لوحة المالك', 'admin', style='primary')])
-    rows.insert(-1, [{'text': s.tr(cid, '🌐 الموقع الميني', '🌐 Open Mini App'), 'web_app': {'url': 'https://soqid.app'}, 'style': 'success'}])
+        rows.append([s.btn(s.tr(cid, '⚙️ لوحة المالك', '⚙️ Owner Panel'), 'admin', style='primary')])
     keyboard = s.kb(rows)
     title = 'SOQID AI · SAU2030 DIGITAL'
     photo = values.get('cover_photo')
@@ -225,6 +227,16 @@ def install(namespace):
     s.UI_ICON_LABELS.update(LABELS)
 
     def action(api, cid, value):
+        if value == 'store:terms':
+            return s.send(api, cid, s.tr(
+                cid,
+                '🛡️ <b>شروط الاستخدام</b>\\n\\nاقرأ وصف المنتج والضمان والتوفر قبل إتمام الطلب. يتم تنفيذ الطلب بعد تأكيد الدفع وعند توفر المخزون. للاستفسارات تواصل مع الدعم.',
+                '🛡️ <b>Terms of Use</b>\\n\\nReview the product description, warranty, and stock before ordering. Orders are fulfilled after payment is confirmed and while stock is available. Contact support if you need help.'))
+        if value == 'store:guide':
+            return s.send(api, cid, s.tr(
+                cid,
+                '🎬 <b>شرح استخدام الموقع</b>\\n\\n1. افتح المنتجات واختر القسم والمنتج.\\n2. راجع السعر والتوفر والوصف.\\n3. أكمل الدفع وتابع الطلب من المحفظة وطلباتي.',
+                '🎬 <b>How to use the website</b>\\n\\n1. Open Products and choose a category and item.\\n2. Review the price, stock, and description.\\n3. Complete payment, then track your order in Wallet and My Orders.'))
         if wholesale_action(api, cid, value):
             return
         if value.startswith('welcome:') or value == 'admin:welcome':
