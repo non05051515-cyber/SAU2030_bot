@@ -265,7 +265,12 @@ def shop(api, cid):
             continue
         buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
                              s.product_button_icon(category, cid) or s.ui_icon(category)))
-    rows = []
+    ai_buttons = [
+        s.btn(category_name(cid, category), "merchant:section:" + category,
+              s.ui_icon(category), style="primary")
+        for category in AI_SECTIONS if shop_section_visible(category)
+    ]
+    rows = [ai_buttons] if ai_buttons else []
     if shop_shortcut_visible():
         label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
         rows.append([s.btn(label, "merchant:section:all_products", s.ui_icon("shop_all_products"), style="primary")])
