@@ -1,7 +1,5 @@
 """Wholesale storefront navigation and owner-managed welcome content."""
 from decimal import Decimal, ROUND_HALF_UP
-import os
-
 import storefront as s
 
 DEFAULTS = {
@@ -36,11 +34,10 @@ def show(api, cid):
     balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
-    website = (os.getenv('STOREFRONT_URL') or 'https://soqid.app').strip()
-    if not website.startswith(('https://', 'http://')):
-        website = 'https://soqid.app'
+    website = 'https://soqid.app'
     rows = [
-        [{'text': s.tr(cid, '🌐 فتح الموقع', '🌐 Open Website'), 'url': website, 'style': 'primary'}],
+        [{'text': s.tr(cid, '🛍️ فتح المتجر', '🛍️ Open Store'),
+          'web_app': {'url': website}, 'style': 'primary'}],
         [s.btn(s.tr(cid, '🛍️ المنتجات', '🛍️ Products'), 'merchant:shop', style='primary'),
          s.btn(s.tr(cid, '💳 المحفظة', '💳 Wallet'), 'wallet')],
         [s.btn(s.tr(cid, '🌟 الإحالات', '🌟 Referrals'), 'referrals'),
