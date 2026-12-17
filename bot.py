@@ -330,6 +330,7 @@ def main():
       if data=='required_group:verify':
        if required_group.verify(a,c) and not channel_catalog.resume(a,c):storefront.start(a,c)
       elif c==ADMIN_ID or required_group.approved(c):
+       if storefront.owner_button_action(a,c,data):continue
        if data in ('home','enter_store'):
         storefront.home(a,c);continue
        if data=='settings:lang':
