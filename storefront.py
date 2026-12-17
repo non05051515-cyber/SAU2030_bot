@@ -10006,16 +10006,19 @@ def start(api, cid):
     text = tr(cid,
         f'👋 أهلاً بك في متجر اشتراكات وحسابات الذكاء الاصطناعي ومفاتيح API.\n\n💳 رصيدك الحالي: <b>{balance_sar:.2f} ر.س</b>\nاختر خدمة لعرض السعر والمخزون المتاح.',
         f'👋 Welcome to the AI account, subscription and API-key store.\n\n💳 Your balance: <b>{balance_sar:.2f} SAR</b>\nChoose a service to view its price and available stock.')
-    product_label = ui_label('ui_products', tr(cid, '🛍 المنتجات', '🛍 Products'))
+    product_label = ui_label('ui_products', tr(cid, '🛍️ المتجر', '🛍️ Shop'))
     rows = [
-        [btn(product_label, 'merchant:shop', ui_icon('ui_products'), style='primary')],
-        [btn(tr(cid, '🔥 الأكثر مبيعًا', '🔥 Best sellers'), 'merchant:bestsellers'),
-         btn(tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup', style='success')],
-        [btn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'wallet'),
-         btn(tr(cid, '📦 طلباتي', '📦 My orders'), 'myorders')],
-        [btn(tr(cid, '❓ الأسئلة الشائعة', '❓ FAQ'), 'merchant:faq'),
-         btn(tr(cid, '💬 الدعم', '💬 Support'), 'support')],
+        [{'text':tr(cid,'🌐 زيارة الموقع','🌐 Visit website'),
+          'url':'https://soqid.app','style':'primary'}],
+        [btn(product_label, 'merchant:shop', ui_icon('ui_products')),
+         btn(tr(cid, '💰 المحفظة', '💰 Wallet'), 'wallet')],
+        [btn(tr(cid, '📦 طلباتي', '📦 Orders'), 'myorders'),
+         btn(tr(cid, '👤 حسابي', '👤 Profile'), 'wallet')],
+        [btn(tr(cid, '⭐ ادعُ واربح', '⭐ Refer & Earn'), 'referrals'),
+         btn(tr(cid, '🔗 مفاتيح API', '🔗 API'), 'api')],
+        [btn(tr(cid, '💬 الدعم', '💬 Support'), 'support')],
         [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'))],
+        [btn(tr(cid, '🏷️ كن مورّدًا', '🏷️ Become our supplier'), 'support')],
     ]
     if cid == G.get('ADMIN_ID'):
         rows.insert(0, [btn('⚙️ لوحة المالك', 'admin', style='primary')])
