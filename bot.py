@@ -418,8 +418,6 @@ def main():
 import storefront
 from storefront import install
 install(globals())
-import pandora_home
-pandora_home.install(storefront)
 
 # Load optional store extensions here too, so they work even when the host
 # starts bot.py directly instead of using runner.py.
@@ -432,6 +430,8 @@ action = iptv_extension.action
 handle_action = action
 broadcast_admin.install(globals())
 chatgpt_extension.install(globals())
+import pandora_home
+pandora_home.install(storefront)
 tick_auto_ads = broadcast_admin.tick_auto_ads
 tick_product_broadcast = broadcast_admin.tick_product_broadcast
 
