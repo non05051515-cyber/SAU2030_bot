@@ -6,6 +6,77 @@ DEFAULTS = {
     'ar': '👋 <b>أهلًا بك في SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\n\n🛍 اختر المنتج لعرض السعر والمخزون.\n📦 التسليم تلقائي بعد الدفع عند توفر المخزون.',
     'en': '👋 <b>Welcome to SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 AI accounts, subscriptions and API keys.\n\n🛍 Choose a product to see its price and stock.\n📦 Delivery is automatic after payment when inventory is available.',
 }
+
+MAIN_A_BUTTONS = {
+    'main_a_start': ('🚀 ابدأ', '🚀 Start'),
+    'main_a_products': ('🛍️ المنتجات', '🛍️ Products'),
+    'main_a_support': ('⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'),
+    'main_a_wallet': ('👛 المحفظة', '👛 Wallet'),
+    'main_a_api': ('🔗 API', '🔗 API'),
+    'main_a_warranty': ('🛡 الضمان', '🛡 Warranty'),
+    'main_a_language': ('🌐 اللغة / Language', '🌐 Language'),
+    'main_a_currency': ('💱 العملة / Currency', '💱 Currency'),
+    'main_a_referrals': ('💎 الإحالات', '💎 Referrals'),
+    'main_a_chatgpt': ('🤖 التحدث مع ChatGPT', '🤖 Chat with ChatGPT'),
+    'main_a_orders': ('🧾 لوحة الطلبات', '🧾 My orders'),
+}
+SHOP_BUTTONS = {
+    'ui_shop_search': ('🔍 ابحث عن المنتجات', '🔍 Search products'),
+    'ui_shop_available': ('✅ المتوفر', '✅ Available'),
+    'shop_all_products': ('🛍️ جميع المنتجات', '🛍️ All products'),
+}
+
+
+def register_menu_labels():
+    for key, (ar, en) in MAIN_A_BUTTONS.items():
+        s.UI_ICON_LABELS.setdefault(key, ar + ' / ' + en)
+    for key, (ar, en) in SHOP_BUTTONS.items():
+        s.UI_ICON_LABELS.setdefault(key, ar + ' / ' + en)
+
+
+def _edit_row(key, label):
+    return [s.btn('✏️ ' + label, 'buttonlabel:' + key),
+            s.btn('🎨 الأيقونة', 'seticon:' + key)]
+
+
+def _shop_edit_keys():
+    import merchant_catalog as mc
+    register_menu_labels()
+    keys = ['ui_shop_search', 'ui_shop_available']
+    for category in list(mc.ai_catalog()) + list(mc.catalog()):
+        if category in ('ai_accounts', 'api_keys'):
+            default = mc.category_name(s.G.get('ADMIN_ID'), category)
+        else:
+            default = mc.category_name(s.G.get('ADMIN_ID'), category)
+        s.UI_ICON_LABELS.setdefault(category, default + ' / ' + default)
+        if category not in keys:
+            keys.append(category)
+    keys.append('shop_all_products')
+    return keys
+
+
+def _menu_edit_panel(api, cid, kind):
+    register_menu_labels()
+    if kind == 'mainA':
+        specs = [(key, s.ui_label(key, s.tr(cid, *labels))) for key, labels in MAIN_A_BUTTONS.items()]
+        title = '🧭 <b>القائمة الرئيسية A</b> — أزرار القائمة السفلية'
+    else:
+        import merchant_catalog as mc
+        specs = []
+        for key in _shop_edit_keys():
+            labels = SHOP_BUTTONS.get(key)
+            if labels:
+                default = s.tr(cid, *labels)
+            else:
+                default = mc.category_name(cid, key)
+            specs.append((key, s.ui_label(key, default)))
+        title = '🛍️ <b>صفحة المنتجات والأقسام</b> — البحث والتوفر والأقسام وجميع المنتجات'
+    rows = []
+    for key, label in specs:
+        rows.extend([_edit_row(key, label)])
+    rows.append([s.btn('↩️ رجوع لإدارة الأسماء والأيقونات', 'admin:buttonlabels')])
+    return s.send(api, cid, title, s.kb(rows))
+
 LABELS = {'ui_welcome': 'تعديل الرسالة الترحيبية', 'ui_welcome_ar': 'تعديل النص العربي',
           'ui_welcome_en': 'تعديل النص الإنجليزي', 'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
           'ui_welcome_remove': 'حذف صورة الترحيب', 'ui_welcome_preview': 'معاينة رسالة الترحيب'}
@@ -238,8 +309,74 @@ def install(namespace):
     old_action = namespace['action']
     old_receipt = namespace['handle_receipt']
     s.UI_ICON_LABELS.update(LABELS)
+    register_menu_labels()
+
+    old_menu = s.menu
+    def editable_reply_menu(cid=0):
+        markup = old_menu(cid)
+        rows = [list(row) for row in markup.get('keyboard', [])]
+        # Stable rows from storefront.menu + ChatGPT extension:
+        # start/products/support; wallet/API/warranty; language/currency;
+        # referrals; ChatGPT; and owner-only orders.
+        row_keys = [
+            ['main_a_start', 'main_a_products', 'main_a_support'],
+            ['main_a_wallet', 'main_a_api', 'main_a_warranty'],
+            ['main_a_language', 'main_a_currency'],
+            ['main_a_referrals'],
+            ['main_a_chatgpt'],
+        ]
+        menu_map = s.G.setdefault('MENU', {})
+        for ri, keys in enumerate(row_keys):
+            if ri >= len(rows):
+                continue
+            for ci, key in enumerate(keys):
+                if ci >= len(rows[ri]):
+                    continue
+                button = rows[ri][ci]
+                ar, en = MAIN_A_BUTTONS[key]
+                default = s.tr(cid, ar, en)
+                # Preserve legacy action lookup before replacing visible text.
+                action_value = menu_map.get(button.get('text', ''))
+                if action_value is not None:
+                    label = s.ui_label(key, default)
+                    menu_map[label] = action_value
+                    button['text'] = label
+                    icon = s.ui_icon(key)
+                    if icon:
+                        button['icon_custom_emoji_id'] = icon
+        # On owner menu the final row is the existing orders button.
+        if cid == s.G.get('ADMIN_ID') and rows and len(rows[-1]) == 1:
+            button = rows[-1][0]
+            old_text = button.get('text', '')
+            action_value = menu_map.get(old_text)
+            if action_value is not None:
+                label = s.ui_label('main_a_orders', s.tr(cid, *MAIN_A_BUTTONS['main_a_orders']))
+                menu_map[label] = action_value
+                button['text'] = label
+                icon = s.ui_icon('main_a_orders')
+                if icon:
+                    button['icon_custom_emoji_id'] = icon
+        markup['keyboard'] = rows
+        return markup
+    s.menu = editable_reply_menu
+
+    old_button_labels = s.admin_button_labels
+    def button_labels_with_sections(api, cid):
+        result = old_button_labels(api, cid)
+        if cid == s.G.get('ADMIN_ID'):
+            s.send(api, cid, '🧩 <b>إدارة القوائم الجديدة</b>\\nاختر مجموعة الأزرار التي تريد تعديل أسمائها أو أيقوناتها المتحركة.',
+                   s.kb([[s.btn('🧭 القائمة الرئيسية A', 'buttonmenu:mainA')],
+                         [s.btn('🛍️ صفحة المنتجات والأقسام', 'buttonmenu:shopA')]]))
+        return result
+    s.admin_button_labels = button_labels_with_sections
 
     def action(api, cid, value):
+        if value.startswith('buttonmenu:'):
+            if cid != s.G.get('ADMIN_ID'):
+                return
+            kind = value.split(':', 1)[1]
+            if kind in ('mainA', 'shopA'):
+                return _menu_edit_panel(api, cid, kind)
         if value == 'store:terms':
             return s.send(api, cid, s.tr(
                 cid,
