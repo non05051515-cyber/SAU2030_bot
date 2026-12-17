@@ -114,7 +114,7 @@ def send(a,c,t,k=None):
  return a.call('sendMessage',**d)
 def keyboard(c):
  en=lang(c)=='en';return {'keyboard':[[{'text':'🚀 Start' if en else '🚀 ابدأ'},{'text':'🛍 Products' if en else '🛍 المنتجات'},{'text':'💬 Support' if en else '💬 الدعم'}],[{'text':'👛 Wallet' if en else '👛 المحفظة'},{'text':'🔗 API'}],[{'text':'🛡 Warranty' if en else '🛡 الضمان'},{'text':'🌐 Language' if en else '🌐 اللغة'}]],'resize_keyboard':True,'is_persistent':True}
-def show_start(a,c):
+def storefront.start(a,c):
  storefront.start(a,c)
 def show_language(a,c):send(a,c,'🌐 <b>Choose your language | اختر لغتك</b>',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')]]})
 def pname(c,pid):return EN.get(pid,(PRODUCTS.get(pid,{}).get('name',pid),''))[0] if lang(c)=='en' else PRODUCTS.get(pid,{}).get('name',pid)
@@ -217,7 +217,7 @@ def action(a,c,x):
  if x.startswith('lang:'):
   set_lang(c,x.split(':',1)[1]);show_home(a,c)
  elif x in ('home','enter_store'):show_home(a,c)
- elif x=='start':show_start(a,c)
+ elif x=='start':storefront.start(a,c)
  elif x=='products':show_products(a,c)
  elif x=='language':show_language(a,c)
  elif x.startswith('product:'):show_product(a,c,x.split(':',1)[1])
@@ -336,7 +336,7 @@ def main():
       if data in ('ads:stop','ads:resume'):
        action(a,c,data);continue
       if data=='required_group:verify':
-       if required_group.verify(a,c) and not channel_catalog.resume(a,c):show_start(a,c)
+       if required_group.verify(a,c) and not channel_catalog.resume(a,c):storefront.start(a,c)
       elif c==ADMIN_ID or required_group.approved(c):
        if data in ('home','enter_store'):
         storefront.home(a,c);continue
@@ -381,7 +381,7 @@ def main():
      if channel_catalog.resume(a,c):continue
      parts=txt.split(maxsplit=1)
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
-     show_start(a,c);continue
+     storefront.start(a,c);continue
     if 'handle_private_message' in globals() and handle_private_message(a,m):continue
     if pandora_stock_notifications.import_message(a,m):continue
     if customer_inbox.handle(a,m):continue
@@ -394,7 +394,7 @@ def main():
     if txt.startswith('/start'):
      parts=txt.split(maxsplit=1)
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
-     show_start(a,c)
+     storefront.start(a,c)
     elif txt=='/pandoraicons' and c==ADMIN_ID:pandora_stock_notifications.begin_import(a,c)
     elif command in ('/shop','/products'):action(a,c,'merchant:shop')
     elif command=='/wallet':action(a,c,'wallet')
