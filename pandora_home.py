@@ -9,9 +9,7 @@ import secrets
 
 HOME_BUTTONS = (
     ("home_website", "🌐 زيارة الموقع", "🌐 Visit website"),
-    ("home_ai_accounts", "🤖 حسابات AI", "🤖 AI Accounts"),
-    ("home_api_keys", "🔑 مفاتيح API", "🔑 API Keys"),
-    ("home_shop", "🛍 المتجر", "🛍 Shop"),
+    ("home_shop", "🛍️ المنتجات / Shop", "🛍️ Shop / Products"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
     ("home_profile", "👤 حسابي", "👤 Profile"),
@@ -64,8 +62,6 @@ def install(storefront):
         )
         rows = [
             [home_button(storefront, cid, "home_website", "website", style="primary")],
-            [home_button(storefront, cid, "home_ai_accounts", "merchant:section:ai_accounts"),
-             home_button(storefront, cid, "home_api_keys", "merchant:section:api_keys")],
             [home_button(storefront, cid, "home_shop", "merchant:shop"),
              home_button(storefront, cid, "home_wallet", "wallet")],
             [home_button(storefront, cid, "home_orders", "myorders"),
