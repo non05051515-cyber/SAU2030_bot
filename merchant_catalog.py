@@ -257,39 +257,60 @@ def shop_shortcut_visible():
         return True
 
 
+def all_visible_product_ids():
+    groups = catalog()
+    ids = [pid for category, products in groups.items()
+           if shop_section_visible(category) for pid in products]
+    ai_groups = ai_catalog()
+    ids.extend(pid for category, products in ai_groups.items()
+               if shop_section_visible(category) for pid in products)
+    return list(dict.fromkeys(ids))
+
+
+def stock_total(ids):
+    return sum(stock(pid) for pid in ids if s.can_order(pid))
+
+
 def shop(api, cid):
     groups = catalog()
+    ai_groups = ai_catalog()
+    rows = [
+        [s.btn(s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products"),
+               "merchant:search")],
+        [s.btn(s.tr(cid, "✅ المتوفر", "✅ Available"),
+               "merchant:available")],
+    ]
+    ai_buttons = []
+    for category, ids in ai_groups.items():
+        if not shop_section_visible(category):
+            continue
+        count = stock_total(ids)
+        label = s.ui_label(category, category_name(cid, category))
+        ai_buttons.append(s.btn(f"{label} ({count})",
+                                "merchant:section:" + category,
+                                s.ui_icon(category), style="primary"))
+    if ai_buttons:
+        rows.extend([ai_buttons[index:index + 2] for index in range(0, len(ai_buttons), 2)])
+
     buttons = []
     for category, ids in groups.items():
         if not shop_section_visible(category):
             continue
-        buttons.append(s.btn(category_name(cid, category), "merchant:section:" + category,
-                             s.product_button_icon(category, cid) or s.ui_icon(category)))
-    ai_buttons = [
-        s.btn(s.ui_label(category, category_name(cid, category)),
-              "merchant:section:" + category, s.ui_icon(category), style="primary")
-        for category in AI_SECTIONS if shop_section_visible(category)
-    ]
-    rows = [ai_buttons] if ai_buttons else []
+        count = stock_total(ids)
+        label = category_name(cid, category)
+        buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
+                             s.product_button_icon(category, cid) or s.ui_icon(category),
+                             style="primary"))
+    rows.extend([buttons[index:index + 2] for index in range(0, len(buttons), 2)])
+
+    total = stock_total(all_visible_product_ids())
     if shop_shortcut_visible():
-        label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
-        rows.append([s.btn(label, "merchant:section:all_products", s.ui_icon("shop_all_products"), style="primary")])
-    rows += [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
-    rows += [
-        [s.btn(s.tr(cid, "🔥 الأكثر مبيعًا", "🔥 Best sellers"), "merchant:bestsellers"),
-         s.btn(s.tr(cid, "❓ الأسئلة الشائعة", "❓ FAQ"), "merchant:faq")],
-        [s.btn(s.tr(cid, "💳 المحفظة", "💳 Wallet"), "wallet", style="primary"),
-         s.btn(s.tr(cid, "🧾 طلباتي", "🧾 My orders"), "myorders")],
-        [s.btn(s.tr(cid, "➕ شحن الرصيد", "➕ Top up"), "wallet:topup", style="success"),
-         s.btn(s.tr(cid, "💬 الدعم", "💬 Support"), "support")],
-        [s.btn("العربية / English", "settings:lang")],
-    ]
-    if cid == s.G["ADMIN_ID"]:
-        rows.append([s.btn("⚙️ لوحة المالك", "admin", style="primary"),
-                     s.btn("📦 إدارة المخزون", "localstockmenu", style="primary")])
-        rows.append([s.btn("إعداد قناة الإعلانات", "merchant:channel", style="primary"),
-                     s.btn("تعديل روابط الترحيب", "merchant:links", style="primary")])
-        rows.append([s.btn("إنشاء وصف مقترح", "merchant:describe", style="primary")])
+        label = s.ui_label("shop_all_products",
+                           s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products"))
+        rows.append([s.btn(f"{label} ({total})", "merchant:section:all_products",
+                           s.ui_icon("shop_all_products"))])
+    rows.append([s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), "home", style="primary")])
+
     balance = s.wallet_balance(cid).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     text = render_shop_intro(cid, balance)
     links = []
@@ -443,13 +464,10 @@ def description_preview(api, cid, pid):
 
 
 def section(api, cid, category, page=0):
-    if category == "all_products":
-        groups = catalog()
-        candidates = [pid for key, ids in groups.items() if shop_section_visible(key) for pid in ids]
-        ai_groups = ai_catalog()
-        candidates += [pid for key, ids in ai_groups.items()
-                       if shop_section_visible(key) for pid in ids]
-        candidates = list(dict.fromkeys(candidates))
+    if category in ("all_products", "available"):
+        candidates = all_visible_product_ids()
+        if category == "available":
+            candidates = [pid for pid in candidates if stock(pid) > 0 and s.can_order(pid)]
     elif category in AI_SECTIONS:
         candidates = ai_catalog()[category]
     else:
@@ -476,7 +494,7 @@ def section(api, cid, category, page=0):
     rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
                  s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
-    title = s.tr(cid, "🛍️ المنتجات", "🛍️ Products") if category == "all_products" else category_name(cid, category)
+    title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_products" else category_name(cid, category))
     return s.send(api, cid, "<b>" + s.esc(title) + "</b>\n\n" + message, s.kb(rows))
 
 
@@ -618,6 +636,15 @@ def install(namespace):
 
     def action(api, cid, value):
         admin = cid == s.G["ADMIN_ID"]
+        if value == "merchant:search":
+            with s.db() as db:
+                db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,?,?)",
+                           (cid, "merchant_product_search", ""))
+            return s.send(api, cid,
+                s.tr(cid, "أرسل اسم المنتج الذي تبحث عنه.", "Send the product name you are looking for."),
+                s.kb([[s.btn(s.tr(cid, "❌ إلغاء", "❌ Cancel"), "merchant:shop")]]))
+        if value == "merchant:available":
+            return section(api, cid, "available")
         if value == "merchant:shopsettings":
             if not admin:
                 return
@@ -713,8 +740,43 @@ def install(namespace):
             return channel_settings(api, cid)
         return original_action(api, cid, value)
 
+    def product_search_input(api, message):
+        cid = message.get("chat", {}).get("id")
+        if cid is None:
+            return False
+        with s.db() as db:
+            row = db.execute("SELECT 1 FROM admin_state WHERE cid=? AND action='merchant_product_search'",
+                             (cid,)).fetchone()
+        if not row:
+            return False
+        query = (message.get("text") or "").strip()
+        with s.db() as db:
+            db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
+        if query.startswith("/") or query in ("", "❌ إلغاء", "❌ Cancel"):
+            return shop(api, cid)
+        matches = []
+        for pid in all_visible_product_ids():
+            name = s.name(pid, cid)
+            if query.casefold() in (name + " " + pid).casefold():
+                matches.append(pid)
+        rows = []
+        for pid in matches[:PAGE_SIZE]:
+            quantity = stock(pid)
+            label = f"{s.name(pid, cid)} · {unit_price(pid, cid)} · {s.tr(cid, f'المخزون: {quantity}', f'Stock: {quantity}')}"
+            rows.append([s.btn(label, "item:" + pid, s.product_button_icon(pid, cid),
+                               style=product_style(pid))])
+        if not rows:
+            rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+            return s.send(api, cid,
+                s.tr(cid, "لم أجد منتجًا بهذا الاسم. جرّب كلمة أخرى.", "No matching products. Try another search term."),
+                s.kb(rows))
+        rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+        return s.send(api, cid,
+            s.tr(cid, f"🔍 نتائج البحث عن: <b>{s.esc(query)}</b>", f"🔍 Search results for: <b>{s.esc(query)}</b>"),
+            s.kb(rows))
+
     def message_input(api, message):
-        return shop_settings_input(api, message) or owner_input(api, message) or channel_input(api, message) or original_input(api, message)
+        return product_search_input(api, message) or shop_settings_input(api, message) or owner_input(api, message) or channel_input(api, message) or original_input(api, message)
 
     if not getattr(s, '_pandora_home_override', False):
         s.home = shop
