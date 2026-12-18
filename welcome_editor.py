@@ -181,9 +181,7 @@ def show(api, cid):
     balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
-    website = 'https://soqid.app'
     rows = [
-        [home_web_app_button(cid, 'ui_open_store', '🛍️ فتح المتجر', '🛍️ Open Store', website)],
         [home_button(cid, 'ui_products', '🛍️ المنتجات', '🛍️ Products', 'merchant:shop', style='primary'),
          home_button(cid, 'ui_main_wallet', '💳 المحفظة', '💳 Wallet', 'wallet')],
         [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
