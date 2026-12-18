@@ -17,6 +17,7 @@ LABELS = {
 }
 
 MAIN_A_BUTTONS = {
+    'ui_main_guide': ('🎬 شرح استخدام الموقع', '🎬 How to use the website'),
     'ui_open_store': ('🛍️ زيارة الموقع', '🛍️ Visit website'),
     'ui_start': ('🚀 ابدأ', '🚀 Start'),
     'ui_products': ('🛍️ المنتجات', '🛍️ Products'),
@@ -32,7 +33,6 @@ MAIN_A_BUTTONS = {
     'ui_main_support': ('🆘 الدعم', '🆘 Support'),
     'ui_main_settings': ('⚙️ الإعدادات', '⚙️ Settings'),
     'ui_main_terms': ('🛡️ شروط الاستخدام', '🛡️ Terms of Use'),
-    'ui_main_guide': ('🎬 شرح استخدام الموقع', '🎬 How to use the website'),
     'ui_main_owner': ('⚙️ لوحة المالك', '⚙️ Owner Panel'),
     'ui_chatgpt': ('🤖 التحدث مع ChatGPT', '🤖 Chat with ChatGPT'),
     'ui_admin': ('🧾 لوحة الطلبات', '🧾 My orders'),
