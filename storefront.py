@@ -10055,8 +10055,8 @@ def start(api,cid):
  return _orig_start(api,cid)
 def wallet(api,cid):
  if _pm.stars_only():
-  rows=_external_rows()+[[btn('🏠 الرئيسية | Home','home')]]
-  send(api,cid,'👛 <b>المحفظة | Wallet</b>\n⭐ داخل تيليجرام الدفع بالنجوم فقط، وشحن المحفظة بطرق أخرى يتم من الموقع خارج تيليجرام.\nInside Telegram: Stars only. Top up by other methods on the website.',kb(rows));return
+  rows=_pm.wallet_payment_buttons()+[[btn('🏠 الرئيسية | Home','home')]]
+  send(api,cid,'👛 <b>المحفظة | Wallet</b>\nاختر «طرق دفع أخرى» لفتح صفحة الشحن واختيار نجوم تيليجرام أو وسيلة الدفع المناسبة.\nChoose “Other payment methods” to open the top-up page and select Telegram Stars or another available payment method.',kb(rows));return
  return _orig_wallet(api,cid)
 def payments(api,cid,pid):
  if not _pm.stars_only(): return _orig_payments(api,cid,pid)
