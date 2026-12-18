@@ -148,13 +148,14 @@ def install(namespace):
                 f'سجل الاختيارات: <b>{activity_count}</b>')
         sg['send'](api, cid, text, sg['kb']([
             [sg['btn']('🔔 الطلبات الجديدة / التسليم', 'admin:orders', style='primary')],
+            [sg['btn']('📝 إضافة / تعديل وصف المنتج', 'admin:editdesc', style='primary')],
+            [sg['btn']('👋 تعديل رسالة الترحيب وصورتها', 'admin:welcome', sg['ui_icon']('ui_welcome'))],
             [sg['btn']('👥 مستخدمو البوت', 'admin:users', style='success')],
             [sg['btn']('➕ إضافة رصيد لمحفظة عميل', 'admin:wallet_credit', style='success')],
             [sg['btn']('👀 نشاط العملاء', 'admin:activity')],
             [sg['btn']('👁 عرض/إخفاء المنتجات', 'admin:visibility', style='primary')],
             [sg['btn']('🖼️ صورة المنتج', 'admin:photos')],
             [sg['btn']('✏️ تعديل اسم المنتج', 'admin:editname')],
-            [sg['btn']('➕ إضافة / تعديل وصف المنتج', 'admin:editdesc', style='primary')],
             [sg['btn']('➕ إضافة منتج', 'admin:addproduct', style='success'), sg['btn']('📦 منتجاتي', 'admin:myproducts', style='primary')],
             [sg['btn']('➕ إضافة منتج داخل قسم', 'admin:addtocategory', style='success')],
             [sg['btn']('📦 تعديل توفر المنتج', 'admin:stock', style='primary')],
@@ -175,7 +176,6 @@ def install(namespace):
             [sg['btn']('➕ إضافة أيقونة', 'admin:icons', style='success')],
             [sg['btn']('⚙️ إدارة أزرار المتجر', 'admin:buttonlabels')],
             [sg['btn'](sg['ui_label']('ui_category_description', 'تعديل وصف القسم'), 'admin:categorydesc', sg['ui_icon']('ui_category_description'))],
-            [sg['btn']('🖼️ إضافة صورة / تعديل رسالة الترحيب', 'admin:welcome', sg['ui_icon']('ui_welcome'))],
             [sg['btn']('🏠 الرئيسية', 'home')],
         ]))
 
