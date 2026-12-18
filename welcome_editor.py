@@ -498,8 +498,9 @@ def install(namespace):
     def receipt(api, message):
         return receive(api, message) or old_receipt(api, message)
 
+    # Keep one canonical home screen. The old wholesale landing page is only the Products destination.
     s.start = show
-    s.home = wholesale_home
+    s.home = show
     s.products = wholesale_home
-    namespace.update(show_start=show, show_home=wholesale_home, show_products=wholesale_home,
+    namespace.update(show_start=show, show_home=show, show_products=wholesale_home,
                      action=action, handle_action=action, handle_receipt=receipt)
