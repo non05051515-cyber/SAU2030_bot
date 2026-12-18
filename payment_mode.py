@@ -29,7 +29,7 @@ def second_bot_url(env=None): return 'https://t.me/'+second_bot_username(env)
 def external_payment_buttons(env=None):
  return [[{'text':'🌐 الدفع بطرق أخرى | Other payment methods','url':website_url(env)}],[{'text':'🤖 بوت طرق الدفع الأخرى @'+second_bot_username(env),'url':second_bot_url(env)}]]
 def wallet_payment_buttons(env=None):
- return [[{'text':'💳 طرق دفع أخرى | Other payment methods','url':website_url(env)+'/topup','style':'success'}]]
+ return [[{'text':'⭐ الدفع بنجوم تيليجرام | Pay with Telegram Stars','callback_data':'walletstars','style':'success'}], [{'text':'💳 طرق دفع أخرى | Other payment methods','url':website_url(env)+'/topup','style':'success'}]]
 def blocked_callback(data,env=None): return stars_only(env) and str(data or '').startswith(BLOCKED_CALLBACK_PREFIXES)
 def coming_soon_enabled(env=None):
  env=os.environ if env is None else env
