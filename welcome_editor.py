@@ -182,6 +182,7 @@ def show(api, cid):
     text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
     rows = [
+        [home_web_app_button(cid, 'ui_open_store', '🌐 فتح الموقع', '🌐 Open Mini App', 'https://soqid-store.vercel.app')],
         [home_button(cid, 'ui_products', '🛍️ المنتجات', '🛍️ Products', 'merchant:shop', style='primary'),
          home_button(cid, 'ui_main_wallet', '💳 المحفظة', '💳 Wallet', 'wallet')],
         [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
