@@ -77,7 +77,7 @@ def home_button(cid, key, ar, en, action, style=None):
 def home_web_app_button(cid, key, ar, en, url):
     default = s.tr(cid, ar, en)
     s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
-    button = {'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'primary'}
+    button = {'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'success'}
     icon = s.ui_icon(key)
     if icon:
         button['icon_custom_emoji_id'] = icon
