@@ -271,46 +271,58 @@ def stock_total(ids):
     return sum(stock(pid) for pid in ids if s.can_order(pid))
 
 
-MINI_PAGE_SIZE = 10
+def display_groups():
+    visible = {key for key in (*CATEGORY_NAMES, *AI_SECTIONS) if shop_section_visible(key)}
+    groups = {key: [] for key in (*CATEGORY_NAMES, *AI_SECTIONS, "direct")}
+    for i, (name, _) in enumerate(MINI_PRODUCTS):
+        title = name.casefold()
+        choices = ()
+        if re.search(r"\bapi\b", title):
+            choices = ("api_keys", "claude") if "claude" in title else ("api_keys",)
+        elif "chatgpt" in title:
+            choices = ("chatgpt", "ai_accounts")
+        elif "capcut" in title:
+            choices = ("capcut",)
+        elif "canva" in title:
+            choices = ("canva",)
+        elif title.startswith(("gemini ", "grok ", "manus ", "gamma ", "granola ",
+                               "bolt.new ", "replit ", "pangram ")):
+            choices = ("ai_accounts",)
+        category = next((key for key in choices if key in visible), "direct")
+        groups[category].append(i)
+    return groups
 
 
-def mini_products(api, cid, value):
-    kind, _, raw = value.partition(":")
-    if not raw.isascii() or not raw.isdecimal() or len(raw) > 5:
+def display_row(i, category="direct", page=0):
+    return [s.btn(MINI_PRODUCTS[i][0], f"miniinfo:{i}:{category}:{page}")]
+
+
+def display_details(api, cid, value):
+    parts = value.split(":")
+    raw = parts[1]
+    if not re.fullmatch(r"[0-9]{1,4}", raw) or int(raw) >= len(MINI_PRODUCTS):
         return shop(api, cid)
-    index = int(raw)
-    if kind == "miniinfo" and index < len(MINI_PRODUCTS):
-        name, description = MINI_PRODUCTS[index]
-        text = "<b>" + s.esc(name) + "</b>"
-        if description:
-            text += "\n\n" + s.esc(description)
-        rows = [[s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"),
-                       f"minilist:{index // MINI_PAGE_SIZE}")]]
-        return s.send(api, cid, text, s.kb(rows))
-    start = index * MINI_PAGE_SIZE
-    if kind != "minilist" or start >= len(MINI_PRODUCTS):
-        return shop(api, cid)
-    rows = [[s.btn(name, f"miniinfo:{i}")]
-            for i, (name, _) in enumerate(MINI_PRODUCTS[start:start + MINI_PAGE_SIZE], start)]
-    nav = []
-    if index:
-        nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"minilist:{index - 1}"))
-    if start + MINI_PAGE_SIZE < len(MINI_PRODUCTS):
-        nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"minilist:{index + 1}"))
-    if nav:
-        rows.append(nav)
-    rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
-    return s.send(api, cid, s.tr(cid, "منتجات الميني أب", "Mini App products"), s.kb(rows))
+    name, description = MINI_PRODUCTS[int(raw)]
+    text = "<b>" + s.esc(name) + "</b>"
+    if description:
+        text += "\n\n" + s.esc(description)
+    back = "merchant:shop"
+    if len(parts) == 4 and re.fullmatch(r"[0-9]{1,4}", parts[3]):
+        category, page = parts[2:]
+        if category in (*CATEGORY_NAMES, *AI_SECTIONS, "all_products"):
+            back = f"merchant:section:{category}:{page}"
+        elif category == "direct":
+            back = "shopmore:" + page
+    return s.send(api, cid, text, s.kb([[s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), back)]]))
 
 
-def shop(api, cid):
+def shop(api, cid, page=0):
     groups = catalog()
     ai_groups = ai_catalog()
     s.UI_ICON_LABELS.setdefault("ui_shop_search", "🔍 ابحث عن المنتجات / Search products")
     s.UI_ICON_LABELS.setdefault("ui_shop_available", "✅ المتوفر / Available")
     s.UI_ICON_LABELS.setdefault("shop_all_products", "🛍️ جميع المنتجات / All products")
     rows = [
-        [s.btn(s.tr(cid, "منتجات الميني أب", "Mini App products"), "minilist:0", style="primary")],
         [s.btn(s.ui_label("ui_shop_search", s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products")),
                "merchant:search", s.ui_icon("ui_shop_search"))],
         [s.btn(s.ui_label("ui_shop_available", s.tr(cid, "✅ المتوفر", "✅ Available")),
@@ -342,6 +354,18 @@ def shop(api, cid):
                              s.product_button_icon(category, cid) or s.ui_icon(category),
                              style="primary"))
     rows.extend([buttons[index:index + 2] for index in range(0, len(buttons), 2)])
+
+    direct = display_groups()["direct"]
+    page = min(max(page, 0), max(0, (len(direct) - 1) // PAGE_SIZE))
+    rows.extend(display_row(i, "direct", page)
+                for i in direct[page * PAGE_SIZE:(page + 1) * PAGE_SIZE])
+    nav = []
+    if page:
+        nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"shopmore:{page - 1}"))
+    if (page + 1) * PAGE_SIZE < len(direct):
+        nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"shopmore:{page + 1}"))
+    if nav:
+        rows.append(nav)
 
     total = stock_total(all_visible_product_ids())
     if shop_shortcut_visible():
@@ -515,9 +539,16 @@ def section(api, cid, category, page=0):
         if category not in groups:
             return shop(api, cid)
         candidates = groups[category]
+    if category == "all_products":
+        candidates.extend(range(len(MINI_PRODUCTS)))
+    elif category != "available":
+        candidates.extend(display_groups()[category])
     page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
     rows = []
     for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
+        if isinstance(pid, int):
+            rows.append(display_row(pid, category, page))
+            continue
         quantity = stock(pid)
         title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
         quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
@@ -676,8 +707,12 @@ def install(namespace):
 
     def action(api, cid, value):
         admin = cid == s.G["ADMIN_ID"]
-        if value.startswith(("minilist:", "miniinfo:")):
-            return mini_products(api, cid, value)
+        if value.startswith("miniinfo:"):
+            return display_details(api, cid, value)
+        if value.startswith("minilist:"):
+            return shop(api, cid)
+        if re.fullmatch(r"shopmore:[0-9]{1,4}", value):
+            return shop(api, cid, int(value.split(":")[1]))
         if value == "merchant:search":
             with s.db() as db:
                 db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,?,?)",
@@ -807,6 +842,8 @@ def install(namespace):
             label = f"{s.name(pid, cid)} · {unit_price(pid, cid)} · {s.tr(cid, f'المخزون: {quantity}', f'Stock: {quantity}')}"
             rows.append([s.btn(label, "item:" + pid, s.product_button_icon(pid, cid),
                                style=product_style(pid))])
+        rows.extend(display_row(i) for i, (name, _) in enumerate(MINI_PRODUCTS)
+                    if query.casefold() in name.casefold())
         if not rows:
             rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
             return s.send(api, cid,
