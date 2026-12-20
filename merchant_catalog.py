@@ -293,8 +293,49 @@ def display_groups():
     return groups
 
 
+# Match by brand, never by catalogue position or section (API mixes brands).
+BRAND_RULES = (
+    ("claude", "claude.ai", "robot"), ("chatgpt", "chatgpt.com", "robot"),
+    ("gemini", "gemini.google.com", "robot"), ("grok", "grok.com", "robot"),
+    ("capcut", "capcut.com", "video"), ("canva", "canva.com", "palette"),
+    ("youtube", "youtube.com", "video"), ("adobe", "adobe.com", "palette"),
+    ("codex", "openai.com", "keyboard"), ("kimi", "kimi.com", "robot"),
+    ("autodesk", "autodesk.com", "edit"), ("bolt.new", "bolt.new", "keyboard"),
+    ("coursera", "coursera.org", "document"), ("edx", "edx.org", "document"),
+    ("elevenlabs", "elevenlabs.io", "announce"), ("framer", "framer.com", "edit"),
+    ("gamma", "gamma.app", "document"), ("esim", "", "language"),
+    ("granola", "granola.ai", "document"), ("hama vpn", "", "shield"),
+    ("hotmail", "outlook.live.com", "mail"), ("hotspot shield", "hotspotshield.com", "shield"),
+    ("ilovepdf", "ilovepdf.com", "document"), ("intercom", "intercom.com", "support"),
+    ("jetbrains", "jetbrains.com", "keyboard"), ("joinsecret", "joinsecret.com", "coupon"),
+    ("manus", "manus.im", "robot"), ("microsoft office", "office.com", "document"),
+    ("mobbin", "mobbin.com", "palette"), ("nordvpn", "nordvpn.com", "shield"),
+    ("notion", "notion.so", "document"), ("osn+", "osnplus.com", "video"),
+    ("pandavpn", "pandavpnpro.com", "shield"), ("pangram", "pangram.com", "search"),
+    ("prime video", "primevideo.com", "video"), ("railway", "railway.com", "settings"),
+    ("replit", "replit.com", "keyboard"), ("scribd", "scribd.com", "document"),
+    ("shahid", "shahid.mbc.net", "video"), ("spotify", "spotify.com", "announce"),
+    ("surfshark", "surfshark.com", "shield"), ("warp build", "warpbuild.com", "settings"),
+    ("zoom", "zoom.us", "video"), ("runway", "runwayml.com", "video"),
+)
+
+
+def brand_icon(title):
+    import animated_button_icons
+    name = title.casefold()
+    if "openai" in name and "codex" not in name:
+        name = "chatgpt"
+    for brand, domain, kind in BRAND_RULES:
+        if brand in name:
+            key = brand.replace(" ", "_")
+            return (s.ui_icon(key) or s.G.get("PRODUCTS", {}).get(key, {}).get("custom_emoji_id")
+                    or animated_button_icons.CANDIDATES[kind][0])
+    return None
+
+
 def display_row(i, category="direct", page=0):
-    return [s.btn(MINI_PRODUCTS[i][0], f"miniinfo:{i}:{category}:{page}")]
+    name = MINI_PRODUCTS[i][0]
+    return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(name))]
 
 
 def display_details(api, cid, value):
@@ -552,7 +593,7 @@ def section(api, cid, category, page=0):
         quantity = stock(pid)
         title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
         quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
-        item_icon = s.product_button_icon(pid, cid) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
+        item_icon = s.product_button_icon(pid, cid) or brand_icon(title) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
         rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
                            item_icon, style=product_style(pid))])
     if page or (page + 1) * PAGE_SIZE < len(candidates):
@@ -840,7 +881,7 @@ def install(namespace):
         for pid in matches[:PAGE_SIZE]:
             quantity = stock(pid)
             label = f"{s.name(pid, cid)} · {unit_price(pid, cid)} · {s.tr(cid, f'المخزون: {quantity}', f'Stock: {quantity}')}"
-            rows.append([s.btn(label, "item:" + pid, s.product_button_icon(pid, cid),
+            rows.append([s.btn(label, "item:" + pid, s.product_button_icon(pid, cid) or brand_icon(s.name(pid, cid)),
                                style=product_style(pid))])
         rows.extend(display_row(i) for i, (name, _) in enumerate(MINI_PRODUCTS)
                     if query.casefold() in name.casefold())
