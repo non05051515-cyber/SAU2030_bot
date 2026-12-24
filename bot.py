@@ -123,7 +123,7 @@ def send(a,c,t,k=None):
  if k:d['reply_markup']=k
  return a.call('sendMessage',**d)
 def keyboard(c):
- en=lang(c)=='en';return {'keyboard':[[{'text':'🚀 Start' if en else '🚀 ابدأ'},{'text':'🛍 Products' if en else '🛍 المنتجات'},{'text':'💬 Support' if en else '💬 الدعم'}],[{'text':'👛 Wallet' if en else '👛 المحفظة'},{'text':'🔗 API'}],[{'text':'🛡 Warranty' if en else '🛡 الضمان'},{'text':'🌐 Language' if en else '🌐 اللغة'}]],'resize_keyboard':True,'is_persistent':True}
+ en=lang(c)=='en';return {'keyboard':[[{'text':'🛍 Store' if en else '🛍 المتجر'},{'text':'🧾 My Orders' if en else '🧾 طلباتي'}],[{'text':'👛 Wallet' if en else '👛 المحفظة'},{'text':'📜 Transactions' if en else '📜 المعاملات'}],[{'text':'🛡 Warranty' if en else '🛡 الضمان'},{'text':'🌐 Language' if en else '🌐 اللغة'}]],'resize_keyboard':True,'is_persistent':True}
 def show_start(a,c):
  storefront.start(a,c)
 def show_language(a,c):send(a,c,'🌐 <b>Choose your language | اختر لغتك</b>',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')]]})
@@ -243,7 +243,7 @@ def action(a,c,x):
  elif x=='wallet':send(a,c,tr(c,'👛 المحفظة غير مفعّلة حاليًا.','👛 Wallet is currently unavailable.'),keyboard(c))
  elif x=='api':send(a,c,tr(c,'🔗 سيتم إضافة إعدادات API لاحقاً.','🔗 API settings will be added later.'),keyboard(c))
  elif x=='warranty':send(a,c,tr(c,'🛡 سيتم إضافة سياسة الضمان هنا.','🛡 Warranty policy will be added here.'),keyboard(c))
-MENU={'💎 الإحالات':'referrals','💎 Referrals':'referrals','🚀 ابدأ':'start','🚀 Start':'start','🛍 المنتجات':'products','🛍 Products':'products','💬 الدعم':'support','💬 Support':'support','👛 المحفظة':'wallet','👛 Wallet':'wallet','🔗 API':'api','🛡 الضمان':'warranty','🛡 Warranty':'warranty','🌐 اللغة':'language','🌐 Language':'language'}
+MENU={'🛍 المتجر':'merchant:shop','🛍 Store':'merchant:shop','🧾 طلباتي':'myorders','🧾 My Orders':'myorders','📜 المعاملات':'wallet','📜 Transactions':'wallet','🔑 مفاتيح API':'api','🔑 API Keys':'api','💎 الإحالات':'referrals','💎 Referrals':'referrals','🚀 ابدأ':'start','🚀 Start':'start','🛍 المنتجات':'products','🛍 Products':'products','💬 الدعم':'support','💬 Support':'support','👛 المحفظة':'wallet','👛 Wallet':'wallet','🔗 API':'api','🛡 الضمان':'warranty','🛡 Warranty':'warranty','🌐 اللغة':'language','🌐 Language':'language'}
 def _run_embedded_capcut_sync():
  import pandora_catalog_sync
  pandora_catalog_sync.run()
