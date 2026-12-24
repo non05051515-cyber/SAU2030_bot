@@ -14,7 +14,6 @@ HOME_BUTTONS = (
     ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
     ("home_shop", "\U0001f6cd \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a", "Products"),
     ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI", "AI Keys"),
-    ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI", "AI Keys"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
     ("home_profile", "👤 حسابي", "👤 Profile"),
@@ -83,7 +82,7 @@ def install(storefront):
             [home_button(storefront, cid, "home_supplier", "support")],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
-            rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary"), storefront.btn("🎛️ تعديل الأزرار", "ownerbuttons:menu", style="primary")])
+            rows.append([home_button(storefront, cid, "home_owner", "admin"), home_button(storefront, cid, "home_ownerbuttons", "ownerbuttons"), home_button(storefront, cid, "home_welcome", "welcome:photo")])
         storefront.send(api, cid, text, storefront.kb(rows))
 
     def start(api, cid):
@@ -170,7 +169,13 @@ def _install_owner_button_editor(storefront):
         if kind == "shop":
             return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
                     for key, ar, en in SHOP_PAGE_BUTTONS]
-        if kind == "categories":
+        if kind == "navigation":
+        import button_layout as _bl
+        return [(k, v[0] if is_ar else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+    if kind == "sections":
+        import merchant_catalog as _mc
+        return [(f"section:{k}", _mc.MINI_SECTION_LABELS.get(k, (k, k))[0 if is_ar else 1]) for k in _mc.MINI_SECTION_ORDER]
+    if kind == "categories":
             for pid, product in storefront.G.get("PRODUCTS", {}).items():
                 if pid not in seen:
                     seen.add(pid)

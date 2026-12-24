@@ -1,21 +1,11 @@
-OK pandora_home.py label home_settings
-OK pandora_home.py label home_ownerbuttons
-OK pandora_home.py label home_welcome
-OK pandora_home.py label home_shop
-OK pandora_home.py home rows fix
-MISS pandora_home.py admin row fix
-MISS pandora_home.py title dict
-OK pandora_home.py menu groups
-MISS pandora_home.py button_items
-OK pandora_home.py detail hide
-done
-OK animated_button_icons.py strip fallback
-['    result = dict(button, text=clean_label(button["text"]) or button["text"], icon_custom_emoji_id=icon_id)', "            result['icon_custom_emoji_id'] = icon", '        return result']
-OK pandora_home.py ai keys key
-OK pandora_home.py ai keys row
-OK merchant_catalog.py aikeys fn
-MISS merchant_catalog.py aikeys callback
-done2
+MISS pandora_home.py title fix
+dedup ai keys
+OK pandora_home.py admin row
+OK pandora_home.py button_items
+MISS merchant_catalog.py callback merchant:folders
+MISS merchant_catalog.py callback merchant:aikeys
+merchant callbacks []
+section top False True
 ...F                                                                     [100%]
 =================================== FAILURES ===================================
 ______________________________ test_source_layout ______________________________
@@ -29,11 +19,9 @@ E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configure
 test_button_layout.py:36: AssertionError
 =========================== short test summary info ============================
 FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
-1 failed, 3 passed in 0.04s
+1 failed, 3 passed in 0.05s
 TESTS_FAIL
-Sorry: IndentationError: unexpected indent (pandora_home.py, line 245)COMPILE_FAIL
- INSPECT.txt              | 95 +++++++++++++++---------------------------------
- animated_button_icons.py |  2 +-
- merchant_catalog.py      | 17 +++++++++
- pandora_home.py          | 26 +++++++------
- 4 files changed, 61 insertions(+), 79 deletions(-)
+Sorry: IndentationError: expected an indented block after 'if' statement on line 172 (pandora_home.py, line 173)COMPILE_FAIL
+ INSPECT.txt     | 35 ++++++++++-------------------------
+ pandora_home.py | 11 ++++++++---
+ 2 files changed, 18 insertions(+), 28 deletions(-)
