@@ -437,6 +437,8 @@ handle_action = action
 broadcast_admin.install(globals())
 chatgpt_extension.install(globals())
 import pandora_home
+import button_layout
+button_layout.install(storefront)
 pandora_home.install(storefront)
 tick_auto_ads = broadcast_admin.tick_auto_ads
 tick_product_broadcast = broadcast_admin.tick_product_broadcast

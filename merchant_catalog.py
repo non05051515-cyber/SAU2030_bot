@@ -571,6 +571,19 @@ def description_preview(api, cid, pid):
               [s.btn("رجوع", "merchant:describe")]]))
 
 
+def folders(api, cid, mid=None):
+    s=storefront; lang=s.lang(cid); ar=lang=="ar"
+    rows=[]
+    for slug,(ar_name,en_name,icon) in SECTIONS.items():
+        if slug in ("all_products","available"): continue
+        count=len(section_products(slug,lang))
+        label=s.ui_label(f"section:{slug}", ar_name if ar else en_name)
+        rows.append([s.btn(f"{label} ({count})", f"merchant:section:{slug}:0", icon=s.ui_icon(f"section:{slug}") or icon, style="primary")])
+    rows.append([bl.nav_btn(s,cid,"nav_back","shop"), bl.nav_btn(s,cid,"nav_main","home")])
+    title="📁 الأقسام" if ar else "📁 Sections"
+    return s.show(api,cid,mid,title,rows)
+
+
 def section(api, cid, category, page=0):
     if category in ("all_products", "available"):
         candidates = all_visible_product_ids()
