@@ -193,7 +193,7 @@ def show(api, cid):
         [home_button(cid, 'ui_main_guide', '🎬 شرح استخدام الموقع', '🎬 How to use the website', 'store:guide')],
     ]
     if cid == s.G.get('ADMIN_ID'):
-        rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
+        rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])         rows.append([home_button(cid, 'ui_welcome_photo', '🖼️ تغيير صورة الترحيب', '🖼️ Change welcome image', 'welcome:photo', style='primary')])
     keyboard = s.kb(rows)
     title = 'SOQID AI · SAU2030 DIGITAL'
     photo = values.get('cover_photo')
@@ -210,7 +210,10 @@ def show(api, cid):
                 api.call('sendPhoto', chat_id=cid, photo=photo, caption=title)
             except Exception:
                 pass
-            sent = s.send(api, cid, text, keyboard)
+            try:
+                sent = s.card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, keyboard)
+            except Exception:
+                sent = s.send(api, cid, text, keyboard)
     else:
         sent = s.card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, keyboard)
     return sent
