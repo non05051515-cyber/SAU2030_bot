@@ -171,11 +171,12 @@ def _install_owner_button_editor(storefront):
                     for key, ar, en in SHOP_PAGE_BUTTONS]
         if kind == "navigation":
             import button_layout as _bl
-            return [(k, v[0] if True else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+            return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
         if kind == "sections":
             import merchant_catalog as _mc
-            return [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
-    if kind == "categories":
+            _mc=__import__("merchant_catalog"); _ks=list(_mc.MINI_SECTION_ORDER)+[k for k in ("api_keys","ai_accounts") if k not in _mc.MINI_SECTION_ORDER]
+            return [(f"section:{k}", storefront.ui_label(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k))) for k in _ks]
+        if kind == "categories":
             for pid, product in storefront.G.get("PRODUCTS", {}).items():
                 if pid not in seen:
                     seen.add(pid)
@@ -270,13 +271,13 @@ def _install_owner_button_editor(storefront):
             choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
         if kind == "navigation":
             import button_layout as _bl
-        choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+            return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
         elif kind == "sections":
             import merchant_catalog as _mc
         choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
         if kind == "navigation":
             import button_layout as _bl
-        choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+            return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
         elif kind == "sections":
             import merchant_catalog as _mc
         choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]

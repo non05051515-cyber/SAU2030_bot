@@ -1,100 +1,57 @@
-131 16 pid TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)""")
-132 1 
-133 4 def owner_only(cid):
-134 8 return cid == storefront.G.get("ADMIN_ID")
-135 1 
-136 4 if not getattr(storefront, "_owner_button_category_label_installed", False):
-137 8 original = storefront.category_label
-138 8 def editable_category_label(pid, cid=0):
-139 12 product = storefront.G.get("PRODUCTS", {}).get(pid)
-140 12 if product and pid != "youtube":
-141 16 prefs = storefront.prefs(cid)
-142 16 return storefront.text_override(pid, "category_name", prefs[0], product.get("name", pid))
-143 12 return original(pid, cid)
-144 8 storefront._owner_original_category_label = original
-145 8 storefront.category_label = editable_category_label
-146 8 storefront._owner_button_category_label_installed = True
-147 1 
-148 4 if not getattr(storefront, "_owner_button_category_visibility_installed", False):
-149 8 original_visibility = storefront.category_visible
-150 8 def editable_category_visibility(pid):
-151 12 ensure_tables()
-152 12 with storefront.db() as conn:
-153 16 hidden = conn.execute(
-154 20 "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
-155 20 (str(pid),)
-156 16 ).fetchone()
-157 12 if hidden and hidden[0]:
-158 16 return False
-159 12 return original_visibility(pid)
-160 8 storefront._owner_original_category_visible = original_visibility
-161 8 storefront.category_visible = editable_category_visibility
-162 8 storefront._owner_button_category_visibility_installed = True
-163 1 
-164 4 def button_items(kind, cid):
-165 8 items, seen = [], set()
-166 8 if kind == "home":
-167 12 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
-168 20 for key, ar, en in HOME_BUTTONS]
-169 8 if kind == "shop":
-170 12 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
-171 20 for key, ar, en in SHOP_PAGE_BUTTONS]
-172 8 if kind == "navigation":
-173 12 import button_layout as _bl
-174 12 return [(k, v[0] if True else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
-175 8 if kind == "sections":
-176 12 import merchant_catalog as _mc
-177 12 return [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER
-178 4 if kind == "categories":
-179 12 for pid, product in storefront.G.get("PRODUCTS", {}).items():
-180 16 if pid not in seen:
-181 20 seen.add(pid)
-182 20 items.append((str(pid), storefront.category_label(pid, cid) or product.get("name", pid)))
-183 12 with storefront.db() as conn:
-184 16 custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fetchall()
-185 12 for pid, label in custom:
-186 16 pid = str(pid)
-187 16 if pid not in seen:
-188 20 seen.add(pid)
-189 20 items.append((pid, storefront.category_label(pid, cid) or label))
-190 12 return items
-191 1 
-192 8 for pid in storefront.VARIANTS:
-193 12 pid = str(pid)
-194 12 if pid not in seen:
-195 16 seen.add(pid)
-196 16 items.append((pid, storefront.name(pid, cid)))
-197 8 with storefront.db() as conn:
-198 12 custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY rowid").fetch
-199 8 for pid, label in custom_products:
-200 12 pid = str(pid)
-201 12 if pid not in seen:
-202 16 seen.add(pid)
-203 16 items.append((pid, storefront.name(pid, cid) or label))
-204 8 for pid, product in storefront.G.get("PRODUCTS", {}).items():
-205 12 if pid in seen:
-206 16 continue
-207 12 try:
-208 16 children = storefront.products_in_category(pid)
-209 12 except Exception:
-210 16 children = [pid]
-211 12 if children == [pid]:
-212 16 seen.add(pid)
-213 16 items.append((str(pid), storefront.name(pid, cid) or product.get("name", pid)))
-214 8 return items
-215 1 
-216 4 def show_menu(api, cid):
-217 8 rows = [
-218 12 [storefront.btn("📦 المنتجات", "ownerbuttons:list:products:0")],
-219 12 [storefront.btn("📁 الأقسام", "ownerbuttons:list:categories:0")],
-220 12 [storefront.btn("🏠 أزرار الصفحة الرئيسية", "ownerbuttons:list:home:0")],
-Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 5, in <module>
-    start=next(i for i,l in enumerate(lines) if 'for pid, variant in VARIANTS' in l)
-StopIteration
+nav labels 174
+fixed categories indent 178
+nav labels 273
+nav labels 279
+sections items 177
+pandora parse FAIL unexpected indent (<unknown>, line 284)
+== bot.py
+440 import button_layout
+441 button_layout.install(storefront)
+== Dockerfile
+9 COPY otp_bridge.py category_codes.py test_category_codes.py catalog_language.py button_icons.py button_layout.py test_admin_icons.py test_button_names.py ./
+10 COPY animated_button_icons.py button_layout.py test_animated_button_icons.py ./
+== merchant_catalog.py
+7 import button_layout as bl
+216 def shop_section_visible(category):
+220 def shop_intro_template(cid, lang=None):
+252 def shop_shortcut_visible():
+256 "SELECT hidden FROM owner_button_hidden WHERE kind='shop' AND item_id='shop_all_products'"
+356 if category in (*CATEGORY_NAMES, *AI_SECTIONS, "all_products"):
+363 def shop(api, cid, page=0):
+364 return section(api, cid, "all_products", page)
+369 def shop_settings_menu(api, cid):
+379 def shop_sections_menu(api, cid):
+421 def shop_settings_input(api, message):
+509 def aikeys(api, cid):
+515 def folders(api, cid):
+535 if category in ("all_products", "available"):
+546 if category == "all_products":
+552 if category == "all_products":
+553 rows.append([bl.nav_btn(s, cid, "nav_folders", "merchant:folders")])
+562 item_icon = s.product_button_icon(pid, cid) or brand_icon(title) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
+574 title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_pro
+588 all_label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
+589 rows.append([s.btn(all_label, "merchant:section:all_products", s.ui_icon("shop_all_products"))])
+787 if value == "merchant:folders":
+789 if value == "merchant:aikeys":
+== animated_button_icons.py
+== pandora_home.py
+16 ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d API", "AI Keys"),
+30 ("shop_all_products", "🛍️ المنتجات", "🛍️ Products"),
+77 [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="primary")],
+173 import button_layout as _bl
+174 return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
+224 [storefront.btn("Navigation", "ownerbuttons:list:navigation:0", style="primary"), storefront.btn("Sections", "ownerbuttons:list:sections:0", style="primary")],
+273 import button_layout as _bl
+274 return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
+279 import button_layout as _bl
+280 return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
+299 def shop_hidden(item_id):
+catalog enum FAIL PermissionError [Errno 13] Permission denied: '/data'
 .....                                                                    [100%]
-5 passed in 0.04s
+5 passed in 0.15s
 TESTS_OK
-Sorry: IndentationError: unindent does not match any outer indentation level (pandora_home.py, line 192)COMPILE_FAIL
- INSPECT.txt | 67 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-------
- 1 file changed, 60 insertions(+), 7 deletions(-)
+Sorry: IndentationError: unexpected indent (pandora_home.py, line 284)COMPILE_FAIL
+ INSPECT.txt     | 150 ++++++++++++++++++++------------------------------------
+ pandora_home.py |  11 +++--
+ 2 files changed, 58 insertions(+), 103 deletions(-)
