@@ -118,6 +118,25 @@ def install(storefront):
     storefront.home = home
     storefront.start = start
     storefront.admin_panel = owner_panel
+    def wallet_screen(api, cid):
+        try:
+            bal = storefront.wallet_balance(cid)
+        except Exception:
+            bal = 0
+        total = None
+        try:
+            row = storefront.db.execute("SELECT COALESCE(SUM(amount),0) FROM wallet_topups WHERE cid=? AND status='approved'", (cid,)).fetchone()
+            total = row[0] if row else None
+        except Exception:
+            total = None
+        lines = [storefront.tr(cid, "محفظتي", "My wallet"), storefront.tr(cid, f"المعرف: {cid}", f"ID: {cid}"), storefront.tr(cid, f"الرصيد الحالي: {bal}", f"Current balance: {bal}")]
+        if total is not None:
+            lines.append(storefront.tr(cid, f"إجمالي ما شحنته: {total}", f"Total topped up: {total}"))
+        lines.append(storefront.tr(cid, "اختر طريقة الشحن:", "Choose a top-up method:"))
+        rows = [[home_button(storefront, cid, "wallet_stars", "wallet:topup", style="primary")], [home_button(storefront, cid, "wallet_other", None, url=storefront.miniapp_url(), style="primary")], [__import__("button_layout").nav_btn(storefront, cid, "nav_back", "home")]]
+        storefront.send(api, cid, chr(10).join(lines), storefront.kb(rows))
+    storefront.G["show_wallet"] = wallet_screen
+    storefront.wallet_screen = wallet_screen
     storefront.G["show_home"] = home
     storefront.G["show_start"] = start
     _install_owner_button_editor(storefront)
