@@ -169,7 +169,7 @@ def decorate(markup, icons):
         icon = button.get('icon_custom_emoji_id')
         if not icon and icons:
             icon = icons.get(icon_kind(button)) or icons.get('sparkles')
-        result = dict(button, text=button['text'] or 'اختيار')
+        result = dict(button, text=button['text'] if button['text'][:1] in '🤖▶🎨✂✳' else clean_label(button['text']) or 'اختيار')
         if icon:
             result['icon_custom_emoji_id'] = icon
         return result
