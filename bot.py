@@ -7,14 +7,14 @@ import telegram_payments
 from pathlib import Path
 BASE=Path(__file__).resolve().parent;CONFIG=json.loads((BASE/'catalog.json').read_text(encoding='utf-8'));ADMIN_ID=8386371522
 class _AdminId(int):
- extra_ids=set()
+ extra_ids=set(json.loads(Path('/data/admin_ids.json').read_text(encoding='utf-8'))) if Path('/data/admin_ids.json').exists() else set()
  def __eq__(self,other): return int.__eq__(self,other) or other in self.extra_ids
  __hash__=int.__hash__
 ADMIN_ID=_AdminId(ADMIN_ID)
 ADMIN_USERNAMES={'soqidai'}
 def register_admin(user):
  try:
-  if str((user or {}).get('username') or '').lower().lstrip('@') in ADMIN_USERNAMES: ADMIN_ID.extra_ids.add(int(user['id']))
+  if str((user or {}).get('username') or '').lower().lstrip('@') in ADMIN_USERNAMES: ADMIN_ID.extra_ids.add(int(user['id']));Path('/data/admin_ids.json').write_text(json.dumps(sorted(ADMIN_ID.extra_ids)),encoding='utf-8')
  except Exception: pass
 USERS_FILE=Path(os.getenv('STORE_USERS_PATH','/data/users.json'));LANG_FILE=Path(os.getenv('STORE_LANG_PATH',str(USERS_FILE.with_name('languages.json'))));PENDING_RECEIPTS={};PENDING_ADMIN_DELIVERY={};PAYMENT_REVIEWS={}
 ICONS={'chatgpt':'🤖','youtube':'▶️','canva':'🎨','gemini':'✨','capcut':'🎬','claude':'✳️','grok':'✖️','netflix':'📺','iptv':'📡'}
