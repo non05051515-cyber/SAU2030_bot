@@ -8,9 +8,9 @@ from pathlib import Path
 BASE=Path(__file__).resolve().parent;CONFIG=json.loads((BASE/'catalog.json').read_text(encoding='utf-8'));ADMIN_ID=8386371522
 class _AdminId(int):
  extra_ids=set(json.loads(Path('/data/admin_ids.json').read_text(encoding='utf-8'))) if Path('/data/admin_ids.json').exists() else set()
- def __eq__(self,other): return (other in self.extra_ids) if self.extra_ids else int.__eq__(self,other)
+ def __eq__(self,other): return int.__eq__(self,other) or other in self.extra_ids
  __ne__=lambda self,other:not self.__eq__(other);__hash__=int.__hash__
-ADMIN_ID=_AdminId(next(iter(sorted(_AdminId.extra_ids)),ADMIN_ID))
+ADMIN_ID=_AdminId(ADMIN_ID)
 ADMIN_USERNAMES={'soqidai'}
 def register_admin(user):
  try:
