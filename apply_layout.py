@@ -1,11 +1,8 @@
-import pathlib, ast, subprocess, sys, re, os
-m=pathlib.Path('merchant_catalog.py'); lines=m.read_text().splitlines(True); out=[]
-for l in lines:
-    if 'nav.append(s.btn(f"{page + 1}/{pages}"' in l and not any(x.strip()=='nav = []' for x in out[-6:]):
-        ind=l[:len(l)-len(l.lstrip())]; out.append(ind+'nav = []\n'); print('nav init')
-    out.append(l)
-mt=''.join(out); m.write_text(mt); ast.parse(mt); print('merchant ok')
-t=pathlib.Path('test_category_codes.py'); tt=t.read_text(); tt=tt.replace('merchant:section:chatgpt','merchant:folders'); t.write_text(tt); print('test updated')
+import pathlib, subprocess, sys, re, os
+t=pathlib.Path('test_category_codes.py'); lines=t.read_text().splitlines(True)
+for i,l in enumerate(lines):
+    if 'action(' in l and 'merchant:folders' in l: lines[i]=l.replace('merchant:folders','merchant:section:chatgpt'); print('action restored',i+1)
+t.write_text(''.join(lines))
 os.system('sudo mkdir -p /data && sudo chmod 777 /data')
 mods=[]
 for l in pathlib.Path('Dockerfile').read_text().splitlines():
