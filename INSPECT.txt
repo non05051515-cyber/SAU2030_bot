@@ -1,16 +1,8 @@
-OK merchant_catalog.py shop call
-OK fn folders
-OK fn aikeys
-MISS merchant_catalog.py section top
-MISS merchant_catalog.py section green
-OK merchant_catalog.py counter
-MISS merchant_catalog.py red nav
-OK merchant_catalog.py display green
-OK merchant_catalog.py callback merchant:folders
-OK merchant_catalog.py callback merchant:aikeys
-pandora names fixed
-done
-...F                                                                     [100%]
+pandora indent/title fixed
+['            back = f"merchant:section:{category}:{page}"', '        rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="success")])', '    if page > 0: nav.append(bl.nav_btn(s, cid, "nav_prev", f"merchant:section:{category}:{page-1}"))', '    if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))', '                 s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])', '        rows.append([s.btn(category_name(cid, category), "merchant:section:" + category,', '    rows.append([s.btn(all_label, "merchant:section:all_products", s.ui_icon("shop_all_products"))])', '        if value.startswith("merchant:section:"):']
+folders cb in mc True
+animated test added
+...FF                                                                    [100%]
 =================================== FAILURES ===================================
 ______________________________ test_source_layout ______________________________
 
@@ -21,13 +13,24 @@ ______________________________ test_source_layout ______________________________
 E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n' and 'nav_folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
 
 test_button_layout.py:36: AssertionError
+____________________ test_animated_only_no_static_fallback _____________________
+
+    def test_animated_only_no_static_fallback():
+>       import animated_button_icons as abi
+E         File "/home/runner/work/SAU2030_bot/SAU2030_bot/animated_button_icons.py", line 173
+E           if icon:
+E       IndentationError: unexpected indent
+
+test_button_layout.py:43: IndentationError
 =========================== short test summary info ============================
 FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n' and 'nav_folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
-1 failed, 3 passed in 0.14s
+FAILED test_button_layout.py::test_animated_only_no_static_fallback -   File "/home/runner/work/SAU2030_bot/SAU2030_bot/animated_button_icons.py", line 173
+    if icon:
+IndentationError: unexpected indent
+2 failed, 3 passed in 0.05s
 TESTS_FAIL
 Sorry: IndentationError: expected an indented block after 'if' statement on line 172 (pandora_home.py, line 173)COMPILE_FAIL
- INSPECT.txt           | 31 +++++++++++++++--------------
- merchant_catalog.py   | 55 +++++++++++++++++++++------------------------------
- pandora_home.py       |  6 +++---
- test_button_layout.py |  2 +-
- 4 files changed, 43 insertions(+), 51 deletions(-)
+ INSPECT.txt           | 37 ++++++++++++++++++-------------------
+ pandora_home.py       | 20 ++++++++++----------
+ test_button_layout.py |  9 +++++++++
+ 3 files changed, 37 insertions(+), 29 deletions(-)

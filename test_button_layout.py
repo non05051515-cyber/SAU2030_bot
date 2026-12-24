@@ -37,3 +37,12 @@ def test_source_layout():
     assert "nav_back" in mc and "nav_main" in mc
     assert "home_referrals" in ph and "home_support" in ph and "danger" in ph
     assert "ownerbuttons:navigation" in ph and "ownerbuttons:sections" in ph
+
+
+def test_animated_only_no_static_fallback():
+    import animated_button_icons as abi
+    for text in ["\U0001f916 ChatGPT", "\u25b6\ufe0f YouTube", "\U0001f3a8 Canva"]:
+        b = abi.decorate_button({"text": text, "callback_data": "merchant:section:chatgpt:0"}, {"merchant:section:chatgpt:0": "999"})
+        assert b["icon_custom_emoji_id"] == "999"
+        assert b["text"] and not b["text"][0].isspace()
+        assert abi.clean_label(b["text"]) == b["text"]

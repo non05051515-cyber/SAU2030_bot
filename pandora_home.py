@@ -171,8 +171,8 @@ def _install_owner_button_editor(storefront):
                     for key, ar, en in SHOP_PAGE_BUTTONS]
         if kind == "navigation":
         import button_layout as _bl
-        return [(k, v[0] if is_ar else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
-    if kind == "sections":
+        return [(k, v[0] if ar else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+        if kind == "sections":
         import merchant_catalog as _mc
         return [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
     if kind == "categories":
@@ -270,17 +270,17 @@ def _install_owner_button_editor(storefront):
         if kind in ("home", "shop", "navigation", "sections"):
             choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
         if kind == "navigation":
-            import button_layout as _bl
-            choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+        import button_layout as _bl
+        choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
         elif kind == "sections":
-            import merchant_catalog as _mc
-            choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
+        import merchant_catalog as _mc
+        choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
         if kind == "navigation":
-            import button_layout as _bl
-            choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+        import button_layout as _bl
+        choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
         elif kind == "sections":
-            import merchant_catalog as _mc
-            choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
+        import merchant_catalog as _mc
+        choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
             entry = next((item for item in choices if item[0] == item_id), None)
             if entry:
                 return storefront.ui_label(item_id, storefront.tr(cid, entry[1], entry[2]))
