@@ -1,29 +1,913 @@
-OK  bot.py import button_layout 1
-OK  bot.py install button_layout 1
-pandora defs ['home_button', 'install', '_install_owner_button_editor']
-home keys ['home_api', 'home_button', 'home_language', 'home_orders', 'home_override', 'home_owner', 'home_profile', 'home_referrals', 'home_shop', 'home_supplier', 'home_support', 'home_wallet', 'home_website']
-callback terms 0
-callback faq 0
-callback howto 0
-callback welcome_image 0
-callback welcome 0
-callback owner 0
-callback support 2
-MISS  pandora_home.py home support row 0
-MISS  pandora_home.py products blue 0
-MISS  pandora_home.py website noop 0
-MISS  pandora_home.py admin row 0
-MISS  pandora_home.py navigation group 0
-merchant defs ['classify_ai_product', 'ai_catalog', 'product_style', '_ensure_settings_schema', 'setup', '_seed_ai_catalog', '_seed_brand_catalog', 'catalog', 'stock', 'unit_price', 'category_name', 'home', 'setting', 'shop_section_visible', 'shop_intro_template', 'render_shop_intro', 'shop_shortcut_visible', 'all_visible_product_ids', 'stock_total', 'display_groups', 'brand_icon', 'display_row', 'display_details', 'shop', 'shop_settings_menu', 'shop_sections_menu', '_text_with_custom_emoji', 'shop_settings_input', 'owner_input', 'description_draft', 'description_preview', 'section', 'featured', 'bestsellers', 'faq', 'channel_target', 'channel_settings', 'channel_input', 'announcements', 'install']
-MISS  merchant_catalog.py import bl 0
-MISS  merchant_catalog.py display green 0
-MISS  merchant_catalog.py shop all products 0
-OK  merchant_catalog.py folders fn 1
-MISS  merchant_catalog.py folders callback 0
-done
-COMPILE_OK
- Dockerfile          |    4 +-
- INSPECT.txt         | 1543 +--------------------------------------------------
- bot.py              |    2 +
- merchant_catalog.py |   13 +
- 4 files changed, 41 insertions(+), 1521 deletions(-)
+FILE pandora_home.py 483
+HOME_BUTTONS = (
+    ("home_website", "🌐 زيارة الموقع", "🌐 Visit website"),
+    ("home_shop", "🛍️ المنتجات / Shop", "🛍️ Shop / Products"),
+    ("home_wallet", "💰 المحفظة", "💰 Wallet"),
+    ("home_orders", "📦 طلباتي", "📦 Orders"),
+    ("home_profile", "👤 حسابي", "👤 Profile"),
+    ("home_referrals", "🌟 الإحالات", "🌟 Refer & Earn"),
+    ("home_api", "🔗 API", "🔗 API"),
+    ("home_support", "💬 الدعم", "💬 Support"),
+    ("home_language", "🌐 اللغة", "🌐 Language"),
+    ("home_supplier", "🏷️ كن مورّدًا", "🏷️ Become our supplier"),
+    ("home_owner", "👑 لوحة المالك", "👑 Owner panel"),
+)
+SHOP_PAGE_BUTTONS = (
+    ("shop_all_products", "🛍️ المنتجات", "🛍️ Products"),
+    ("ai_accounts", "🤖 حسابات AI", "🤖 AI Accounts"),
+    ("api_keys", "🔑 مفاتيح API", "🔑 API Keys"),
+)
+def home_button(storefront, cid, key, action, style=None):
+    entry = next((item for item in HOME_BUTTONS if item[0] == key), None)
+    if not entry:
+        return storefront.btn(key, action, storefront.ui_icon(key), style=style)
+    _, ar, en = entry
+    label = storefront.ui_label(key, storefront.tr(cid, ar, en))
+    if key == "home_website":
+        website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+        if not website.startswith(("https://", "http://")):
+            website = "https://soqid.app"
+        button = {"text": label, "url": website}
+        icon = storefront.ui_icon(key)
+        if icon:
+            button["icon_custom_emoji_id"] = icon
+        if style:
+            button["style"] = style
+        return button
+    return storefront.btn(label, action, storefront.ui_icon(key), style=style)
+---
+def install(storefront):
+    storefront._pandora_home_override = True
+    def home(api, cid):
+        website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+        if not website.startswith(("https://", "http://")):
+            website = "https://soqid.app"
+
+        text = storefront.tr(
+            cid,
+            "👋 أهلًا بكم في متجر SOQID الرقمي!\n\n"
+            "💬 للدعم والاستفسارات: " + storefront.SUPPORT + "\n"
+            "🌐 موقعنا الإلكتروني: " + website + "\n\n"
+            "اختر الخدمة من القائمة:",
+            "👋 Welcome to the SOQID Digital Store!\n\n"
+            "💬 Support: " + storefront.SUPPORT + "\n"
+            "🌐 Website: " + website + "\n\n"
+            "Choose a service:"
+        )
+        rows = [
+            [home_button(storefront, cid, "home_website", "website", style="primary")],
+            [home_button(storefront, cid, "home_shop", "merchant:shop"),
+             home_button(storefront, cid, "home_wallet", "wallet")],
+            [home_button(storefront, cid, "home_orders", "myorders"),
+             home_button(storefront, cid, "home_profile", "wallet")],
+            [home_button(storefront, cid, "home_referrals", "referrals"),
+             home_button(storefront, cid, "home_api", "api")],
+            [home_button(storefront, cid, "home_support", "support")],
+            [home_button(storefront, cid, "home_language", "settings:lang")],
+            [home_button(storefront, cid, "home_supplier", "support")],
+        ]
+        if cid == storefront.G.get("ADMIN_ID"):
+            rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary"), storefront.btn("🎛️ تعديل الأزرار", "ownerbuttons:menu", style="primary")])
+        storefront.send(api, cid, text, storefront.kb(rows))
+
+    def start(api, cid):
+        storefront.reset_navigation_state(cid)
+        home(api, cid)
+
+    def owner_panel(api, cid):
+        if not (cid == storefront.G.get("ADMIN_ID")):
+            return home(api, cid)
+        button = storefront.btn
+        rows = [
+            [button("🔄 نبدأ من جديد", "home")],
+            [button("🏦 إضافة / إدارة طرق الدفع", "pm:list")],
+            [button("✏️ تعديل اسم الزر + أيقونة متحركة", "ownerbuttons:menu")],
+            [button("📝 إعداد رسالة جميع المنتجات والأقسام", "merchant:shopsettings")],
+            [button("⚙️ أزرار أخرى", "admin:buttonlabels")],
+            [button("📦 إدارة التوفر والكمية", "admin:stock")],
+            [button("🎟 أكواد الخصم", "couponadmin:list")],
+            [button("إعداد صفحة أكواد ChatGPT", "codeui:panel")],
+            [button("🔗 إعداد رابط المورد", "admin:pandoralink")],
+            [button("🎛️ تعديل الأزرار", "ownerbuttons:menu"), button("🖼️ تغيير صورة الترحيب", "welcome:photo")], [button("✏️ تعديل اسم زر", "ownerbuttons:menu"), button("🎨 إضافة أيقونة للزر", "ownerbuttons:menu")], [button("📊 الإحصائيات", "admin:stats")],
+            [button("↩️ رجوع للمتجر", "home")],
+        ]
+        storefront.send(api, cid, "👑 <b>لوحة المالك</b>\nاختر الإجراء المطلوب:", storefront.kb(rows))
+
+    storefront.home = home
+    storefront.start = start
+    storefront.admin_panel = owner_panel
+    storefront.G["show_home"] = home
+    storefront.G["show_start"] = start
+    _install_owner_button_editor(storefront)
+---
+def _install_owner_button_editor(storefront):
+    """Install the private button editor without touching product/order records."""
+    def ensure_tables():
+        with storefront.db() as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS owner_button_targets(
+                token TEXT PRIMARY KEY, cid INTEGER NOT NULL, kind TEXT NOT NULL,
+                item_id TEXT NOT NULL, page INTEGER NOT NULL DEFAULT 0)""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS owner_button_hidden(
+                kind TEXT NOT NULL, item_id TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 1,
+                PRIMARY KEY(kind,item_id))""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS category_icons(
+                pid TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)""")
+
+    def owner_only(cid):
+        return cid == storefront.G.get("ADMIN_ID")
+
+    if not getattr(storefront, "_owner_button_category_label_installed", False):
+        original = storefront.category_label
+        def editable_category_label(pid, cid=0):
+            product = storefront.G.get("PRODUCTS", {}).get(pid)
+            if product and pid != "youtube":
+                prefs = storefront.prefs(cid)
+                return storefront.text_override(pid, "category_name", prefs[0], product.get("name", pid))
+            return original(pid, cid)
+        storefront._owner_original_category_label = original
+        storefront.category_label = editable_category_label
+        storefront._owner_button_category_label_installed = True
+
+    if not getattr(storefront, "_owner_button_category_visibility_installed", False):
+        original_visibility = storefront.category_visible
+        def editable_category_visibility(pid):
+            ensure_tables()
+            with storefront.db() as conn:
+                hidden = conn.execute(
+                    "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
+                    (str(pid),)
+                ).fetchone()
+            if hidden and hidden[0]:
+                return False
+            return original_visibility(pid)
+        storefront._owner_original_category_visible = original_visibility
+        storefront.category_visible = editable_category_visibility
+        storefront._owner_button_category_visibility_installed = True
+
+    def button_items(kind, cid):
+        items, seen = [], set()
+        if kind == "home":
+            return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+                    for key, ar, en in HOME_BUTTONS]
+        if kind == "shop":
+            return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+                    for key, ar, en in SHOP_PAGE_BUTTONS]
+        if kind == "categories":
+            for pid, product in storefront.G.get("PRODUCTS", {}).items():
+                if pid not in seen:
+                    seen.add(pid)
+                    items.append((str(pid), storefront.category_label(pid, cid) or product.get("name", pid)))
+            with storefront.db() as conn:
+                custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fetchall()
+            for pid, label in custom:
+                pid = str(pid)
+                if pid not in seen:
+                    seen.add(pid)
+                    items.append((pid, storefront.category_label(pid, cid) or label))
+            return items
+
+        for pid in storefront.VARIANTS:
+            pid = str(pid)
+            if pid not in seen:
+                seen.add(pid)
+                items.append((pid, storefront.name(pid, cid)))
+        with storefront.db() as conn:
+            custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY rowid").fetchall()
+        for pid, label in custom_products:
+            pid = str(pid)
+            if pid not in seen:
+                seen.add(pid)
+                items.append((pid, storefront.name(pid, cid) or label))
+        for pid, product in storefront.G.get("PRODUCTS", {}).items():
+            if pid in seen:
+                continue
+            try:
+                children = storefront.products_in_category(pid)
+            except Exception:
+                children = [pid]
+            if children == [pid]:
+                seen.add(pid)
+                items.append((str(pid), storefront.name(pid, cid) or product.get("name", pid)))
+        return items
+
+    def show_menu(api, cid):
+        rows = [
+            [storefront.btn("📦 المنتجات", "ownerbuttons:list:products:0")],
+            [storefront.btn("📁 الأقسام", "ownerbuttons:list:categories:0")],
+            [storefront.btn("🏠 أزرار الصفحة الرئيسية", "ownerbuttons:list:home:0")],
+            [storefront.btn("🛍 زر صفحة المنتجات", "ownerbuttons:list:shop:0")],
+            [storefront.btn("↩️ لوحة المالك", "admin")],
+        ]
+        storefront.send(api, cid,
+            "🎨 <b>تعديل اسم الزر والأيقونة المتحركة</b>\n\nاختر المنتجات أو الأقسام أو أزرار الصفحات:",
+            storefront.kb(rows))
+
+    def show_list(api, cid, kind, page=0):
+        if kind not in ("products", "categories", "home", "shop"):
+            return show_menu(api, cid)
+        ensure_tables()
+        items = button_items(kind, cid)
+        page_size = 25
+        last_page = max(0, (len(items) - 1) // page_size)
+        page = max(0, min(int(page or 0), last_page))
+        selected = items[page * page_size:(page + 1) * page_size]
+        rows = []
+        with storefront.db() as conn:
+            conn.execute("DELETE FROM owner_button_targets WHERE cid=?", (cid,))
+            for item_id, label in selected:
+                token = secrets.token_hex(4)
+                conn.execute(
+                    "INSERT INTO owner_button_targets(token,cid,kind,item_id,page) VALUES (?,?,?,?,?)",
+                    (token, cid, kind, item_id, page))
+                rows.append([storefront.btn(
+                    str(label)[:60], "ownerbuttons:item:" + token, storefront.ui_icon(item_id))])
+        title = {"products": "المنتجات", "categories": "الأقسام",
+                 "home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات"}[kind]
+        if page > 0 or page < last_page:
+            nav = []
+            if page > 0:
+                nav.append(storefront.btn("⬅️ السابق", f"ownerbuttons:list:{kind}:{page-1}"))
+            if page < last_page:
+                nav.append(storefront.btn("التالي ➡️", f"ownerbuttons:list:{kind}:{page+1}"))
+            rows.append(nav)
+        rows.append([storefront.btn("↩️ اختيار نوع آخر", "ownerbuttons:menu")])
+        storefront.send(api, cid, f"اختر من <b>{title}</b> لتعديل الاسم أو الأيقونة:",
+                        storefront.kb(rows))
+
+    def target(cid, token):
+        ensure_tables()
+        with storefront.db() as conn:
+            return conn.execute(
+                "SELECT kind,item_id,page FROM owner_button_targets WHERE token=? AND cid=?",
+                (token, cid)).fetchone()
+
+    def item_label(cid, kind, item_id):
+        if kind in ("home", "shop"):
+            choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
+            entry = next((item for item in choices if item[0] == item_id), None)
+            if entry:
+                return storefront.ui_label(item_id, storefront.tr(cid, entry[1], entry[2]))
+            return item_id
+        return (storefront.category_label(item_id, cid) if kind == "categories"
+                else storefront.name(item_id, cid))
+
+    def category_hidden(item_id):
+        ensure_tables()
+        with storefront.db() as conn:
+            row = conn.execute(
+                "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
+                (str(item_id),)).fetchone()
+        return bool(row and row[0])
+
+    def shop_hidden(item_id):
+        ensure_tables()
+        with storefront.db() as conn:
+            row = conn.execute(
+                "SELECT hidden FROM owner_button_hidden WHERE kind='shop' AND item_id=?",
+                (str(item_id),)).fetchone()
+        return bool(row and row[0])
+
+    def show_detail(api, cid, token, item=None):
+        item = item or target(cid, token)
+        if not item:
+            return show_menu(api, cid)
+        kind, item_id, page = item
+        label = item_label(cid, kind, item_id)
+        hidden = (category_hidden(item_id) if kind == "categories" else
+                  (shop_hidden(item_id) if kind == "shop" else
+                   (False if kind == "home" else not storefront.product_visible(item_id))))
+        visibility_text = "✅ إظهار الزر في المتجر" if hidden else "🗑 حذف الزر كاملًا من المتجر"
+        rows = [
+            [storefront.btn("✏️ تعديل الاسم المتحركة", "ownerbuttons:edit:" + token)],
+            [storefront.btn("🎞 تغيير الأيقونة فقط", "ownerbuttons:icon:" + token)],
+        ]
+        if kind != "home":
+            rows.append([storefront.btn(visibility_text, "ownerbuttons:hide:" + token)])
+        rows += [
+            [storefront.btn("🧹 مسح الاسم والأيقونة المخصصة", "ownerbuttons:reset:" + token)],
+            [storefront.btn("↩️ رجوع للقائمة", "ownerbuttons:back:" + token)],
+        ]
+        storefront.send(api, cid, "🎨 <b>" + storefront.esc(str(label)) + "</b>\nاختر التعديل المطلوب:",
+                        storefront.kb(rows))
+
+    def set_icon(pid, emoji_id):
+        canonical = storefront.LEGACY.get(pid, pid)
+        with storefront.db() as conn:
+            conn.execute("INSERT OR REPLACE INTO category_icons(pid,custom_emoji_id) VALUES (?,?)",
+                         (canonical, str(emoji_id)))
+        if canonical in storefront.G.get("PRODUCTS", {}):
+            storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = str(emoji_id)
+        storefront.G.setdefault("CONFIG", {})["custom_icons_enabled"] = True
+
+    def emoji_entity(message):
+        text = message.get("text") or ""
+        custom = next((e for e in (message.get("entities") or [])
+                       if e.get("type") == "custom_emoji" and e.get("custom_emoji_id")), None)
+        if not custom:
+            return None, text
+        start_units = int(custom.get("offset", 0))
+        end_units = start_units + int(custom.get("length", 0))
+        def char_index(units):
+            count = 0
+            for index, char in enumerate(text):
+                if count >= units:
+                    return index
+                count += len(char.encode("utf-16-le")) // 2
+                if count >= units:
+                    return index + 1
+            return len(text)
+        left, right = char_index(start_units), char_index(end_units)
+        return str(custom["custom_emoji_id"]), (text[:left] + text[right:]).strip()
+
+    def show_edit_prompt(api, cid, token, kind, item_id, stage="label"):
+        with storefront.db() as conn:
+            conn.execute("INSERT OR REPLACE INTO admin_state VALUES (?,?,?)",
+                (cid, "owner_button_edit", json.dumps({
+                    "token": token, "kind": kind, "item_id": item_id, "stage": stage
+                }, ensure_ascii=False)))
+        prompt = ("أرسل الاسم الجديد للزر. يمكنك إرفاق الإيموجي المتحركة في نفس الرسالة، "
+                  "أو إرسال الاسم ثم الأيقونة في الرسالة التالية.\n\nأرسل /cancel للإلغاء.")
+        if stage == "icon":
+            prompt = "أرسل الإيموجي المتحركة المخصصة الآن، أو /cancel للإلغاء."
+        storefront.send(api, cid, prompt,
+                        storefront.kb([[storefront.btn("❌ إلغاء", "ownerbuttons:back:" + token)]]))
+
+    def finish_edit(api, cid, token, text):
+        with storefront.db() as conn:
+            conn.execute("DELETE FROM admin_state WHERE cid=? AND action='owner_button_edit'", (cid,))
+        storefront.send(api, cid, text)
+        show_detail(api, cid, token)
+        return True
+
+    def owner_button_message(api, message):
+        cid = message.get("chat", {}).get("id")
+        if not (cid == storefront.G.get("ADMIN_ID")):
+            return False
+        ensure_tables()
+        with storefront.db() as conn:
+            row = conn.execute(
+                "SELECT value FROM admin_state WHERE cid=? AND action='owner_button_edit'", (cid,)
+            ).fetchone()
+        if not row:
+            return False
+        try:
+            state = json.loads(row[0])
+        except Exception:
+            state = {}
+        raw = (message.get("text") or "").strip()
+        print("owner_button state matched", state.get("stage"), flush=True); token = state.get("token", "")
+        kind, item_id = state.get("kind"), state.get("item_id")
+        if raw.lower() in ("/cancel", "/start"):
+            return finish_edit(api, cid, token, "تم الإلغاء.")
+        if state.get("stage") == "label":
+            emoji_id, label = emoji_entity(message)
+            if not label or len(label) > 64:
+                storefront.send(api, cid, "أرسل اسمًا من 1 إلى 64 حرفًا. ويمكنك إرفاق إيموجي متحركة معه.")
+                return True
+            canonical = storefront.LEGACY.get(str(item_id), str(item_id))
+            with storefront.db() as conn:
+                if kind in ("home", "shop"):
+                    conn.execute("CREATE TABLE IF NOT EXISTS ui_button_labels(key TEXT PRIMARY KEY, label TEXT NOT NULL)")
+                    conn.execute("INSERT OR REPLACE INTO ui_button_labels(key,label) VALUES (?,?)",
+                                 (str(item_id), label))
+                else:
+                    field = "category_name" if kind == "categories" else "name"
+                    conn.execute("INSERT OR REPLACE INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)",
+                                 (canonical, field, "ar", label))
+            if emoji_id:
+                set_icon(str(item_id), emoji_id)
+                return finish_edit(api, cid, token, "✅ تم حفظ الاسم والأيقونة المتحركة معًا.")
+            state["stage"] = "icon"
+            with storefront.db() as conn:
+                conn.execute("UPDATE admin_state SET value=? WHERE cid=? AND action='owner_button_edit'",
+                             (json.dumps(state, ensure_ascii=False), cid))
+            storefront.send(api, cid, "✅ حُفظ الاسم. أرسل الآن الإيموجي المتحركة كرسالة، أو /skip للإبقاء على الأيقونة الحالية.")
+            return True
+        if state.get("stage") == "icon":
+            if raw.lower() == "/skip":
+                return finish_edit(api, cid, token, "✅ تم حفظ الاسم، والإبقاء على الأيقونة الحالية.")
+            emoji_id, _ = emoji_entity(message)
+            if not emoji_id:
+                storefront.send(api, cid, "لم أجد إيموجي متحركة مخصصة. أرسل الإيموجي نفسها من لوحة إيموجي تيليجرام، أو /skip.")
+                return True
+            set_icon(str(item_id), emoji_id)
+            return finish_edit(api, cid, token, "✅ تم حفظ الاسم والأيقونة المتحركة.")
+        return False
+
+    def owner_button_action(api, cid, value):
+        if not str(value).startswith("ownerbuttons:"):
+            return False
+        if not owner_only(cid):
+            storefront.home(api, cid)
+            return True
+        ensure_tables()
+        parts = str(value).split(":")
+        if parts[1] == "menu":
+            show_menu(api, cid)
+        elif parts[1] == "list" and len(parts) >= 4:
+            try:
+                page = int(parts[3]) if len(parts) > 3 else 0
+            except Exception:
+                page = 0
+            show_list(api, cid, parts[2], page)
+        elif parts[1] == "item" and len(parts) == 3:
+            show_detail(api, cid, parts[2])
+        elif parts[1] in ("edit", "icon", "reset", "hide", "back") and len(parts) == 3:
+            token = parts[2]
+            item = target(cid, token)
+            if not item:
+                show_menu(api, cid)
+                return True
+            kind, item_id, page = item
+            if parts[1] == "edit":
+                show_edit_prompt(api, cid, token, kind, item_id)
+            elif parts[1] == "icon":
+                show_edit_prompt(api, cid, token, kind, item_id, stage="icon")
+            elif parts[1] == "reset":
+                canonical = storefront.LEGACY.get(str(item_id), str(item_id))
+                with storefront.db() as conn:
+                    conn.execute("DELETE FROM product_text WHERE pid=? AND field IN ('name','category_name')",
+                                 (canonical,))
+                    conn.execute("DELETE FROM category_icons WHERE pid=?", (canonical,))
+                    conn.execute("DELETE FROM ui_button_labels WHERE key=?", (canonical,))
+                if canonical in storefront.G.get("PRODUCTS", {}):
+                    storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = ""
+                show_detail(api, cid, token)
+            elif parts[1] == "hide":
+                if kind in ("categories", "shop"):
+                    hidden = category_hidden(item_id) if kind == "categories" else shop_hidden(item_id)
+                    hidden_kind = "category" if kind == "categories" else "shop"
+                    with storefront.db() as conn:
+                        if hidden:
+                            conn.execute("DELETE FROM owner_button_hidden WHERE kind=? AND item_id=?",
+                                         (hidden_kind, str(item_id)))
+                        else:
+                            conn.execute("INSERT OR REPLACE INTO owner_button_hidden(kind,item_id,hidden) VALUES (?,?,1)",
+                                         (hidden_kind, str(item_id)))
+                elif kind != "home":
+                    current = storefront.product_visible(item_id)
+                    canonical = storefront.LEGACY.get(str(item_id), str(item_id))
+                    with storefront.db() as conn:
+                        conn.execute("INSERT OR REPLACE INTO product_visibility(pid,visible) VALUES (?,?)",
+                                     (canonical, 0 if current else 1))
+                show_detail(api, cid, token)
+            elif parts[1] == "back":
+                with storefront.db() as conn:
+                    conn.execute("DELETE FROM admin_state WHERE cid=? AND action='owner_button_edit'", (cid,))
+                show_list(api, cid, kind, page)
+        return True
+
+    storefront.owner_button_action = owner_button_action
+    if not getattr(storefront, "_owner_button_message_installed", False):
+        original_message_handler = storefront.handle_admin_text
+        def owner_button_text_handler(api, message):
+            if owner_button_message(api, message):
+                return True
+            return original_message_handler(api, message)
+        storefront.handle_admin_text = owner_button_text_handler
+        storefront._owner_button_message_installed = True
+---
+FILE merchant_catalog.py 1157
+def display_row(i, category="direct", page=0):
+    name = MINI_PRODUCTS[i][0]
+    return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(name))]
+---
+def shop(api, cid, page=0):
+    groups = catalog()
+    ai_groups = ai_catalog()
+    s.UI_ICON_LABELS.setdefault("ui_shop_search", "🔍 ابحث عن المنتجات / Search products")
+    s.UI_ICON_LABELS.setdefault("ui_shop_available", "✅ المتوفر / Available")
+    s.UI_ICON_LABELS.setdefault("shop_all_products", "🛍️ جميع المنتجات / All products")
+    rows = [
+        [s.btn(s.ui_label("ui_shop_search", s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products")),
+               "merchant:search", s.ui_icon("ui_shop_search"))],
+        [s.btn(s.ui_label("ui_shop_available", s.tr(cid, "✅ المتوفر", "✅ Available")),
+               "merchant:available", s.ui_icon("ui_shop_available"))],
+    ]
+    rows = []
+    ai_buttons = []
+    for category, ids in {}.items():
+        if not shop_section_visible(category):
+            continue
+        count = stock_total(ids)
+        category_default = category_name(cid, category)
+        s.UI_ICON_LABELS.setdefault(category, category_default)
+        label = category_default if category in CATEGORY_NAMES else MINI_SECTION_NAMES.get(category, category_default)
+        ai_buttons.append(s.btn(f"{label} ({count})",
+                                "merchant:section:" + category,
+                                s.ui_icon(category), style="primary"))
+    if ai_buttons:
+        rows.extend([ai_buttons[index:index + 2] for index in range(0, len(ai_buttons), 2)])
+
+    buttons = []
+    for category, ids in sorted(groups.items(), key=lambda item: MINI_SECTION_ORDER.index(item[0]) if item[0] in MINI_SECTION_ORDER else len(MINI_SECTION_ORDER)):
+        if not shop_section_visible(category):
+            continue
+        count = stock_total(ids)
+        category_default = category_name(cid, category)
+        s.UI_ICON_LABELS.setdefault(category, category_default)
+        label = category_default if category in CATEGORY_NAMES else MINI_SECTION_NAMES.get(category, category_default)
+        buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
+                             s.ui_icon(category) or s.ui_icon(str(category).lower()) or brand_icon(category) or s.product_button_icon(category, cid),
+                             style="primary"))
+    rows.extend([buttons[index:index + 2] for index in range(0, len(buttons), 2)])
+
+    direct = []
+    page = min(max(page, 0), max(0, (len(direct) - 1) // PAGE_SIZE))
+    rows.extend(display_row(i, "direct", page)
+                for i in direct[page * PAGE_SIZE:(page + 1) * PAGE_SIZE])
+    nav = []
+    if page:
+        nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"shopmore:{page - 1}"))
+    if (page + 1) * PAGE_SIZE < len(direct):
+        nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"shopmore:{page + 1}"))
+    if nav:
+        rows.append(nav)
+
+    total = stock_total(all_visible_product_ids())
+    if shop_shortcut_visible():
+        label = s.ui_label("shop_all_products",
+                           s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products"))
+        rows.append([s.btn(f"{label} ({total})", "merchant:section:all_products",
+                           s.ui_icon("shop_all_products"))])
+    rows.append([s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), "home", style="primary")])
+
+    balance = s.wallet_balance(cid).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    text = render_shop_intro(cid, balance)
+    links = []
+    for key, label in (("welcome_channel_url", "القناة"), ("welcome_group_url", "المجموعة")):
+        url = setting(key, "")
+        if url and "example.com" not in url and url.startswith("https://"):
+            links.append('<a href="' + s.esc(url) + '">' + s.tr(cid, label, "Channel" if label == "القناة" else "Community") + '</a>')
+    if links:
+        text += "\n\n" + " · ".join(links)
+    return s.send(api, cid, text, s.kb(rows))
+---
+def folders(api, cid, mid=None):
+    s=storefront; lang=s.lang(cid); ar=lang=="ar"
+    rows=[]
+    for slug,(ar_name,en_name,icon) in SECTIONS.items():
+        if slug in ("all_products","available"): continue
+        count=len(section_products(slug,lang))
+        label=s.ui_label(f"section:{slug}", ar_name if ar else en_name)
+        rows.append([s.btn(f"{label} ({count})", f"merchant:section:{slug}:0", icon=s.ui_icon(f"section:{slug}") or icon, style="primary")])
+    rows.append([bl.nav_btn(s,cid,"nav_back","shop"), bl.nav_btn(s,cid,"nav_main","home")])
+    title="📁 الأقسام" if ar else "📁 Sections"
+    return s.show(api,cid,mid,title,rows)
+---
+def section(api, cid, category, page=0):
+    if category in ("all_products", "available"):
+        candidates = all_visible_product_ids()
+        if category == "available":
+            candidates = [pid for pid in candidates if stock(pid) > 0 and s.can_order(pid)]
+    elif category in AI_SECTIONS:
+        candidates = ai_catalog()[category]
+    else:
+        groups = catalog()
+        if category not in groups:
+            return shop(api, cid)
+        candidates = groups[category]
+    if category == "all_products":
+        candidates.extend(range(len(MINI_PRODUCTS)))
+    elif category != "available":
+        candidates.extend(display_groups()[category])
+    page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
+    rows = []
+    for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
+        if isinstance(pid, int):
+            rows.append(display_row(pid, category, page))
+            continue
+        quantity = stock(pid)
+        title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
+        quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
+        item_icon = s.product_button_icon(pid, cid) or brand_icon(title) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
+        rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
+                           item_icon, style=product_style(pid))])
+    if page or (page + 1) * PAGE_SIZE < len(candidates):
+        nav = []
+        if page:
+            nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"merchant:section:{category}:{page - 1}"))
+        if (page + 1) * PAGE_SIZE < len(candidates):
+            nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"merchant:section:{category}:{page + 1}"))
+        rows.append(nav)
+    rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
+                 s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
+    message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
+    title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_products" else category_name(cid, category))
+    return s.send(api, cid, "<b>" + s.esc(title) + "</b>\n\n" + message, s.kb(rows))
+---
+def install(namespace):
+    original_action = namespace["action"]
+    original_input = namespace["handle_admin_delivery"]
+
+    def action(api, cid, value):
+        admin = cid == s.G["ADMIN_ID"]
+        if value.startswith("miniinfo:"):
+            return display_details(api, cid, value)
+        if value.startswith("minilist:"):
+            return shop(api, cid)
+        if re.fullmatch(r"shopmore:[0-9]{1,4}", value):
+            return shop(api, cid, int(value.split(":")[1]))
+        if value == "merchant:search":
+            with s.db() as db:
+                db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,?,?)",
+                           (cid, "merchant_product_search", ""))
+            return s.send(api, cid,
+                s.tr(cid, "أرسل اسم المنتج الذي تبحث عنه.", "Send the product name you are looking for."),
+                s.kb([[s.btn(s.tr(cid, "❌ إلغاء", "❌ Cancel"), "merchant:shop")]]))
+        if value == "merchant:available":
+            return section(api, cid, "available")
+        if value == "merchant:shopsettings":
+            if not admin:
+                return
+            return shop_settings_menu(api, cid)
+        if value == "merchant:shopsections":
+            if not admin:
+                return
+            return shop_sections_menu(api, cid)
+        if value.startswith("merchant:shoptext:"):
+            if not admin:
+                return
+            lang = value.split(":")[-1]
+            if lang not in ("ar", "en"):
+                return shop_settings_menu(api, cid)
+            with s.db() as db:
+                db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,'merchant_shop_text',?)", (cid, lang))
+            current = shop_intro_template(cid, lang)
+            return s.send(api, cid, "أرسل نص رسالة المتجر. أدرج الإيموجي المتحركة المخصصة داخل النص نفسه لتظهر بجانبه. استخدم {balance} لعرض رصيد العميل، ويمكنك وضع أسطر جديدة. الحد الأقصى 1500 حرف.\n\nالنص الحالي:\n" + current + "\n\nأرسل /cancel للإلغاء.")
+        if value.startswith("merchant:shopsection:"):
+            if not admin:
+                return
+            category = value.split(":", 2)[2]
+            if category not in CATEGORY_NAMES:
+                return shop_sections_menu(api, cid)
+            key = "shop_section_visible:" + category
+            with s.db() as db:
+                db.execute("INSERT OR REPLACE INTO merchant_settings(key,value) VALUES (?,?)",
+                           (key, "0" if shop_section_visible(category) else "1"))
+            return shop_sections_menu(api, cid)
+        if value.startswith(("merchant:links", "merchant:describe", "merchant:desc_")):
+            if not admin:
+                return
+            if value == "merchant:links":
+                with s.db() as db:
+                    db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,'merchant_links','')", (cid,))
+                return s.send(api, cid, "أرسل رابط القناة ثم رابط المجموعة، كل واحد بسطر. الروابط الحالية أمثلة مؤقتة.")
+            if value == "merchant:describe":
+                with s.db() as db:
+                    ids = [row[0] for row in db.execute("SELECT pid FROM admin_products ORDER BY rowid DESC LIMIT 35")]
+                rows = [[s.btn(s.name(pid, cid), "merchant:desc_preview:" + pid)] for pid in ids]
+                return s.send(api, cid, "اختر منتجًا لتجهيز وصف مقترح. راجعه قبل الحفظ.", s.kb(rows + [[s.btn("رجوع", "admin")]]))
+            pid = value.split(":", 2)[2]
+            if value.startswith("merchant:desc_preview:"):
+                return description_preview(api, cid, pid)
+            if s.custom_product(pid):
+                ar, en = description_draft(pid)
+                with s.db() as db:
+                    db.execute("UPDATE admin_products SET description=? WHERE pid=?", (ar, pid))
+                    db.executemany("INSERT OR REPLACE INTO product_text VALUES (?,'description',?,?)",
+                                   [(pid, "ar", ar), (pid, "en", en)])
+                return s.send(api, cid, "تم حفظ الوصف المقترح.")
+            return
+        if value in ("products", "merchant:shop"):
+            return shop(api, cid)
+        if value in ("home", "enter_store"):
+            return shop(api, cid)
+        if value.startswith("merchant:section:"):
+            parts = value.split(":")
+            page = int(parts[3]) if len(parts) > 3 and parts[3].isascii() and parts[3].isdigit() and len(parts[3]) <= 4 else 0
+            return section(api, cid, parts[2], page)
+        if value.startswith("product:") and (value[8:] in catalog() or not admin):
+            return section(api, cid, value[8:])
+        if value.startswith(("options:", "item:", "buy:")) and not admin:
+            pid = value.split(":", 1)[1]
+            if not any(pid in group for group in list(catalog().values()) + list(ai_catalog().values())):
+                if value.startswith("buy:"):
+                    return original_action(api, cid, value)
+                return shop(api, cid)
+        if value.startswith(("merchant:channel", "channel:", "ad:send:group", "admin:autoad")):
+            if not admin:
+                return
+            if value == "merchant:channel_set":
+                with s.db() as db:
+                    db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,'merchant_channel','')", (cid,))
+                return s.send(api, cid, "أرسل معرف القناة، أو رقمها الذي يبدأ بـ ‎-100، أو حوّل منشورًا منها.")
+            with s.db() as db:
+                db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_channel'", (cid,))
+                if value == "merchant:channel_off":
+                    db.execute("DELETE FROM merchant_settings WHERE key='announcement_channel'")
+            if value.startswith(("channel:publish_new:", "channel:defer_new:")):
+                if value.startswith("channel:defer_new:"):
+                    with s.db() as db:
+                        db.executemany("INSERT OR REPLACE INTO merchant_announcement_stock VALUES (?,?,?)",
+                            [(pid, stock(pid), int(s.can_order(pid))) for pid in value.split(":", 2)[2].split(",") if s.custom_product(pid)])
+                    return s.send(api, cid, "تم حفظ المنتجات.")
+                if channel_target() is not None:
+                    return s.send(api, cid, "إعلانات المنتجات تُرسل تلقائيًا للقناة المضافة عند توفر المخزون.")
+                visible = {pid for group in catalog().values() for pid in group} | {pid for group in ai_catalog().values() for pid in group}
+                for pid in value.split(":", 2)[2].split(",")[:5]:
+                    if pid in visible:
+                        qty = stock(pid)
+                        product_announcements.send_card(api, cid, {"pid": pid, "added": qty, "stock": qty}, language=s.prefs(cid)[0])
+            return channel_settings(api, cid)
+        return original_action(api, cid, value)
+
+    def product_search_input(api, message):
+        cid = message.get("chat", {}).get("id")
+        if cid is None:
+            return False
+        with s.db() as db:
+            row = db.execute("SELECT 1 FROM admin_state WHERE cid=? AND action='merchant_product_search'",
+                             (cid,)).fetchone()
+        if not row:
+            return False
+        query = (message.get("text") or "").strip()
+        with s.db() as db:
+            db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
+        if query.startswith("/") or query in ("", "❌ إلغاء", "❌ Cancel"):
+            return shop(api, cid)
+        matches = []
+        for pid in all_visible_product_ids():
+            name = s.name(pid, cid)
+            if query.casefold() in (name + " " + pid).casefold():
+                matches.append(pid)
+        rows = []
+        for pid in matches[:PAGE_SIZE]:
+            quantity = stock(pid)
+            label = f"{s.name(pid, cid)} · {unit_price(pid, cid)} · {s.tr(cid, f'المخزون: {quantity}', f'Stock: {quantity}')}"
+            rows.append([s.btn(label, "item:" + pid, s.product_button_icon(pid, cid) or brand_icon(s.name(pid, cid)),
+                               style=product_style(pid))])
+        rows.extend(display_row(i) for i, (name, _) in enumerate(MINI_PRODUCTS)
+                    if query.casefold() in name.casefold())
+        if not rows:
+            rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+            return s.send(api, cid,
+                s.tr(cid, "لم أجد منتجًا بهذا الاسم. جرّب كلمة أخرى.", "No matching products. Try another search term."),
+                s.kb(rows))
+        rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+        return s.send(api, cid,
+            s.tr(cid, f"🔍 نتائج البحث عن: <b>{s.esc(query)}</b>", f"🔍 Search results for: <b>{s.esc(query)}</b>"),
+            s.kb(rows))
+
+    def message_input(api, message):
+        return product_search_input(api, message) or shop_settings_input(api, message) or owner_input(api, message) or channel_input(api, message) or original_input(api, message)
+
+    if not getattr(s, '_pandora_home_override', False):
+        s.home = shop
+    s.products = shop
+    namespace.update(action=action, handle_action=action,
+                     show_start=s.start,
+                     show_home=namespace.get('show_home', shop), show_products=shop,
+                     handle_admin_delivery=message_input, tick_channel_catalog=announcements,
+                     tick_auto_ads=None)
+---
+FILE button_icons.py 165
+PAGE_SIZE = 24
+def factory_name(node):
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Subscript):
+        return literal(node.slice)
+    return None
+---
+def literal(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+---
+def button_label(node):
+    if isinstance(node, ast.Call) and factory_name(node.func) == 'tr' and len(node.args) >= 3:
+        return literal(node.args[1]) or literal(node.args[2])
+    if isinstance(node, ast.IfExp):
+        return button_label(node.body) or button_label(node.orelse)
+    return literal(node)
+---
+def button_routes(sources):
+    routes = {}
+    for source in sources:
+        tree = ast.parse(source.read_text(encoding='utf-8'), filename=str(source))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and factory_name(node.func) == 'btn' and len(node.args) >= 2:
+                label, route = button_label(node.args[0]), literal(node.args[1])
+            elif isinstance(node, ast.Dict):
+                fields = {literal(key): value for key, value in zip(node.keys, node.values)}
+                label, route = button_label(fields.get('text')), literal(fields.get('callback_data'))
+            else:
+                continue
+            if label and route and len(route.encode()) <= 64:
+                current = routes.get(route, '')
+                if not current or (has_arabic(label) and not has_arabic(current)):
+                    routes[route] = label
+    return routes
+---
+def has_arabic(label):
+    return any('\u0600' <= char <= '\u06ff' for char in label)
+---
+def icon_key(route):
+    if len(route.encode()) <= 50:
+        return 'route_' + route
+    return 'route_hash_' + hashlib.sha256(route.encode()).hexdigest()[:32]
+---
+def install(store, namespace):
+    sources = sorted(source for source in Path(__file__).resolve().parent.glob('*.py')
+                     if not source.name.startswith('test_'))
+    routes = button_routes(sources)
+    keys = {route: icon_key(route) for route in routes}
+    labels = {keys[route]: label for route, label in routes.items()}
+    original_send = store.send
+    original_icons = store.admin_icons
+    original_setup = store.begin_icon_setup
+    original_action = namespace['action']
+
+    # Telegram sends the new text-only labels as messages on reply-button taps.
+    menu_actions = namespace['MENU']
+    for label, target in tuple(menu_actions.items()):
+        menu_actions.setdefault(clean_label(label), target)
+
+    def admin_icons(api, cid, page=0):
+        if cid != store.G['ADMIN_ID']:
+            return original_icons(api, cid)
+        with store.db() as conn:
+            names = dict(conn.execute('SELECT key,label FROM ui_button_labels'))
+            icons = dict(conn.execute('SELECT pid,custom_emoji_id FROM category_icons'))
+            categories = dict(conn.execute('SELECT cid,name FROM admin_categories ORDER BY rowid'))
+            products = dict(conn.execute('SELECT pid,name FROM admin_products ORDER BY rowid'))
+        methods = {
+            'pay_custom_' + str(row[0]): row[1]
+            for row in store.payment_methods.methods(sys.modules[store.__name__])
+        }
+        devices = {key: iptv_extension.DEVICE_LABELS[device][0]
+                   for device, key in iptv_extension.DEVICE_ICON_KEYS.items()}
+        catalogue = (*store.G['PRODUCTS'], *categories, *store.VARIANTS, *products)
+        titles = {**labels, **store.UI_ICON_LABELS, **devices, **methods}
+        targets = list(dict.fromkeys((*titles, 'pm:transfer_icon', *catalogue)))
+        last_page = (len(targets) - 1) // PAGE_SIZE
+        page = min(max(0, page), last_page)
+        rows = []
+        for key in targets[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
+            if key == 'pm:transfer_icon':
+                icon = store.payment_methods.transfer_icon(store)
+                rows.append([store.btn('تم التحويل', key, icon)])
+            else:
+                title = names.get(key) or titles.get(key) or store.name(key, cid)
+                rows.append([store.btn(title, 'seticon:' + key, icons.get(key))])
+        navigation = []
+        if page > 0:
+            navigation.append(store.btn('⬅️ السابق', f'iconroutes:{page - 1}'))
+        if page < last_page:
+            navigation.append(store.btn('التالي ➡️', f'iconroutes:{page + 1}'))
+        if navigation:
+            rows.append(navigation)
+        rows.append([store.btn('خيارات الأيقونات', 'iconroutes:options'),
+                     store.btn('↩️ لوحة الإدارة', 'admin')])
+        return store.send(api, cid, f'➕ <b>إضافة الأيقونات</b>\n'
+                          f'اختر زرًا لتغيير أيقونته. صفحة {page + 1} من {last_page + 1}.',
+                          store.kb(rows))
+
+    def action(api, cid, value):
+        if not value.startswith('iconroutes:'):
+            return original_action(api, cid, value)
+        if cid != store.G['ADMIN_ID']:
+            return original_icons(api, cid)
+        page = value.split(':', 1)[1]
+        if page == 'options':
+            return original_icons(api, cid)
+        return admin_icons(api, cid, int(page) if len(page) <= 4 and page.isdecimal() else 0)
+
+    def begin_icon_setup(api, cid, key):
+        if cid != store.G['ADMIN_ID'] or key not in labels:
+            return original_setup(api, cid, key)
+        with store.db() as conn:
+            conn.execute('INSERT OR REPLACE INTO admin_state VALUES (?,?,?)', (cid, 'icon', key))
+        title = store.esc(labels[key])
+        return store.send(api, cid, f'أرسل الأيقونة المتحركة الخاصة بـ <b>{title}</b>.',
+                          store.kb([[store.btn('❌ إلغاء', 'cancelicon')]]))
+
+    def send(api, cid, text, keyboard=None, **kwargs):
+        rows = (keyboard or {}).get('inline_keyboard', ())
+        active_keys = {keys[button['callback_data']] for row in rows for button in row
+                       if button.get('callback_data') in keys}
+        if active_keys and store.G['CONFIG'].get('custom_icons_enabled'):
+            placeholders = ','.join('?' for _ in active_keys)
+            with store.db() as conn:
+                icons = dict(conn.execute(
+                    f'SELECT pid,custom_emoji_id FROM category_icons WHERE pid IN ({placeholders})',
+                    tuple(active_keys)))
+            if icons:
+                def decorate(button):
+                    icon = icons.get(keys.get(button.get('callback_data')))
+                    if icon and 'icon_custom_emoji_id' not in button:
+                        return dict(button, icon_custom_emoji_id=icon)
+                    return button
+
+                keyboard = dict(keyboard, inline_keyboard=[
+                    [decorate(button) for button in row] for row in rows])
+        return original_send(api, cid, text, keyboard, **kwargs)
+
+    store.admin_icons = admin_icons
+    store.begin_icon_setup = begin_icon_setup
+    store.send = send
+    namespace.update(action=action, handle_action=action)
+---
