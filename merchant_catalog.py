@@ -361,7 +361,7 @@ def display_details(api, cid, value):
 
 
 def shop(api, cid, page=0):
-    return section(api, cid, None, "all_products", page)
+    return section(api, cid, "all_products", page)
 
 
 
@@ -506,39 +506,27 @@ def description_preview(api, cid, pid):
               [s.btn("رجوع", "merchant:describe")]]))
 
 
-def aikeys(api, cid, mid=None):
-    ar = s.lang(cid) == "ar"
-    keys = ("claude", "codex", "capcut", "key", "api")
-    rows = []
-    for p in central_products():
-        hay = f"{p.get('id','')} {p.get('name_ar','')} {p.get('name_en','')} {p.get('category','')}".lower()
-        if not any(k in hay for k in keys): continue
-        title = product_label(p, s.lang(cid))
-        label = s.ui_label(p["id"], title)
-        prefix = "\u0645\u0641\u062a\u0627\u062d " if ar else "Key: "
-        if "key" not in label.lower() and prefix.strip() not in label: label = prefix + label
-        rows.append([bl.product_btn(s, cid, p["id"], label, f"merchant:product:{p['id']}", icon=brand_icon(p))])
-    rows.append([bl.nav_btn(s, cid, "nav_back", "home"), bl.nav_btn(s, cid, "nav_main", "home")])
-    text = "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI" if ar else "AI Keys"
-    return s.edit_or_send(api, cid, mid, text, rows)
+def aikeys(api, cid):
+    return section(api, cid, "api_keys", 0)
 
 
-def folders(api, cid, mid=None):
+
+
+def folders(api, cid):
     ar = s.lang(cid) == "ar"
-    groups = {}
-    for p in central_products():
-        groups.setdefault(section_key(p), []).append(p)
+    data = catalog(); ai = ai_catalog(); groups = display_groups(data, ai)
     rows = []
     for key in MINI_SECTION_ORDER:
         items = groups.get(key) or []
         if not items: continue
-        default = MINI_SECTION_LABELS.get(key, (key, key))[0 if ar else 1]
+        default = MINI_SECTION_NAMES.get(key, key)
         label = s.ui_label(f"section:{key}", default)
         icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
-        rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="primary")])
-    rows.append([bl.nav_btn(s, cid, "nav_back", "shop"), bl.nav_btn(s, cid, "nav_main", "home")])
-    text = "📁 الأقسام" if ar else "📁 Sections"
-    return s.edit_or_send(api, cid, mid, text, rows)
+        rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="success")])
+    rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
+    s.send(api, cid, "Sections", rows)
+
+
 
 
 
@@ -573,11 +561,10 @@ def section(api, cid, category, page=0):
                            item_icon, style=product_style(pid))])
     if page or (page + 1) * PAGE_SIZE < len(candidates):
         nav = []
-        if page:
-            nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"merchant:section:{category}:{page - 1}"))
-        if (page + 1) * PAGE_SIZE < len(candidates):
-            nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"merchant:section:{category}:{page + 1}"))
-        rows.append(nav)
+    if page > 0: nav.append(bl.nav_btn(s, cid, "nav_prev", f"merchant:section:{category}:{page-1}"))
+    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
+    if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
+    rows.append(nav)
     rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
                  s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
@@ -794,6 +781,10 @@ def install(namespace):
             return shop(api, cid)
         if value in ("home", "enter_store"):
             return shop(api, cid)
+        if value == "merchant:folders":
+            folders(api, cid); return True
+        if value == "merchant:aikeys":
+            aikeys(api, cid); return True
         if value.startswith("merchant:section:"):
             parts = value.split(":")
             page = int(parts[3]) if len(parts) > 3 and parts[3].isascii() and parts[3].isdigit() and len(parts[3]) <= 4 else 0

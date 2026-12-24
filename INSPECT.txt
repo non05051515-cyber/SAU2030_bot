@@ -1,27 +1,33 @@
-MISS pandora_home.py title fix
-dedup ai keys
-OK pandora_home.py admin row
-OK pandora_home.py button_items
-MISS merchant_catalog.py callback merchant:folders
-MISS merchant_catalog.py callback merchant:aikeys
-merchant callbacks []
-section top False True
+OK merchant_catalog.py shop call
+OK fn folders
+OK fn aikeys
+MISS merchant_catalog.py section top
+MISS merchant_catalog.py section green
+OK merchant_catalog.py counter
+MISS merchant_catalog.py red nav
+OK merchant_catalog.py display green
+OK merchant_catalog.py callback merchant:folders
+OK merchant_catalog.py callback merchant:aikeys
+pandora names fixed
+done
 ...F                                                                     [100%]
 =================================== FAILURES ===================================
 ______________________________ test_source_layout ______________________________
 
     def test_source_layout():
         mc=open("merchant_catalog.py").read(); ph=open("pandora_home.py").read()
-        assert 'section(api, cid, None, "all_products", page)' in mc
+        assert 'section(api, cid, "all_products", page)' in mc
 >       assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
-E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n' and 'nav_folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
 
 test_button_layout.py:36: AssertionError
 =========================== short test summary info ============================
-FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
-1 failed, 3 passed in 0.05s
+FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n' and 'nav_folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+1 failed, 3 passed in 0.14s
 TESTS_FAIL
 Sorry: IndentationError: expected an indented block after 'if' statement on line 172 (pandora_home.py, line 173)COMPILE_FAIL
- INSPECT.txt     | 35 ++++++++++-------------------------
- pandora_home.py | 11 ++++++++---
- 2 files changed, 18 insertions(+), 28 deletions(-)
+ INSPECT.txt           | 31 +++++++++++++++--------------
+ merchant_catalog.py   | 55 +++++++++++++++++++++------------------------------
+ pandora_home.py       |  6 +++---
+ test_button_layout.py |  2 +-
+ 4 files changed, 43 insertions(+), 51 deletions(-)

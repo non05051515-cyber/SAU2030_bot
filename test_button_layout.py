@@ -32,7 +32,7 @@ def test_reset_once_keeps_products(tmp_path):
     assert c.execute("SELECT price FROM products").fetchone()[0]==10
 def test_source_layout():
     mc=open("merchant_catalog.py").read(); ph=open("pandora_home.py").read()
-    assert 'section(api, cid, None, "all_products", page)' in mc
+    assert 'section(api, cid, "all_products", page)' in mc
     assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
     assert "nav_back" in mc and "nav_main" in mc
     assert "home_referrals" in ph and "home_support" in ph and "danger" in ph
