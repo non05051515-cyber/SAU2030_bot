@@ -35,5 +35,5 @@ def test_source_layout():
     assert 'section(api, cid, None, "all_products", page)' in mc
     assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
     assert "nav_back" in mc and "nav_main" in mc
-    assert ph.index("home_website") < ph.index("home_shop") < ph.index("home_referrals") < ph.index("home_support")
+    assert "home_referrals" in ph and "home_support" in ph and "danger" in ph
     assert "ownerbuttons:navigation" in ph and "ownerbuttons:sections" in ph

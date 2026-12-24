@@ -8,8 +8,11 @@ import secrets
 
 
 HOME_BUTTONS = (
-    ("home_website", "🌐 زيارة الموقع", "🌐 Visit website"),
-    ("home_shop", "🛍️ المنتجات / Shop", "🛍️ Shop / Products"),
+    ("home_website", "🌐 فتح الموقع", "Open Website"),
+    ("home_settings", "Settings", "Settings"),
+    ("home_ownerbuttons", "Edit buttons", "Edit buttons"),
+    ("home_welcome", "Welcome image", "Welcome image"),
+    ("home_shop", "Products", "Products"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
     ("home_profile", "👤 حسابي", "👤 Profile"),
@@ -68,16 +71,13 @@ def install(storefront):
             "Choose a service:"
         )
         rows = [
-            [home_button(storefront, cid, "home_website", "website", style="primary")],
-            [home_button(storefront, cid, "home_shop", "merchant:shop"),
-             home_button(storefront, cid, "home_wallet", "wallet")],
-            [home_button(storefront, cid, "home_orders", "myorders"),
-             home_button(storefront, cid, "home_profile", "wallet")],
-            [home_button(storefront, cid, "home_referrals", "referrals"),
-             home_button(storefront, cid, "home_api", "api")],
-            [home_button(storefront, cid, "home_support", "support")],
-            [home_button(storefront, cid, "home_language", "settings:lang")],
-            [home_button(storefront, cid, "home_supplier", "support")],
+            [home_button("home_website", url=storefront.miniapp_url(), style="primary")],
+            [home_button("home_shop", "merchant:shop", style="primary"), home_button("home_wallet", "wallet")],
+            [home_button("home_referrals", "referrals"), home_button("home_orders", "myorders")],
+            [home_button("home_support", "support", style="danger")],
+            [home_button("home_settings", "settings:lang"), home_button("home_language", "settings:lang")],
+            [home_button("home_profile", "profile"), home_button("home_api", "api")],
+            [home_button("home_supplier", "support")],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
             rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary"), storefront.btn("🎛️ تعديل الأزرار", "ownerbuttons:menu", style="primary")])
@@ -238,6 +238,7 @@ def _install_owner_button_editor(storefront):
                     str(label)[:60], "ownerbuttons:item:" + token, storefront.ui_icon(item_id))])
         title = {"products": "المنتجات", "categories": "الأقسام",
                  "home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات"}[kind]
+            "navigation": "Navigation", "sections": "Sections",
         if page > 0 or page < last_page:
             nav = []
             if page > 0:
@@ -259,6 +260,12 @@ def _install_owner_button_editor(storefront):
     def item_label(cid, kind, item_id):
         if kind in ("home", "shop", "navigation", "sections"):
             choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
+        if kind == "navigation":
+            import button_layout as _bl
+            choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+        elif kind == "sections":
+            import merchant_catalog as _mc
+            choices = [(f"section:{k}", _mc.MINI_SECTION_LABELS.get(k, (k, k))[0], _mc.MINI_SECTION_LABELS.get(k, (k, k))[1]) for k in _mc.MINI_SECTION_ORDER]
         if kind == "navigation":
             import button_layout as _bl
             choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
@@ -387,7 +394,7 @@ def _install_owner_button_editor(storefront):
                 return True
             canonical = storefront.LEGACY.get(str(item_id), str(item_id))
             with storefront.db() as conn:
-                if kind in ("home", "shop"):
+                if kind in ("home", "shop", "navigation", "sections"):
                     conn.execute("CREATE TABLE IF NOT EXISTS ui_button_labels(key TEXT PRIMARY KEY, label TEXT NOT NULL)")
                     conn.execute("INSERT OR REPLACE INTO ui_button_labels(key,label) VALUES (?,?)",
                                  (str(item_id), label))
