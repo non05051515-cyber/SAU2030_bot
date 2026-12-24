@@ -193,7 +193,8 @@ def show(api, cid):
         [home_button(cid, 'ui_main_guide', '🎬 شرح استخدام الموقع', '🎬 How to use the website', 'store:guide')],
     ]
     if cid == s.G.get('ADMIN_ID'):
-        rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])         rows.append([home_button(cid, 'ui_welcome_photo', '🖼️ تغيير صورة الترحيب', '🖼️ Change welcome image', 'welcome:photo', style='primary')])
+        rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
+        rows.append([home_button(cid, 'ui_welcome_photo', '🖼️ تغيير صورة الترحيب', '🖼️ Change welcome image', 'welcome:photo', style='primary')])
     keyboard = s.kb(rows)
     title = 'SOQID AI · SAU2030 DIGITAL'
     photo = values.get('cover_photo')
