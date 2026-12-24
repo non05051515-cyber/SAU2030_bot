@@ -12,16 +12,28 @@ jobs:
         with: {ref: soqid-ai-digital-rebuild}
       - name: Inspect
         run: |
-          python3 - <<'PY'
-          import pathlib,re
-          files=[p for p in pathlib.Path('.').glob('*.py')]
-          for p in sorted(files): print(p, len(p.read_text(errors='ignore').splitlines()))
-          print('---KEYS---')
-          pats=['def main_menu','def .*keyboard','def .*markup','category_icons','button_icon','ui_icon','تعديل الأزرار','edit_buttons','custom_emoji','style=','InlineKeyboardButton','central','miniapp','فتح الموقع','المنتجات','عرض بالمجلدات','def .*catalog','def .*product','ADMIN','_AdminId','is_admin']
-          for p in sorted(files):
+          python3 - <<'PY' > INSPECT.txt
+          import pathlib,re,json
+          for p in sorted(pathlib.Path('.').glob('*.py')):
+              print(p, len(p.read_text(errors='ignore').splitlines()))
+          print('==MAINYML=='); print(pathlib.Path('.github/workflows/main.yml').read_text(errors='ignore'))
+          print('==DOCKER=='); print(pathlib.Path('Dockerfile').read_text(errors='ignore'))
+          for name in ['runner.py','pandora_home.py','storefront.py','button_icons.py','animated_button_icons.py','bot.py']:
+              print(f'==DEFS {name}==')
+              for i,l in enumerate(pathlib.Path(name).read_text(errors='ignore').splitlines(),1):
+                  if re.match(r'^(async def |def |class |[A-Z_]{3,} *=)',l): print(i,l.strip()[:200])
+          pats=['category_icons','button_overrides','ui_icon','edit_buttons','تعديل الأزرار','custom_emoji_id','icon_custom','central_catalog','miniapp_url','MINIAPP','فتح الموقع','عرض بالمجلدات','المتوفر','شراء','رجوع','القائمة الرئيسية','التالي','السابق','is_admin','ADMIN_IDS','_AdminId','welcome_image','صورة الترحيب','لوحة المالك','شرح الاستخدام','الشروط','الإعدادات','الدعم','Support','الإحالات','طلباتي','محفظة','المنتجات']
+          for p in sorted(pathlib.Path('.').glob('*.py')):
               if p.name.startswith('test_'): continue
-              lines=p.read_text(errors='ignore').splitlines()
-              for i,l in enumerate(lines,1):
-                  if any(re.search(x,l) for x in pats):
-                      print(f'{p}:{i}:{l.strip()[:220]}')
+              hits=[]
+              for i,l in enumerate(p.read_text(errors='ignore').splitlines(),1):
+                  if any(x in l for x in pats): hits.append(f'{i}:{l.strip()[:240]}')
+              if hits:
+                  print(f'==HITS {p} {len(hits)}=='); print('\n'.join(hits[:300]))
+          print('==CATALOG==')
+          try:
+              d=json.load(open('catalog.json')); print(type(d), list(d)[:20] if isinstance(d,dict) else len(d)); print(str(d)[:4000])
+          except Exception as e: print(e)
           PY
+          git config user.name inspect; git config user.email inspect@local
+          git add INSPECT.txt; git commit -m 'Inspection output' || true; git push origin HEAD:soqid-ai-digital-rebuild
