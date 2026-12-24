@@ -1,4 +1,4 @@
-name: inspect63
+name: inspect64
 on:
   push:
     branches: [soqid-ai-digital-rebuild]
@@ -14,5 +14,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -q pytest python-telegram-bot python-dotenv
-      - run: python -m py_compile merchant_catalog.py test_ai_sections.py
+      - run: python -m py_compile merchant_catalog.py test_ai_sections.py bot.py storefront.py pandora_home.py
       - run: head -36 test_ai_sections.py > /tmp/t.py && python /tmp/t.py
