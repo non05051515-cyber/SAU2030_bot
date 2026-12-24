@@ -88,7 +88,7 @@ def install(storefront):
         home(api, cid)
 
     def owner_panel(api, cid):
-        if cid != storefront.G.get("ADMIN_ID"):
+        if not (cid == storefront.G.get("ADMIN_ID")):
             return home(api, cid)
         button = storefront.btn
         rows = [
@@ -356,7 +356,7 @@ def _install_owner_button_editor(storefront):
 
     def owner_button_message(api, message):
         cid = message.get("chat", {}).get("id")
-        if cid != storefront.G.get("ADMIN_ID"):
+        if not (cid == storefront.G.get("ADMIN_ID")):
             return False
         ensure_tables()
         with storefront.db() as conn:
@@ -370,7 +370,7 @@ def _install_owner_button_editor(storefront):
         except Exception:
             state = {}
         raw = (message.get("text") or "").strip()
-        token = state.get("token", "")
+        print("owner_button state matched", state.get("stage"), flush=True); token = state.get("token", "")
         kind, item_id = state.get("kind"), state.get("item_id")
         if raw.lower() in ("/cancel", "/start"):
             return finish_edit(api, cid, token, "تم الإلغاء.")
