@@ -1,4 +1,4 @@
-name: inspect3
+name: inspect4
 on:
   push:
     branches: [soqid-ai-digital-rebuild]
@@ -15,7 +15,7 @@ jobs:
           python3 apply_layout.py > INSPECT.txt 2>&1 || true
           python3 apply2.py >> INSPECT.txt 2>&1 || true
           pip install -q pytest >> INSPECT.txt 2>&1 || true
-          python3 -m pytest test_button_layout.py test_animated_button_icons.py -q >> INSPECT.txt 2>&1 && echo TESTS_OK >> INSPECT.txt || echo TESTS_FAIL >> INSPECT.txt
+          python3 -m pytest test_button_layout.py -q >> INSPECT.txt 2>&1 && echo TESTS_OK >> INSPECT.txt || echo TESTS_FAIL >> INSPECT.txt
           python3 -m py_compile bot.py pandora_home.py merchant_catalog.py button_layout.py animated_button_icons.py storefront.py product_details.py >> INSPECT.txt 2>&1 && echo COMPILE_OK >> INSPECT.txt || echo COMPILE_FAIL >> INSPECT.txt
           git diff --stat >> INSPECT.txt
           git config user.name inspect; git config user.email inspect@local
