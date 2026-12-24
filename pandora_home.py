@@ -40,7 +40,7 @@ def home_button(storefront, cid, key, action=None, style=None, url=None):
     if not entry:
         return storefront.btn(key, action, storefront.ui_icon(key), style=style)
     _, ar, en = entry
-    label = storefront.ui_label(key, storefront.tr(cid, ar, en))     ; _clean = {"home_shop": "المتجر", "home_wallet": "شراء نقاط", "home_orders": "طلباتي", "home_profile": "حسابي", "home_ai_keys": "مفاتيح API", "home_referrals": "إحالة", "home_support": "الدعم", "home_language": "اللغة"}; label=_clean.get(key,label)     label = ; ; _clean.get(key, label)
+    label = storefront.ui_label(key, storefront.tr(cid, ar, en))     ; _clean = {"home_shop": "المتجر", "home_wallet": "شراء نقاط", "home_orders": "طلباتي", "home_profile": "حسابي", "home_ai_keys": "مفاتيح API", "home_referrals": "إحالة", "home_support": "الدعم", "home_language": "اللغة"}; label=_clean.get(key,label)      ; _clean.get(key, label)
     if key == "home_website":
         website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
         if not website.startswith(("https://", "http://")):
