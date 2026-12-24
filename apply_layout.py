@@ -1,21 +1,28 @@
-import pathlib,re,ast
+import pathlib,re
 def R(p): return pathlib.Path(p).read_text()
 def W(p,t): pathlib.Path(p).write_text(t)
-# test animated via decorate(markup, icons)
+# decorate: animated only, fix icon_id
+t=R('animated_button_icons.py')
+t=re.sub(r'^.*result = dict\(button.*$', '        icon = button.get("icon_custom_emoji_id") or icons.get(icon_kind(button)) or icons.get("sparkles")\n        result = dict(button, text=clean_label(button["text"]) or button["text"])\n        if icon: result["icon_custom_emoji_id"] = icon', t, flags=re.M)
+W('animated_button_icons.py',t); print('decorate fixed')
+# pandora home_button url param, title nav/sections, menu row, dedup item_label
+t=R('pandora_home.py')
+t=t.replace('def home_button(storefront, cid, key, action=None, style=None):','def home_button(storefront, cid, key, action=None, style=None, url=None):')
+t=t.replace('return storefront.btn(label, url=STORE_URL, icon=icon, style=style)','return storefront.btn(label, url=url or STORE_URL, icon=icon, style=style)')
+t=t.replace('"shop": "Products"}','"shop": "Products", "navigation": "Navigation", "sections": "Sections"}')
+if 'ownerbuttons:list:navigation' not in t:
+ t=t.replace('[storefront.btn("Back", "admin")],','[storefront.btn("Navigation", "ownerbuttons:list:navigation:0", style="primary"), storefront.btn("Sections", "ownerbuttons:list:sections:0", style="primary")],\n            [storefront.btn("Back", "admin")],')
+blk='''        if kind == "navigation":
+            import button_layout as _bl
+            choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+        elif kind == "sections":
+            import merchant_catalog as _mc
+            choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
+'''
+if t.count(blk)>1: t=t.replace(blk,'',1)
+W('pandora_home.py',t); print('pandora fixed')
+# test animated via decorate markup dict + sparkles icon, source assert list:navigation
 t=R('test_button_layout.py')
-t=t.replace('abi.decorate_button({"text": text, "callback_data": "merchant:section:chatgpt:0"}, {"merchant:section:chatgpt:0": "999"})','abi.decorate([[{"text": text, "callback_data": "merchant:section:chatgpt:0"}]], {"merchant:section:chatgpt:0": "999"})[0][0]')
+t=re.sub(r'abi\.decorate\(.*?\[0\]\[0\]','abi.decorate({"inline_keyboard": [[{"text": text, "callback_data": "merchant:section:chatgpt:0"}]]}, {"sparkles": "999"})["inline_keyboard"][0][0]',t)
+t=t.replace('ownerbuttons:navigation','ownerbuttons:list:navigation').replace('ownerbuttons:sections','ownerbuttons:list:sections')
 W('test_button_layout.py',t); print('test fixed')
-# merchant section top rows: insert after first rows=[] inside def section
-src=R('merchant_catalog.py'); tree=ast.parse(src)
-for n in tree.body:
- if isinstance(n,ast.FunctionDef) and n.name=='section':
-  lines=src.splitlines(True)
-  for i in range(n.lineno-1,n.end_lineno):
-   if lines[i].strip()=='rows = []':
-    indent=lines[i][:len(lines[i])-len(lines[i].lstrip())]
-    ins=indent+'if category == "all_products":\n'+indent+'    rows.append([bl.nav_btn(s, cid, "nav_folders", "merchant:folders")])\n'+indent+'    rows.append([bl.nav_btn(s, cid, "nav_search", "search"), bl.nav_btn(s, cid, "nav_available", "merchant:section:available:0")])\n'
-    if 'nav_folders' not in src:
-     lines.insert(i+1,ins); W('merchant_catalog.py',''.join(lines)); print('section top inserted')
-    break
-  break
-print('nav_folders now','nav_folders' in R('merchant_catalog.py'))
