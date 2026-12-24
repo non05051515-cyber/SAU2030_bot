@@ -1,30 +1,57 @@
+merchant ok
 test updated
-DOCKER TESTS ['test_discounts', 'test_payment_execution', 'test_sync_client', 'test_subscriptions', 'test_order_inputs', 'test_email_codes', 'test_category_codes', 'test_notification_bot', 'test_runner', 'test_admin_icons', 'test_animated_button_icons', 'test_group_notifications']
-e "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 802, in action
-    return section(api, cid, parts[2], page)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 570, in section
-    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
-    ^^^
-UnboundLocalError: cannot access local variable 'nav' where it is not associated with a value
-
+to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a18a0>
+  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a1300>
+  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab5967a0>
+  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab5955d0>
+  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab596d40>
+  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/product_options.py:8: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a06d0>
+  c.execute('CREATE TABLE IF NOT EXISTS quantity_input (cid INTEGER PRIMARY KEY, pid TEXT)')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/product_options.py:8: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a1300>
+  c.execute('CREATE TABLE IF NOT EXISTS quantity_input (cid INTEGER PRIMARY KEY, pid TEXT)')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+............
 ======================================================================
-FAIL: test_start_has_store_actions_and_owner_only_dashboard (test_category_codes.CodePage.test_start_has_store_actions_and_owner_only_dashboard)
+ERROR: test_live_brand_catalog_lists_five_brands_and_zero_stock (test_category_codes.CodePage.test_live_brand_catalog_lists_five_brands_and_zero_stock)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_category_codes.py", line 45, in test_start_has_store_actions_and_owner_only_dashboard
-    self.assertIn('merchant:section:chatgpt',shop_buttons)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'merchant:section:chatgpt' not found in "{'inline_keyboard': [[{'text': 'عرض بالمجلدات', 'callback_data': 'merchant:folders', 'style': 'primary'}], [{'text': 'بحث', 'callback_data': 'search', 'style': 'primary'}, {'text': 'المتوفر', 'callback_data': 'merchant:section:available:0', 'style': 'success'}], [{'text': 'ChatGPT Plus 1 Month official recharge CDK · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_1', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Go 1 Month official recharge CDK · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_2', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT PRO $100 1 Month official recharge · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_3', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 500M tokens · 6D · 19.70 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_4', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 100M tokens · 3D · 4.80 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_5', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 50M tokens · 2D · 2.90 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_6', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 10M tokens · 1D · 1.20 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_7', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT PLUS APPLE PAY 1M NW · 5.20 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_8', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Business Team Admin 5 Slot 1m · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_9', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Plus PIXPAY (Codex verified) · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_10', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Plus 12 Months official recharge · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_11', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT PRO 200$ 1 Month official recharge · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_12', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': '1/8', 'callback_data': 'noop', 'style': 'primary'}, {'text': 'التالي', 'callback_data': 'merchant:section:all_products:1', 'style': 'primary'}], [{'text': 'رجوع', 'callback_data': 'home', 'style': 'danger'}, {'text': 'القائمة الرئيسية', 'callback_data': 'home', 'style': 'danger'}], [{'text': 'تحديث', 'callback_data': 'merchant:section:all_products:0', 'style': 'primary'}]]}"
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_category_codes.py", line 22, in test_live_brand_catalog_lists_five_brands_and_zero_stock
+    self.bot.action(self.api,7,'merchant:folders')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 570, in action
+    return _previous_action_stars(a,c,x)
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 563, in action
+    return _previous_action(a,c,x)
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 796, in action
+    folders(api, cid); return True
+    ~~~~~~~^^^^^^^^^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 516, in folders
+    ar = s.lang(cid) == "ar"
+         ^^^^^^
+AttributeError: module 'storefront' has no attribute 'lang'
 
 ----------------------------------------------------------------------
-Ran 125 tests in 11.854s
+Ran 125 tests in 9.668s
 
-FAILED (failures=1, errors=1)
+FAILED (errors=1)
 
 UNITTEST_RC 1
 .....                                                                    [100%]
-5 passed in 0.06s
+5 passed in 0.04s
 TESTS_OK
 COMPILE_OK
- INSPECT.txt | 30 +++++++++++-------------------
- 1 file changed, 11 insertions(+), 19 deletions(-)
+ INSPECT.txt            | 60 +++++++++++++++++++++++++++++++++++---------------
+ test_category_codes.py |  4 ++--
+ 2 files changed, 44 insertions(+), 20 deletions(-)
