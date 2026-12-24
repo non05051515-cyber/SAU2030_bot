@@ -16,7 +16,7 @@ LABELS = {
     'ui_welcome_preview': 'معاينة رسالة الترحيب',
 }
 
-MAIN_A_BUTTONS = {
+MAIN_A_BUTTONS = {'ui_store_premium': ('المتجر','Store'), 'ui_prices': ('قائمة الأسعار','Price list'), 'ui_transactions': ('المعاملات','Transactions'), 'ui_orders': ('طلباتي','My orders'), 'ui_profile': ('حسابي','My account'), 'ui_ai_keys': ('مفاتيح API','API keys'), 'ui_reviews': ('التقييمات','Reviews'), 'nav_back': ('رجوع','Back'), 'nav_main': ('الرئيسية','Home'), 'nav_refresh': ('تحديث','Refresh'),
     'ui_main_guide': ('🎬 شرح استخدام الموقع', '🎬 How to use the website'),
     'ui_open_store': ('🛍️ زيارة الموقع', '🛍️ Visit website'),
     'ui_start': ('🚀 ابدأ', '🚀 Start'),
@@ -190,7 +190,7 @@ def show(api, cid):
         [home_button(cid, 'ui_ai_keys', 'مفاتيح API', 'API keys', 'merchant:aikeys', style='success')],
         [home_button(cid, 'ui_main_referrals', 'إحالة', 'Referral', 'referrals')],
         [home_button(cid, 'ui_reviews', 'التقييمات', 'Reviews', 'support'), home_button(cid, 'ui_warranty', 'الضمان', 'Warranty', 'support'), home_button(cid, 'ui_main_support', 'الدعم', 'Support', 'support', style='danger')],
-        [home_button(cid, 'ui_language', 'اللغة', 'Language', 'settings:lang', style='primary'), home_web_app_button(cid, 'ui_open_store', 'الموقع الرسمي', 'Official site', 'https://soqid.app')],
+        [home_button(cid, 'ui_language', 'اللغة', 'Language', 'settings:lang', style='primary')], [home_web_app_button(cid, 'ui_open_store', 'الموقع الرسمي', 'Official site', 'https://soqid.app')],
     ]
     if cid == s.G.get('ADMIN_ID'):
         rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
