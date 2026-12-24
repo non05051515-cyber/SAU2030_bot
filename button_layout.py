@@ -64,8 +64,10 @@ def make_button(s, cid, key, default_label, action=None, style=None,
 def nav_btn(s, cid, key, action, style=None, suffix=""):
     ar, en, default_style = NAV_BUTTONS[key]
     label = ar if _lang(s, cid) == "ar" else en
-    return make_button(s, cid, key, label, action,
-                       style=style or default_style, suffix=suffix)
+    button = make_button(s, cid, key, label, action,
+                         style=style or default_style, suffix=suffix)
+    button['_edit_key'] = key
+    return button
 
 
 def product_btn(s, cid, key, default_label, action, icon=None, suffix=""):

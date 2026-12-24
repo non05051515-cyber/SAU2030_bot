@@ -1,6 +1,7 @@
 """Wholesale storefront navigation and owner-managed welcome content."""
 from decimal import Decimal, ROUND_HALF_UP
 import storefront as s
+import owner_buttons
 
 DEFAULTS = {
     'ar': '👋 <b>أهلًا بك في SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\n\n🛍 اختر المنتج لعرض السعر والمخزون.\n📦 التسليم تلقائي بعد الدفع عند توفر المخزون.',
@@ -68,16 +69,18 @@ def button(key, action):
     return s.btn(s.ui_label(key, LABELS[key]), action, s.ui_icon(key))
 
 
-def home_button(cid, key, ar, en, action, style=None):
+def home_button(cid, key, ar, en, action, style=None, edit_key=None):
     default = s.tr(cid, ar, en)
     s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
-    return s.btn(s.ui_label(key, default), action, s.ui_icon(key), style=style)
+    button = s.btn(s.ui_label(key, default), action, s.ui_icon(key), style=style)
+    button['_edit_key'] = edit_key or key
+    return button
 
 
 def home_web_app_button(cid, key, ar, en, url):
     default = s.tr(cid, ar, en)
     s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
-    button = {'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'success'}
+    button = {'_edit_key': key, 'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'success'}
     icon = s.ui_icon(key)
     if icon:
         button['icon_custom_emoji_id'] = icon
@@ -174,13 +177,7 @@ def _receive_button_search(api, message):
     return True
 
 
-def show(api, cid):
-    s.reset_navigation_state(cid)
-    values = settings()
-    lang = s.prefs(cid)[0]
-    balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-    text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
-        cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
+def home_rows(cid):
     rows = [
         [home_button(cid, 'ui_store_premium', 'المتجر', 'Store', 'merchant:shop', style='success')],
         [home_button(cid, 'ui_prices', 'قائمة الأسعار', 'Price list', 'merchant:shop'),
@@ -188,13 +185,22 @@ def show(api, cid):
         [home_button(cid, 'ui_transactions', 'المعاملات', 'Transactions', 'wallet'), home_button(cid, 'ui_orders', 'طلباتي', 'My orders', 'myorders'), home_button(cid, 'ui_profile', 'حسابي', 'My account', 'profile', style='success')], [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
          ],
         [home_button(cid, 'ui_ai_keys', 'مفاتيح API', 'API keys', 'merchant:aikeys', style='success')],
-        [home_button(cid, 'ui_main_referrals', 'إحالة', 'Referral', 'referrals')],
+        [home_button(cid, 'ui_main_referrals', 'إحالة', 'Referral', 'referrals', edit_key='ui_referral_short')],
         [home_button(cid, 'ui_reviews', 'التقييمات', 'Reviews', 'support'), home_button(cid, 'ui_warranty', 'الضمان', 'Warranty', 'support'), home_button(cid, 'ui_main_support', 'الدعم', 'Support', 'support', style='danger')],
         [home_button(cid, 'ui_language', 'اللغة', 'Language', 'settings:lang', style='primary')], [home_web_app_button(cid, 'ui_open_store', 'الموقع الرسمي', 'Official site', 'https://soqid.app')],
     ]
-    if cid == s.G.get('ADMIN_ID'):
-        rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
-        rows.append([home_button(cid, 'ui_welcome_photo', '🖼️ تغيير صورة الترحيب', '🖼️ Change welcome image', 'welcome:photo', style='primary')])
+    return rows
+
+
+def show(api, cid):
+    s.reset_navigation_state(cid)
+    values = settings()
+    lang = s.prefs(cid)[0]
+    balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
+        cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
+    rows = home_rows(cid)
+    rows.extend(owner_buttons.controls(s, cid))
     keyboard = s.kb(rows)
     text = '''💎✨ <b>SOQID | سوقيد</b> ✨💎
 🛍️ <b>متجرك الرقمي الفخم</b>

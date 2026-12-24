@@ -2,6 +2,7 @@
 import json,os,time,urllib.request,threading,http.client
 import required_group
 import animated_button_icons
+import owner_buttons
 import customer_inbox
 import telegram_payments
 from pathlib import Path
@@ -69,15 +70,15 @@ class API:
   print(f'Animated button icons: {len(self._animated_button_icons)}/{len(candidates)} verified'
         + (f'; unavailable: {unavailable}' if unavailable else ''), flush=True)
 
- def button_markup(self, markup):
+ def button_markup(self, markup, cid=None):
   icons = self._animated_button_icons if CONFIG.get('custom_icons_enabled') else {}
-  return animated_button_icons.decorate(markup, icons)
+  return owner_buttons.render(storefront, cid, markup, icons)
 
  def call(self, m, **d):
   markup = d.get('reply_markup')
   if not isinstance(markup, dict):
    return self._request(m, **d)
-  markup = self.button_markup(markup)
+  markup = self.button_markup(markup, d.get("chat_id"))
   result = self._request(m, **dict(d, reply_markup=markup))
   error = self.last_error or {}
   description = error.get('description', '').lower()
@@ -343,7 +344,7 @@ def main():
       if data=='required_group:verify':
        if required_group.verify(a,c) and not channel_catalog.resume(a,c):storefront.start(a,c)
       elif c==ADMIN_ID or required_group.approved(c):
-       if storefront.owner_button_action(a,c,data):continue
+       if owner_buttons.action(storefront,a,c,data):continue
        if data in ('home','enter_store'):
         storefront.home(a,c);continue
        if data=='settings:lang':
@@ -371,6 +372,8 @@ def main():
      with storefront.db() as receipt_db:
       awaiting_receipt=receipt_db.execute('SELECT 1 FROM receipts WHERE cid=?',(c,)).fetchone()
      if awaiting_receipt and storefront.receipt(a,m):continue
+    if owner_buttons.message(storefront,a,m):continue
+    txt=owner_buttons.original_reply(txt)
     if not txt.startswith('/start') and 'handle_order_input' in globals() and handle_order_input(a,m):continue
     customer_inbox.capture(m)
     if txt.startswith('/start'):channel_catalog.remember(c,txt)
@@ -555,6 +558,9 @@ def apply_chatgpt_stock_update():
  print('ChatGPT stock update verified:',rows,flush=True)
 
 _initialize_runtime()
+# Older Telegram messages and reply keyboards can still target the retired panel.
+storefront.admin_panel = storefront.home
+owner_buttons.install(storefront)
 
 _previous_action = action
 def action(a,c,x):
@@ -566,6 +572,7 @@ handle_action = action
 import payment_mode as _pm
 _previous_action_stars=action
 def action(a,c,x):
+    if x == 'admin': return storefront.home(a,c)
     if _pm.blocked_callback(x): return storefront._blocked_notice(a,c)
     return _previous_action_stars(a,c,x)
 handle_action=action
