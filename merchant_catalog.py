@@ -395,7 +395,7 @@ def shop(api, cid, page=0):
         s.UI_ICON_LABELS.setdefault(category, category_default)
         label = MINI_SECTION_NAMES.get(category, category_default)
         buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
-                             brand_icon(category) or s.product_button_icon(category, cid) or s.ui_icon(category),
+                             s.ui_icon(category) or s.ui_icon(str(category).lower()) or brand_icon(category) or s.product_button_icon(category, cid),
                              style="primary"))
     rows.extend([buttons[index:index + 2] for index in range(0, len(buttons), 2)])
 
