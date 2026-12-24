@@ -525,7 +525,7 @@ def folders(api, cid):
         icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
         rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="success")])
     rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
-    s.send(api, cid, "Sections", rows)
+    s.send(api, cid, s.tr(cid, "الأقسام", "Sections"), s.kb(rows))
 
 
 
@@ -569,7 +569,9 @@ def section(api, cid, category, page=0):
     nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
     if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
     rows.append(nav)
-    rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
+    _back = "home" if category in ("all_products", "available") else "merchant:folders"
+    rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
+    rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
                  s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
     title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_products" else category_name(cid, category))
@@ -607,7 +609,9 @@ def bestsellers(api, cid):
     if not rows:
         text += "\n\n" + s.tr(cid, "سيظهر الترتيب بعد اكتمال أول طلبات البيع.",
                                 "Products will appear here after the first completed sales.")
-    rows.append([s.btn(s.tr(cid, "🛍 تصفح المتجر", "🛍 Browse shop"), "merchant:shop")])
+    _back = "home" if category in ("all_products", "available") else "merchant:folders"
+    rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
+    rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
     return s.send(api, cid, text, s.kb(rows))
 
 
@@ -856,11 +860,15 @@ def install(namespace):
         rows.extend(display_row(i) for i, (name, _) in enumerate(MINI_PRODUCTS)
                     if query.casefold() in name.casefold())
         if not rows:
-            rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+            _back = "home" if category in ("all_products", "available") else "merchant:folders"
+            rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
+            rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
             return s.send(api, cid,
                 s.tr(cid, "لم أجد منتجًا بهذا الاسم. جرّب كلمة أخرى.", "No matching products. Try another search term."),
                 s.kb(rows))
-        rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+        _back = "home" if category in ("all_products", "available") else "merchant:folders"
+        rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
+        rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
         return s.send(api, cid,
             s.tr(cid, f"🔍 نتائج البحث عن: <b>{s.esc(query)}</b>", f"🔍 Search results for: <b>{s.esc(query)}</b>"),
             s.kb(rows))
