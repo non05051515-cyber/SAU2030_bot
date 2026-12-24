@@ -572,7 +572,6 @@ def section(api, cid, category, page=0):
     _back = "home" if category in ("all_products", "available") else "merchant:folders"
     rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
     rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
-                 s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
     message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
     title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_products" else category_name(cid, category))
     return s.send(api, cid, "<b>" + s.esc(title) + "</b>\n\n" + message, s.kb(rows))

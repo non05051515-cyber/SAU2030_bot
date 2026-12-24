@@ -1,20 +1,331 @@
-safe back 2
-safe back 3
-safe back 4
-Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 13, in <module>
-    mt=''.join(out); m.write_text(mt); ast.parse(mt); print('merchant parse ok')
-                                       ~~~~~~~~~^^^^
-  File "/usr/lib/python3.14/ast.py", line 46, in parse
-    return compile(source, filename, mode, flags,
-                   _feature_version=feature_version, optimize=optimize)
-  File "<unknown>", line 575
-    s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
-IndentationError: unexpected indent
+drop orphan s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
+merchant parse ok
+== merchant_catalog.py 560 600
+560 quantity = stock(pid)
+561 title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
+562 quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
+563 item_icon = s.product_button_icon(pid, cid) or brand_icon(title) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
+564 rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
+565 item_icon, style=product_style(pid))])
+566 if page or (page + 1) * PAGE_SIZE < len(candidates):
+567 nav = []
+568 if page > 0: nav.append(bl.nav_btn(s, cid, "nav_prev", f"merchant:section:{category}:{page-1}"))
+569 nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
+570 if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
+571 rows.append(nav)
+572 _back = "home" if category in ("all_products", "available") else "merchant:folders"
+573 rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
+574 rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
+575 message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "The
+576 title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "al
+577 return s.send(api, cid, "<b>" + s.esc(title) + "</b>\n\n" + message, s.kb(rows))
+578 
+579 
+580 def featured(api, cid):
+581 rows = []
+582 for category in CATEGORY_NAMES:
+583 if not shop_section_visible(category):
+584 continue
+585 rows.append([s.btn(category_name(cid, category), "merchant:section:" + category,
+586 s.ui_icon(category), style="primary")])
+587 text = s.tr(cid,
+588 "✨ <b>المنتجات المميزة</b> — اختر القسم لعرض المنتجات والوصف والصورة.",
+589 "✨ <b>Featured products</b> — choose a category to see products, descriptions and images.")
+590 all_label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
+591 rows.append([s.btn(all_label, "merchant:section:all_products", s.ui_icon("shop_all_products"))])
+592 return s.send(api, cid, text, s.kb(rows))
+593 
+594 
+595 def bestsellers(api, cid):
+596 with s.db() as db:
+597 sold = db.execute("""SELECT pid,COUNT(*) AS total FROM orders
+598 WHERE status IN ('paid','delivered') GROUP BY pid ORDER BY total DESC,pid LIMIT 8""").fetchall()
+599 rows = []
+600 for pid, total in sold:
+== storefront.py 213 def btn(text, action, icon=None, style=None):
+  214 if str(action).startswith(('item:', 'options:')) and '|' in text:
+  215 pid = str(action).split(':', 1)[1]
+  216 style = 'success' if in_stock(pid) and Decimal(str(product_stock(pid))) > 0 else 'danger'
+  217 result = {'text': text, 'callback_data': action}
+  218 if icon and G['CONFIG'].get('custom_icons_enabled'):
+  219 result['icon_custom_emoji_id'] = str(icon)
+  220 if style:
+  221 result['style'] = style
+  222 return result
+  223 
+== storefront.py 225 def kb(rows):
+  226 return {'inline_keyboard': rows}
+  227 
+  228 
+  229 def product_keyboard(cid, rows, route='p'):
+  230 import category_codes
+  231 rows = category_codes.add_rows(sys.modules[__name__], cid, rows, route)
+  232 target = 'USD' if prefs(cid)[1] == 'SAR' else 'SAR'
+  233 label = (tr(cid, 'تحويل العملة إلى الدولار', 'Switch currency to USD')
+  234 if target == 'USD' else tr(cid, 'تحويل العملة إلى الريال السعودي', 'Switch currency to SAR'))
+  235 return kb(rows + [[btn(label, 'currencyview:' + target + ':' + route,
+== merchant_catalog.py 326 def brand_icon(title):
+  327 import animated_button_icons
+  328 name = title.casefold()
+  329 if "openai" in name and "codex" not in name:
+  330 name = "chatgpt"
+  331 for brand, domain, kind in BRAND_RULES:
+  332 if brand in name:
+  333 key = brand.replace(" ", "_")
+  334 return (s.ui_icon(key) or s.G.get("PRODUCTS", {}).get(key, {}).get("custom_emoji_id")
+  335 or animated_button_icons.CANDIDATES[kind][0])
+  336 return None
+  337 
+  338 
+== merchant_catalog.py 339 def display_row(i, category="direct", page=0):
+  340 name = MINI_PRODUCTS[i][0]
+  341 return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(name))]
+  342 
+  343 
+  344 def display_details(api, cid, value):
+  345 parts = value.split(":")
+  346 raw = parts[1]
+  347 if not re.fullmatch(r"[0-9]{1,4}", raw) or int(raw) >= len(MINI_PRODUCTS):
+  348 return shop(api, cid)
+  349 name, description = MINI_PRODUCTS[int(raw)]
+  350 text = "<b>" + s.esc(name) + "</b>"
+  351 if description:
+== pandora_home.py 10 HOME_BUTTONS = (
+  11 ("home_website", "🌐 فتح الموقع", "Open Website"),
+  12 ("home_settings", "\u2699\ufe0f \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a", "Settings"),
+  13 ("home_ownerbuttons", "\U0001f39b \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0623\u0632\u0631\u0627\u0631", "Edit buttons"),
+  14 ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
+  15 ("home_shop", "\U0001f6cd \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a", "Products"),
+  16 ("home_ai_keys", "\u0645\u0641\u0627\u062a\u064a\u062d API", "AI Keys"),
+  17 ("home_wallet", "💰 المحفظة", "💰 Wallet"),
+  18 ("home_orders", "📦 طلباتي", "📦 Orders"),
+  19 ("home_profile", "👤 حسابي", "👤 Profile"),
+  20 ("home_referrals", "🌟 الإحالات", "🌟 Refer & Earn"),
+  21 ("home_api", "🔗 API", "🔗 API"),
+  22 ("home_support", "💬 الدعم", "💬 Support"),
+  23 ("home_language", "🌐 اللغة", "🌐 Language"),
+  24 ("home_supplier", "🏷️ كن مورّدًا", "🏷️ Become our supplier"),
+  25 ("home_owner", "👑 لوحة المالك", "👑 Owner panel"),
+  26 )
+  27 
+  28 
+  29 SHOP_PAGE_BUTTONS = (
+  30 ("shop_all_products", "🛍️ المنتجات", "🛍️ Products"),
+  31 ("ai_accounts", "🤖 حسابات AI", "🤖 AI Accounts"),
+  32 ("api_keys", "مفاتيح API", "API Keys"),
+  33 )
+  34 
+  35 
+  36 def home_button(storefront, cid, key, action=None, style=None, url=None):
+  37 entry = next((item for item in HOME_BUTTONS if item[0] == key), None)
+  38 if not entry:
+  39 return storefront.btn(key, action, storefront.ui_icon(key), style=style)
+  40 _, ar, en = entry
+  41 label = storefront.ui_label(key, storefront.tr(cid, ar, en))
+  42 if key == "home_website":
+  43 website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+  44 if not website.startswith(("https://", "http://")):
+== pandora_home.py 37 entry = next((item for item in HOME_BUTTONS if item[0] == key), None)
+  38 if not entry:
+  39 return storefront.btn(key, action, storefront.ui_icon(key), style=style)
+  40 _, ar, en = entry
+  41 label = storefront.ui_label(key, storefront.tr(cid, ar, en))
+  42 if key == "home_website":
+  43 website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+  44 if not website.startswith(("https://", "http://")):
+  45 website = "https://soqid.app"
+  46 button = {"text": label, "url": website}
+  47 icon = storefront.ui_icon(key)
+  48 if icon:
+  49 button["icon_custom_emoji_id"] = icon
+  50 if style:
+  51 button["style"] = style
+  52 return button
+  53 return storefront.btn(label, action, storefront.ui_icon(key), style=style)
+  54 
+  55 
+  56 def install(storefront):
+  57 storefront._pandora_home_override = True
+  58 def home(api, cid):
+  59 website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+  60 if not website.startswith(("https://", "http://")):
+  61 website = "https://soqid.app"
+  62 
+  63 text = storefront.tr(
+  64 cid,
+  65 "👋 أهلًا بكم في متجر SOQID الرقمي!\n\n"
+  66 "💬 للدعم والاستفسارات: " + storefront.SUPPORT + "\n"
+  67 "🌐 موقعنا الإلكتروني: " + website + "\n\n"
+  68 "اختر الخدمة من القائمة:",
+  69 "👋 Welcome to the SOQID Digital Store!\n\n"
+  70 "💬 Support: " + storefront.SUPPORT + "\n"
+  71 "🌐 Website: " + website + "\n\n"
+== pandora_home.py 168 for key, ar, en in HOME_BUTTONS]
+  169 if kind == "shop":
+  170 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+  171 for key, ar, en in SHOP_PAGE_BUTTONS]
+  172 if kind == "navigation":
+  173 import button_layout as _bl
+  174 return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
+  175 if kind == "sections":
+  176 import merchant_catalog as _mc
+  177 _mc=__import__("merchant_catalog"); _ks=list(_mc.MINI_SECTION_ORDER)+[k for k in ("api_keys","ai_accounts") if k not in _mc.MINI_SECTION_ORDER]
+  178 return [(f"section:{k}", storefront.ui_label(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k))) for k in _ks]
+  179 if kind == "categories":
+  180 for pid, product in storefront.G.get("PRODUCTS", {}).items():
+  181 if pid not in seen:
+  182 seen.add(pid)
+  183 items.append((str(pid), storefront.category_label(pid, cid) or product.get("name", pid)))
+  184 with storefront.db() as conn:
+  185 custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fetchall()
+  186 for pid, label in custom:
+  187 pid = str(pid)
+  188 if pid not in seen:
+  189 seen.add(pid)
+  190 items.append((pid, storefront.category_label(pid, cid) or label))
+  191 return items
+  192 
+  193 for pid in storefront.VARIANTS:
+  194 pid = str(pid)
+  195 if pid not in seen:
+  196 seen.add(pid)
+  197 items.append((pid, storefront.name(pid, cid)))
+  198 with storefront.db() as conn:
+  199 custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY rowid").fetchall()
+  200 for pid, label in custom_products:
+  201 pid = str(pid)
+  202 if pid not in seen:
+== pandora_home.py 281 choices = HOME_BUTTONS if kind == "home" else SHOP_BUTTONS
+  282 entry = next((x for x in choices if x[0] == item_id), None)
+  283 if entry:
+  284 return storefront.ui_label(item_id, storefront.tr(cid, entry[1], entry[2]))
+  285 return item_id
+  286 return category_label(cid, item_id)
+  287 def category_hidden(item_id):
+  288 ensure_tables()
+  289 with storefront.db() as conn:
+  290 row = conn.execute(
+  291 "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
+  292 (str(item_id),)).fetchone()
+  293 return bool(row and row[0])
+  294 
+  295 def shop_hidden(item_id):
+  296 ensure_tables()
+  297 with storefront.db() as conn:
+  298 row = conn.execute(
+  299 "SELECT hidden FROM owner_button_hidden WHERE kind='shop' AND item_id=?",
+  300 (str(item_id),)).fetchone()
+  301 return bool(row and row[0])
+  302 
+  303 def show_detail(api, cid, token, item=None):
+  304 item = item or target(cid, token)
+  305 if not item:
+  306 return show_menu(api, cid)
+  307 kind, item_id, page = item
+  308 label = item_label(cid, kind, item_id)
+  309 hidden = (category_hidden(item_id) if kind == "categories" else
+  310 (shop_hidden(item_id) if kind == "shop" else
+  311 (False if kind in ("home", "navigation", "sections") else not storefront.product_visible(item_id))))
+  312 visibility_text = "✅ إظهار الزر في المتجر" if hidden else "🗑 حذف الزر كاملًا من المتجر"
+  313 rows = [
+  314 [storefront.btn("✏️ تعديل الاسم المتحركة", "ownerbuttons:edit:" + token)],
+  315 [storefront.btn(storefront.tr(cid, "إضافة أيقونة", "Add icon"), f"ownerbuttons:icon:{kind}:{token}", style="primary")],
+TERM storefront.py 3360 """Separate photo and full text so Telegram's caption limit never drops terms."""
+TERM storefront.py 4626 send(api, cid, tr(cid, '🛡 تختلف شروط الضمان حسب المنتج. راجع وصفه قبل الطلب. للاستفسار: ', '🛡 Warranty terms vary by product. Read its description before ordering. Q
+TERM storefront.py 4796 """Separate photo and full text so Telegram's caption limit never drops terms."""
+TERM storefront.py 5752 send(api, cid, tr(cid, '🛡 تختلف شروط الضمان حسب المنتج. راجع وصفه قبل الطلب. للاستفسار: ', '🛡 Warranty terms vary by product. Read its description before ordering. Q
+TERM storefront.py 7556 """Separate photo and full text so Telegram's caption limit never drops terms."""
+TERM storefront.py 8706 send(api, cid, tr(cid, '🛡 تختلف شروط الضمان حسب المنتج. راجع وصفه قبل الطلب. للاستفسار: ', '🛡 Warranty terms vary by product. Read its description before ordering. Q
+TERM storefront.py 8924 """Separate photo and full text so Telegram's caption limit never drops terms."""
+TERM storefront.py 9966 send(api, cid, tr(cid, '🛡 تختلف شروط الضمان حسب المنتج. راجع وصفه قبل الطلب. للاستفسار: ', '🛡 Warranty terms vary by product. Read its description before ordering. Q
+animated lines 188
+106 ('document', ('🧾', '📋', 'طلباتي', 'الطلبات', 'orders', 'details', 'التفاصيل')),
+107 ('popular', ('🔥', 'الأكثر مبيع', 'bestsellers')),
+108 ('help', ('❓', '💡', 'الأسئلة', 'faq', 'help', 'اقترح')),
+109 ('link', ('🔗', 'رابط', 'link')),
+110 ('key', ('🔑', 'api', 'مفاتيح', 'كود', 'code')),
+111 ('robot', ('🤖', 'chatgpt', 'حسابات ai')),
+112 ('clock', ('⏰', '⏳', 'دقيقة', 'ساعة', 'minutes', 'hours')),
+113 ('gift', ('🎁', 'العروض', 'promotions')),
+114 ('lock', ('🔐', '🔒', 'خاص', 'private')),
+115 ('video', ('📺', '🎬', 'iptv', 'youtube', 'netflix', 'capcut')),
+116 ('sparkles', ('claude', 'كلود')),
+117 ('refresh', ('🔄', 'تحديث', 'تجديد', 'refresh', 'renew')),
+118 ('settings', ('⚙', '🎛', 'الإعدادات', 'إعداد', 'settings', 'إدارة')),
+119 ('shop', ('🛍', '🛒', 'المتجر', 'المنتجات', 'products', 'store', 'shop')),
+120 ('stock', ('📦',)),
+121 )
+122 
+123 ROUTE_ICONS = {
+124 'enter_store': 'start', 'home': 'home', 'products': 'shop',
+125 'admin': 'settings', 'support': 'support', 'wallet': 'wallet',
+126 'wallet:topup': 'money', 'myorders': 'document', 'referrals': 'referrals',
+127 'ad:icons': 'palette', 'admin:icons': 'palette', 'admin:stats': 'stats',
+128 'settings:main': 'settings', 'coupon:*': 'coupon',
+129 }
+130 ACTION_ICONS = {
+131 'lang': 'language', 'setlang': 'language', 'currencyview': 'currency',
+132 'setcurrency': 'currency', 'category': 'folder', 'cat': 'folder',
+133 'item': 'stock', 'product': 'stock', 'options': 'stock', 'chooseqty': 'stock',
+134 'buy': 'payment', 'topup': 'money', 'broadcasttime': 'clock',
+135 'seticon': 'palette', 'txtedit': 'edit', 'txtpick': 'edit',
+136 }
+137 
+138 
+139 def select_animated(stickers):
+140 animated = {s['custom_emoji_id'] for s in stickers
+141 if s.get('custom_emoji_id') and (s.get('is_animated') or s.get('is_video'))}
+142 return {kind: icon for kind, ids in CANDIDATES.items()
+143 if (icon := next((candidate for candidate in ids if candidate in animated), None))}
+144 
+145 
+146 def icon_kind(button):
+147 if button.get('pay'):
+148 return 'payment'
+149 label = button['text'].casefold().replace('\ufe0f', '').strip()
+150 route = button.get('callback_data', '')
+151 for kind, terms in LABEL_ICONS:
+152 if any(term in label for term in terms):
+153 return kind
+154 return ROUTE_ICONS.get(route) or ACTION_ICONS.get(route.partition(':')[0]) or (
+155 'link' if button.get('url') or button.get('web_app') else 'sparkles')
+156 
+157 
+158 def map_buttons(markup, transform):
+159 for key in ('inline_keyboard', 'keyboard'):
+160 if key in markup:
+161 return dict(markup, **{key: [[transform(button) for button in row] for row in markup[key]]})
+162 return markup
+163 
+164 
+165 def decorate(markup, icons):
+166 def decorate_button(button):
+167 if isinstance(button, str):
+168 button = {'text': button}
+169 icon = button.get('icon_custom_emoji_id')
+170 if not icon and icons:
+171 icon = icons.get(icon_kind(button)) or icons.get('sparkles')
+172 icon = button.get("icon_custom_emoji_id") or icons.get(icon_kind(button)) or icons.get("sparkles")
+173 result = dict(button, text=clean_label(button["text"]) or button["text"])
+174 if icon: result["icon_custom_emoji_id"] = icon
+175 if icon:
+176 result['icon_custom_emoji_id'] = icon
+177 return result
+178 
+179 return map_buttons(markup, decorate_button)
+180 
+181 
+182 def without_icons(markup):
+183 def strip(button):
+184 if isinstance(button, dict) and 'icon_custom_emoji_id' in button:
+185 return {key: value for key, value in button.items() if key != 'icon_custom_emoji_id'}
+186 return button
+187 
+188 return map_buttons(markup, strip)
 .....                                                                    [100%]
-5 passed in 0.81s
+5 passed in 0.03s
 TESTS_OK
-Sorry: IndentationError: unexpected indent (merchant_catalog.py, line 575)COMPILE_FAIL
- INSPECT.txt         | 18 +++++++-----------
- merchant_catalog.py | 12 ++++++------
- 2 files changed, 13 insertions(+), 17 deletions(-)
+COMPILE_OK
+ INSPECT.txt         | 344 +++++++++++++++++++++++++++++++++++++++++++++++++---
+ merchant_catalog.py |   1 -
+ 2 files changed, 326 insertions(+), 19 deletions(-)
