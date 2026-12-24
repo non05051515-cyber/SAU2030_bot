@@ -33,7 +33,7 @@ SHOP_PAGE_BUTTONS = (
 )
 
 
-def home_button(storefront, cid, key, action, style=None):
+def home_button(storefront, cid, key, action=None, style=None, url=None):
     entry = next((item for item in HOME_BUTTONS if item[0] == key), None)
     if not entry:
         return storefront.btn(key, action, storefront.ui_icon(key), style=style)
