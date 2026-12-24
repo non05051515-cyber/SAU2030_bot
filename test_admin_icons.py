@@ -67,12 +67,53 @@ class AdminIconTests(unittest.TestCase):
         self.assertEqual(self.entries()[callback]['icon_custom_emoji_id'], '12345')
 
         self.api.calls.clear()
-        self.bot.action(self.api, self.admin, 'admin')
+        # The panel was retired. The statistics page still has a refresh button.
+        self.bot.action(self.api, self.admin, 'admin:stats')
         keyboards = [payload.get('reply_markup') or {} for _, payload in self.api.calls]
         buttons = [button for keyboard in keyboards
                    for row in keyboard.get('inline_keyboard', []) for button in row]
         stats = next(button for button in buttons if button['callback_data'] == 'admin:stats')
         self.assertEqual(stats['icon_custom_emoji_id'], '12345')
+
+    def test_owner_shortcuts_replace_panel_and_edit_without_changing_routes(self):
+        import owner_buttons as editor
+        import welcome_editor
+
+        owner = int(self.admin)
+        customer = owner + 1
+        store = self.store
+        self.enterContext(patch.object(editor, '_overrides', {}))
+        editor.install(store)
+        # Both current and historical entry points should return the new home.
+        with patch.object(store, 'card', side_effect=lambda a,c,path,title,text,kb: store.send(a,c,text,kb)):
+            self.bot.action(self.api, owner, 'admin')
+            callbacks = [b.get('callback_data') for b in self.api.buttons()]
+            self.assertNotIn('admin', callbacks)
+            self.assertIn('ob:i:h:0', callbacks)
+            self.assertIn('ob:n:h:0', callbacks)
+            self.api.calls.clear()
+            store.start(self.api, customer)
+            self.assertFalse(any(b.get('callback_data','').startswith('ob:') for b in self.api.buttons()))
+
+        for mode, msg in [('n', {'text': 'سعر اليوم'}),
+                          ('i', {'text': '⭐', 'entities': [
+                              {'type':'custom_emoji', 'custom_emoji_id':'12345'}]})]:
+            editor.action(store, self.api, owner, f'ob:{mode}:h:0')
+            route = next(b['callback_data'] for b in self.api.buttons()
+                         if b['callback_data'].endswith(':' + editor.token('ui_prices')))
+            editor.action(store, self.api, customer, route)
+            self.assertFalse(editor.message(store, self.api, {'chat':{'id':customer}, **msg}))
+            editor.action(store, self.api, owner, route)
+            self.assertTrue(editor.message(store, self.api, {'chat':{'id':owner}, **msg}))
+
+        editor.install(store)
+        markup = store.kb(welcome_editor.home_rows(customer))
+        rendered = editor.render(store, customer, markup, {})['inline_keyboard']
+        self.assertEqual(rendered[1][0]['text'], 'سعر اليوم')
+        self.assertEqual(rendered[1][0]['icon_custom_emoji_id'], '12345')
+        self.assertEqual(rendered[1][0]['callback_data'], 'merchant:shop')
+        self.assertEqual(rendered[0][0]['text'], 'المتجر')
+        self.assertNotIn('_edit_key', rendered[1][0])
 
     def test_channel_settings_buttons_are_listed_and_decorated(self):
         import merchant_catalog
