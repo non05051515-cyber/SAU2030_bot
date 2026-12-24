@@ -337,7 +337,7 @@ def brand_icon(title):
 
 
 def display_row(i, category="direct", page=0):
-    name = MINI_PRODUCTS[i][0]
+    name = s.ui_label(f"mini:{i}", MINI_PRODUCTS[i][0])
     return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(name))]
 
 
