@@ -330,7 +330,7 @@ def main():
      c=q.get('message',{}).get('chat',{}).get('id')
      if c:
       register_admin(q.get('from'));save_user(c)
-     data=q.get('data','home')
+      data=q.get('data','home')
       payment_execution.EVENT.message_id=q.get('message',{}).get('message_id')
       # Record the customer action before extension handlers can consume it.
       # Only log actions that reach the customer-facing bot, not admin actions.
