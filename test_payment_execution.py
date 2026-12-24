@@ -160,7 +160,8 @@ class Payments(unittest.TestCase):
  def test_admin_link_button_and_binding_preserve_price_and_secret(self):
   import json
   self.bot.action(self.api,self.admin,'admin')
-  self.assertIn('admin:pandoralink',str(self.api.calls))
+  self.assertNotIn('admin:pandoralink',str(self.api.calls))
+  self.assertIn('ob:n:h:0',str(self.api.calls))
   self.bot.action(self.api,self.admin,'admin:pandoralink')
   self.assertIn('plcat:capcut',str(self.api.calls))
   with self.s.db() as c:

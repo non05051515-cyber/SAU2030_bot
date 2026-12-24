@@ -28,7 +28,7 @@ class CodePage(unittest.TestCase):
         data=next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'Choose a product to see details.' in d.get('text',''))
         self.assertIn('Claude API 500M tokens',str(data['reply_markup']))
 
-    def test_start_has_store_actions_and_owner_only_dashboard(self):
+    def test_start_has_store_actions_and_owner_only_editors(self):
         import merchant_catalog
         merchant_catalog.setup()
         with self.s.db() as c:
@@ -47,10 +47,13 @@ class CodePage(unittest.TestCase):
         self.assertIn("'callback_data': 'wallet'",guest_buttons)
         self.assertNotIn('wallet:topup',guest_buttons)
         self.assertNotIn("'callback_data': 'admin'",guest_buttons)
+        self.assertNotIn('ob:',guest_buttons)
         self.api.calls.clear()
         self.s.start(self.api,self.admin)
         owner = next(d for m,d in self.api.calls if m=='sendMessage' and 'Your balance:' in d.get('text',''))
-        self.assertIn("'callback_data': 'admin'",str(owner['reply_markup']))
+        actions = [b.get('callback_data') for row in owner['reply_markup']['inline_keyboard'] for b in row]
+        self.assertNotIn('admin', actions)
+        self.assertEqual([v for v in actions if v and v.startswith('ob:')], ['ob:i:h:0','ob:n:h:0'])
     def test_failed_translation_never_caches_arabic_as_english(self):
         import catalog_language
         source='تعليمات مختلفة لا توجد في القاموس'
@@ -61,12 +64,13 @@ class CodePage(unittest.TestCase):
             self.assertTrue(catalog_language.english(self.s.category_description_html('chatgpt',7,'en')))
         with self.s.db() as c:
             self.assertIsNone(c.execute("SELECT 1 FROM product_text WHERE pid='chatgpt' AND field='category_description' AND lang='en'").fetchone())
-    def test_actual_admin_dashboard_links_to_edit_panel(self):
+    def test_retired_dashboard_and_owner_code_editor(self):
         self.bot.action(self.api,self.admin,'admin')
         rows=[row for method,data in self.api.calls if method=='sendMessage' for row in data.get('reply_markup',{}).get('inline_keyboard',[])]
-        button=next(b for row in rows for b in row if b.get('callback_data')=='codeui:panel')
-        self.assertEqual(button['text'],'إعداد صفحة أكواد ChatGPT')
-        self.bot.action(self.api,self.admin,button['callback_data'])
+        actions = [b.get('callback_data') for row in rows for b in row]
+        self.assertNotIn('codeui:panel', actions)
+        self.assertIn('ob:n:h:0', actions)
+        self.bot.action(self.api,self.admin,'codeui:panel')
         self.assertIn('codeui:text_ar',str(self.api.calls[-1][1]['reply_markup']))
     def test_button_under_products_before_back_and_other_categories_unchanged(self):
         with self.s.db() as c:

@@ -46,7 +46,10 @@ class DiscountTests(unittest.TestCase):
         self.assertTrue(self.msg(self.cid, ' vExA5 '))
     def test_admin_and_customer_ui_validation(self):
         self.bot.action(self.api, self.admin, 'admin')
-        self.assertIn('couponadmin:list', str(self.api.calls))
+        self.assertNotIn('couponadmin:list', str(self.api.calls))
+        self.assertIn('ob:i:h:0', str(self.api.calls))
+        self.bot.action(self.api, self.admin, 'couponadmin:list')
+        self.assertIn('couponadmin:new', str(self.api.calls))
         self.create('NaN')
         with self.s.db() as c:
             self.assertEqual(c.execute('SELECT COUNT(*) FROM discount_codes').fetchone()[0], 0)
