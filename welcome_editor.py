@@ -11,7 +11,7 @@ LABELS = {
     'ui_welcome': 'تعديل الرسالة الترحيبية',
     'ui_welcome_ar': 'تعديل النص العربي',
     'ui_welcome_en': 'تعديل النص الإنجليزي',
-    'ui_welcome_photo': 'إضافة / تغيير صورة الترحيب',
+    'ui_welcome_photo': '🖼️ تغيير صورة الترحيب',
     'ui_welcome_remove': 'حذف صورة الترحيب',
     'ui_welcome_preview': 'معاينة رسالة الترحيب',
 }
