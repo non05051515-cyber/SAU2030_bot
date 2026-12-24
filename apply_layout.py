@@ -1,12 +1,12 @@
 import pathlib, ast
 m=pathlib.Path('merchant_catalog.py'); lines=m.read_text().splitlines(True); seen=0; out=[]
 for l in lines:
-    if l.strip().startswith('s.btn(') and 'merchant:refresh' in l:
-        print('drop orphan',l.strip()[:120]); continue
+    if l.strip().startswith('s.btn(') and 'Refresh' in l and l.strip().endswith('])'):
+        print('drop orphan',l.strip()[:130]); continue
     if '_back = ' in l:
         seen+=1
         if seen>1:
-            ind=l[:len(l)-len(l.lstrip())]; l=ind+'_back = "merchant:shop"\n'; print('safe back',seen)
+            ind=l[:len(l)-len(l.lstrip())]; l=ind+'_back = "merchant:shop"\n'
     if seen>1 and 'merchant:section:{category}:{page}' in l:
         l=l.replace('f"merchant:section:{category}:{page}"','"merchant:shop"')
     out.append(l)
@@ -14,7 +14,7 @@ mt=''.join(out); m.write_text(mt); ast.parse(mt); print('merchant parse ok')
 def show(fn,a,b):
     ls=pathlib.Path(fn).read_text().splitlines(); print('==',fn,a,b)
     for i in range(a-1,min(b,len(ls))): print(i+1,ls[i].strip()[:165])
-show('merchant_catalog.py',545,625)
+show('merchant_catalog.py',560,600)
 def grep(fn,keys,ctx=8):
     ls=pathlib.Path(fn).read_text(errors='ignore').splitlines()
     for i,l in enumerate(ls):
