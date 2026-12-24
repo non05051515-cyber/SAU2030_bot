@@ -516,7 +516,7 @@ def folders(api, cid):
     ar = s.lang(cid) == "ar"
     data = catalog(); ai = ai_catalog(); groups = display_groups(data, ai)
     rows = []
-    for key in MINI_SECTION_ORDER:
+    for key in list(MINI_SECTION_ORDER) + [k for k in ("api_keys", "ai_accounts") if k not in MINI_SECTION_ORDER]:
         items = groups.get(key) or []
         if not items: continue
         default = MINI_SECTION_NAMES.get(key, key)

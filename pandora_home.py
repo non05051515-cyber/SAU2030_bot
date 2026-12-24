@@ -13,7 +13,7 @@ HOME_BUTTONS = (
     ("home_ownerbuttons", "\U0001f39b \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0623\u0632\u0631\u0627\u0631", "Edit buttons"),
     ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
     ("home_shop", "\U0001f6cd \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a", "Products"),
-    ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI", "AI Keys"),
+    ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d API", "AI Keys"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
     ("home_profile", "👤 حسابي", "👤 Profile"),
@@ -246,7 +246,7 @@ def _install_owner_button_editor(storefront):
                 rows.append([storefront.btn(
                     str(label)[:60], "ownerbuttons:item:" + token, storefront.ui_icon(item_id))])
         title = {"products": "المنتجات", "categories": "الأقسام",
-                 "home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات"}[kind]
+                 "home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات", "navigation": "Navigation", "sections": "Sections" }[kind]
         if page > 0 or page < last_page:
             nav = []
             if page > 0:
@@ -480,7 +480,7 @@ def _install_owner_button_editor(storefront):
                         else:
                             conn.execute("INSERT OR REPLACE INTO owner_button_hidden(kind,item_id,hidden) VALUES (?,?,1)",
                                          (hidden_kind, str(item_id)))
-                elif kind != "home":
+                elif kind not in ("home", "navigation", "sections"):
                     current = storefront.product_visible(item_id)
                     canonical = storefront.LEGACY.get(str(item_id), str(item_id))
                     with storefront.db() as conn:
