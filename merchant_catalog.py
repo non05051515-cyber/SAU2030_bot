@@ -523,7 +523,7 @@ def folders(api, cid):
         default = _d[0] if ar else _d[1]
         label = __import__("animated_button_icons").clean_label(s.ui_label(f"section:{key}", default))
         icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
-        rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="success")])
+        rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="primary")])
     rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
     s.send(api, cid, s.tr(cid, "الأقسام", "Sections"), s.kb(rows))
 

@@ -49,7 +49,16 @@ def make_button(s, cid, key, default_label, action=None, style=None,
                 icon = None
     if suffix:
         label = f"{label}{suffix}"
-    return s.btn(label, action, icon=icon, style=style, url=url, web_app=web_app)
+    try:
+        return s.btn(label, action, icon=icon, style=style, url=url, web_app=web_app)
+    except TypeError:
+        button = s.btn(label, action, icon=icon, style=style)
+        if isinstance(button, dict):
+            if url:
+                button.pop("callback_data", None); button["url"] = url
+            if web_app:
+                button.pop("callback_data", None); button["web_app"] = {"url": web_app} if isinstance(web_app, str) else web_app
+        return button
 
 
 def nav_btn(s, cid, key, action, style=None, suffix=""):

@@ -312,7 +312,7 @@ def _install_owner_button_editor(storefront):
         visibility_text = "✅ إظهار الزر في المتجر" if hidden else "🗑 حذف الزر كاملًا من المتجر"
         rows = [
             [storefront.btn(storefront.tr(cid, "تعديل الاسم", "Rename"), "ownerbuttons:edit:" + token, style="primary")],
-            [storefront.btn(storefront.tr(cid, "إضافة أيقونة", "Add icon"), f"ownerbuttons:icon:{kind}:{token}", style="primary")],
+            [storefront.btn(storefront.tr(cid, "إضافة أيقونة", "Add icon"), "ownerbuttons:icon:" + token, style="primary")],
         ]
         if kind not in ("home", "navigation", "sections"):
             rows.append([storefront.btn(visibility_text, "ownerbuttons:hide:" + token)])

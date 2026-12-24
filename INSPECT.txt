@@ -1,295 +1,138 @@
+pandora icon callback ok
+make_button fallback
+reset product_text names
+button_layout ok
+folders primary 526
 merchant ok
-rename label fixed 314
-icon label fixed 315
-pandora ok
-== pandora_home.py 355 480
-355 def show_edit_prompt(api, cid, token, kind, item_id, stage="label"):
-356 with storefront.db() as conn:
-357 conn.execute("INSERT OR REPLACE INTO admin_state VALUES (?,?,?)",
-358 (cid, "owner_button_edit", json.dumps({
-359 "token": token, "kind": kind, "item_id": item_id, "stage": stage
-360 }, ensure_ascii=False)))
-361 prompt = ("أرسل الاسم الجديد للزر. يمكنك إرفاق الإيموجي المتحركة في نفس الرسالة، "
-362 "أو إرسال الاسم ثم الأيقونة في الرسالة التالية.\n\nأرسل /cancel للإلغاء.")
-363 if stage == "icon":
-364 prompt = "أرسل الإيموجي المتحركة المخصصة الآن، أو /cancel للإلغاء."
-365 storefront.send(api, cid, prompt,
-366 storefront.kb([[storefront.btn("❌ إلغاء", "ownerbuttons:back:" + token)]]))
-367 
-368 def finish_edit(api, cid, token, text):
-369 with storefront.db() as conn:
-370 conn.execute("DELETE FROM admin_state WHERE cid=? AND action='owner_button_edit'", (cid,))
-371 storefront.send(api, cid, text)
-372 show_detail(api, cid, token)
-373 return True
-374 
-375 def owner_button_message(api, message):
-376 cid = message.get("chat", {}).get("id")
-377 if not (cid == storefront.G.get("ADMIN_ID")):
-378 return False
-379 ensure_tables()
-380 with storefront.db() as conn:
-381 row = conn.execute(
-382 "SELECT value FROM admin_state WHERE cid=? AND action='owner_button_edit'", (cid,)
-383 ).fetchone()
-384 if not row:
-385 return False
-386 try:
-387 state = json.loads(row[0])
-388 except Exception:
-389 state = {}
-390 raw = (message.get("text") or "").strip()
-391 print("owner_button state matched", state.get("stage"), flush=True); token = state.get("token", "")
-392 kind, item_id = state.get("kind"), state.get("item_id")
-393 if raw.lower() in ("/cancel", "/start"):
-394 return finish_edit(api, cid, token, "تم الإلغاء.")
-395 if state.get("stage") == "label":
-396 emoji_id, label = emoji_entity(message)
-397 if not label or len(label) > 64:
-398 storefront.send(api, cid, "أرسل اسمًا من 1 إلى 64 حرفًا. ويمكنك إرفاق إيموجي متحركة معه.")
-399 return True
-400 canonical = storefront.LEGACY.get(str(item_id), str(item_id))
-401 with storefront.db() as conn:
-402 if kind in ("home", "shop", "navigation", "sections"):
-403 conn.execute("CREATE TABLE IF NOT EXISTS ui_button_labels(key TEXT PRIMARY KEY, label TEXT NOT NULL)")
-404 conn.execute("INSERT OR REPLACE INTO ui_button_labels(key,label) VALUES (?,?)",
-405 (str(item_id), label))
-406 else:
-407 field = "category_name" if kind == "categories" else "name"
-408 conn.execute("INSERT OR REPLACE INTO product_text(pid,field,lang,value) VALUES (?,?,?,?)",
-409 (canonical, field, "ar", label))
-410 if emoji_id:
-411 set_icon(str(item_id), emoji_id)
-412 return finish_edit(api, cid, token, "✅ تم حفظ الاسم والأيقونة المتحركة معًا.")
-413 state["stage"] = "icon"
-414 with storefront.db() as conn:
-415 conn.execute("UPDATE admin_state SET value=? WHERE cid=? AND action='owner_button_edit'",
-416 (json.dumps(state, ensure_ascii=False), cid))
-417 storefront.send(api, cid, "✅ حُفظ الاسم. أرسل الآن الإيموجي المتحركة كرسالة، أو /skip للإبقاء على الأيقونة الحالية.")
-418 return True
-419 if state.get("stage") == "icon":
-420 if raw.lower() == "/skip":
-421 return finish_edit(api, cid, token, "✅ تم حفظ الاسم، والإبقاء على الأيقونة الحالية.")
-422 emoji_id, _ = emoji_entity(message)
-423 if not emoji_id:
-424 storefront.send(api, cid, "لم أجد إيموجي متحركة مخصصة. أرسل الإيموجي نفسها من لوحة إيموجي تيليجرام، أو /skip.")
-425 return True
-426 set_icon(str(item_id), emoji_id)
-427 return finish_edit(api, cid, token, "✅ تم حفظ الاسم والأيقونة المتحركة.")
-428 return False
-429 
-430 def owner_button_action(api, cid, value):
-431 if not str(value).startswith("ownerbuttons:"):
-432 return False
-433 if not owner_only(cid):
-434 storefront.home(api, cid)
-435 return True
-436 ensure_tables()
-437 parts = str(value).split(":")
-438 if parts[1] == "menu":
-439 show_menu(api, cid)
-440 elif parts[1] == "list" and len(parts) >= 4:
-441 try:
-442 page = int(parts[3]) if len(parts) > 3 else 0
-443 except Exception:
-444 page = 0
-445 show_list(api, cid, parts[2], page)
-446 elif parts[1] == "item" and len(parts) == 3:
-447 show_detail(api, cid, parts[2])
-448 elif parts[1] in ("edit", "icon", "reset", "hide", "back") and len(parts) == 3:
-449 token = parts[2]
-450 item = target(cid, token)
-451 if not item:
-452 show_menu(api, cid)
-453 return True
-454 kind, item_id, page = item
-455 if parts[1] == "edit":
-456 show_edit_prompt(api, cid, token, kind, item_id)
-457 elif parts[1] == "icon":
-458 show_edit_prompt(api, cid, token, kind, item_id, stage="icon")
-459 elif parts[1] == "reset":
-460 canonical = storefront.LEGACY.get(str(item_id), str(item_id))
-461 with storefront.db() as conn:
-462 conn.execute("DELETE FROM product_text WHERE pid=? AND field IN ('name','category_name')",
-463 (canonical,))
-464 conn.execute("DELETE FROM category_icons WHERE pid=?", (canonical,))
-465 conn.execute("DELETE FROM ui_button_labels WHERE key=?", (canonical,))
-466 if canonical in storefront.G.get("PRODUCTS", {}):
-467 storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = ""
-468 show_detail(api, cid, token)
-469 elif parts[1] == "hide":
-470 if kind in ("categories", "shop"):
-471 hidden = category_hidden(item_id) if kind == "categories" else shop_hidden(item_id)
-472 hidden_kind = "category" if kind == "categories" else "shop"
-473 with storefront.db() as conn:
-474 if hidden:
-475 conn.execute("DELETE FROM owner_button_hidden WHERE kind=? AND item_id=?",
-476 (hidden_kind, str(item_id)))
-477 else:
-478 conn.execute("INSERT OR REPLACE INTO owner_button_hidden(kind,item_id,hidden) VALUES (?,?,1)",
-479 (hidden_kind, str(item_id)))
-480 elif kind not in ("home", "navigation", "sections"):
-== button_layout.py 1 120
-1 """Shared button builder, navigation registry and one-time override reset.
-2 
-3 Every screen (home, sections/folders, products, navigation) builds buttons
-4 through make_button/nav_btn/product_btn so name/icon overrides saved from
-5 the owner panel (ui_button_labels + category_icons, keyed by button key)
-6 are reflected everywhere with unchanged callbacks. The Bot API payload
-7 carries style (primary/success/danger) and icon_custom_emoji_id whenever
-8 an icon is set; the fallback emoji stays in the text (animated_button_icons
-9 decorate_button contract, not re-implemented here).
-10 """
-11 
-12 RESET_KEY = "button_layout_reset_20261224"
-13 
-14 # key -> (arabic, english, style)
-15 NAV_BUTTONS = {
-16 "nav_back": ("رجوع", "Back", "danger"),
-17 "nav_main": ("القائمة الرئيسية", "Main menu", "danger"),
-18 "nav_next": ("التالي", "Next", "primary"),
-19 "nav_prev": ("السابق", "Previous", "primary"),
-20 "nav_buy": ("شراء", "Buy", "success"),
-21 "nav_folders": ("عرض بالمجلدات", "View by folders", "primary"),
-22 "nav_search": ("بحث", "Search", "primary"),
-23 "nav_available": ("المتوفر", "Available", "success"),
-24 "nav_cancel": ("إلغاء", "Cancel", "danger"),
-25 "nav_refresh": ("تحديث", "Refresh", "primary"),
-26 }
-27 
-28 
-29 def _lang(s, cid):
-30 try:
-31 return s.lang(cid)
-32 except Exception:
-33 return "ar"
-34 
-35 
-36 def make_button(s, cid, key, default_label, action=None, style=None,
-37 icon=None, url=None, web_app=None, suffix=""):
-38 """One shared builder: override name/icon by key, keep callback."""
-39 label = default_label
-40 if key:
-41 try:
-42 label = s.ui_label(key, default_label)
-43 except Exception:
-44 label = default_label
-45 if not icon:
-46 try:
-47 icon = s.ui_icon(key)
-48 except Exception:
-49 icon = None
-50 if suffix:
-51 label = f"{label}{suffix}"
-52 return s.btn(label, action, icon=icon, style=style, url=url, web_app=web_app)
-53 
-54 
-55 def nav_btn(s, cid, key, action, style=None, suffix=""):
-56 ar, en, default_style = NAV_BUTTONS[key]
-57 label = ar if _lang(s, cid) == "ar" else en
-58 return make_button(s, cid, key, label, action,
-59 style=style or default_style, suffix=suffix)
-60 
-61 
-62 def product_btn(s, cid, key, default_label, action, icon=None, suffix=""):
-63 """Product buttons are always green (success); rename is display-only."""
-64 return make_button(s, cid, key, default_label, action, style="success",
-65 icon=icon, suffix=suffix)
-66 
-67 
-68 def reset_overrides_once(s):
-69 """Zero every previous button name/icon override exactly once.
-70 
-71 Touches only override storage: ui_button_labels (names),
-72 category_icons (custom emoji icons, incl. ui_icon customizations)
-73 and any legacy ui_icons/button_icons table if present. Products,
-74 prices, stock, orders, users, balances, wallet, payment methods,
-75 welcome image and admin accounts are never touched.
-76 """
-77 try:
-78 with s.db() as c:
-79 c.execute("CREATE TABLE IF NOT EXISTS content_migrations "
-80 "(key TEXT PRIMARY KEY, done_at INTEGER)")
-81 if c.execute("SELECT 1 FROM content_migrations WHERE key=?",
-82 (RESET_KEY,)).fetchone():
-83 return False
-84 tables = {r[0] for r in c.execute(
-85 "SELECT name FROM sqlite_master WHERE type='table'")}
-86 for table in ("ui_button_labels", "category_icons",
-87 "ui_icons", "button_icons"):
-88 if table in tables:
-89 c.execute(f"DELETE FROM {table}")
-90 c.execute("INSERT INTO content_migrations(key,done_at) "
-91 "VALUES(?,strftime('%s','now'))", (RESET_KEY,))
-92 return True
-93 except Exception:
-94 return False
-95 
-96 
-97 def install(s):
-98 reset_overrides_once(s)
-99 labels = getattr(s, "UI_ICON_LABELS", None)
-100 if isinstance(labels, dict):
-101 for key, (ar, en, _style) in NAV_BUTTONS.items():
-102 labels.setdefault(key, (ar, en))
-103 s.make_button = lambda cid, key, label, action=None, **kw: make_button(
-104 s, cid, key, label, action, **kw)
-105 s.nav_btn = lambda cid, key, action, **kw: nav_btn(s, cid, key, action, **kw)
-106 s.product_btn = lambda cid, key, label, action, **kw: product_btn(
-107 s, cid, key, label, action, **kw)
-== merchant_catalog.py 515 560
-515 def folders(api, cid):
-516 ar = s.lang(cid) == "ar"
-517 data = catalog(); ai = ai_catalog(); groups = display_groups()
-518 rows = []
-519 for key in list(MINI_SECTION_ORDER) + [k for k in ("api_keys", "ai_accounts") if k not in MINI_SECTION_ORDER]:
-520 items = groups.get(key) or []
-521 if not items: continue
-522 _d = AI_SECTIONS.get(key, (MINI_SECTION_NAMES.get(key, key), MINI_SECTION_NAMES.get(key, key)))
-523 default = _d[0] if ar else _d[1]
-524 label = __import__("animated_button_icons").clean_label(s.ui_label(f"section:{key}", default))
-525 icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
-526 rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="success")])
-527 rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
-528 s.send(api, cid, s.tr(cid, "الأقسام", "Sections"), s.kb(rows))
-529 
-530 
-531 
-532 
-533 
-534 
-535 def section(api, cid, category, page=0):
-536 if category in ("all_products", "available"):
-537 candidates = all_visible_product_ids()
-538 if category == "available":
-539 candidates = [pid for pid in candidates if stock(pid) > 0 and s.can_order(pid)]
-540 elif category in AI_SECTIONS:
-541 candidates = ai_catalog()[category]
-542 else:
-543 groups = catalog()
-544 if category not in groups:
-545 return shop(api, cid)
-546 candidates = groups[category]
-547 if category == "all_products":
-548 candidates.extend(range(len(MINI_PRODUCTS)))
-549 elif category != "available":
-550 candidates.extend(display_groups()[category])
-551 page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
-552 rows = []
-553 if category == "all_products":
-554 rows.append([bl.nav_btn(s, cid, "nav_folders", "merchant:folders")])
-555 rows.append([bl.nav_btn(s, cid, "nav_search", "search"), bl.nav_btn(s, cid, "nav_available", "merchant:section:available:0")])
-556 for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
-557 if isinstance(pid, int):
-558 rows.append(display_row(pid, category, page))
-559 continue
-560 quantity = stock(pid)
-BAL storefront.py 346 def wallet_balance(cid):
+== pandora_home.py 55 170
+55 
+56 def install(storefront):
+57 storefront._pandora_home_override = True
+58 def home(api, cid):
+59 website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+60 if not website.startswith(("https://", "http://")):
+61 website = "https://soqid.app"
+62 
+63 text = storefront.tr(
+64 cid,
+65 "👋 أهلًا بكم في متجر SOQID الرقمي!\n\n"
+66 "💬 للدعم والاستفسارات: " + storefront.SUPPORT + "\n"
+67 "🌐 موقعنا الإلكتروني: " + website + "\n\n"
+68 "اختر الخدمة من القائمة:",
+69 "👋 Welcome to the SOQID Digital Store!\n\n"
+70 "💬 Support: " + storefront.SUPPORT + "\n"
+71 "🌐 Website: " + website + "\n\n"
+72 "Choose a service:"
+73 )
+74 rows = [
+75 [home_button(storefront, cid, "home_website", url=storefront.miniapp_url(), style="primary")],
+76 [home_button(storefront, cid, "home_shop", "merchant:shop", style="primary"), home_button(storefront, cid, "home_wallet", "wallet")],
+77 [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="primary")],
+78 [home_button(storefront, cid, "home_referrals", "referrals"), home_button(storefront, cid, "home_orders", "myorders")],
+79 [home_button(storefront, cid, "home_support", "support", style="danger")],
+80 [home_button(storefront, cid, "home_settings", "settings:lang"), home_button(storefront, cid, "home_language", "settings:lang")],
+81 [home_button(storefront, cid, "home_profile", "profile"), home_button(storefront, cid, "home_api", "api")],
+82 [home_button(storefront, cid, "home_supplier", "support")],
+83 ]
+84 if cid == storefront.G.get("ADMIN_ID"):
+85 rows.append([home_button(storefront, cid, "home_owner", "admin"), home_button(storefront, cid, "home_ownerbuttons", "ownerbuttons"), home_button(storefront, cid, "home_we
+86 storefront.send(api, cid, text, storefront.kb(rows))
+87 
+88 def start(api, cid):
+89 storefront.reset_navigation_state(cid)
+90 home(api, cid)
+91 
+92 def owner_panel(api, cid):
+93 if not (cid == storefront.G.get("ADMIN_ID")):
+94 return home(api, cid)
+95 button = storefront.btn
+96 rows = [
+97 [button("🔄 نبدأ من جديد", "home")],
+98 [button("🏦 إضافة / إدارة طرق الدفع", "pm:list")],
+99 [button("✏️ تعديل اسم الزر + أيقونة متحركة", "ownerbuttons:menu")],
+100 [button("📝 إعداد رسالة جميع المنتجات والأقسام", "merchant:shopsettings")],
+101 [button("⚙️ أزرار أخرى", "admin:buttonlabels")],
+102 [button("📦 إدارة التوفر والكمية", "admin:stock")],
+103 [button("🎟 أكواد الخصم", "couponadmin:list")],
+104 [button("إعداد صفحة أكواد ChatGPT", "codeui:panel")],
+105 [button("🔗 إعداد رابط المورد", "admin:pandoralink")],
+106 [button("🎛️ تعديل الأزرار", "ownerbuttons:menu"), button("🖼️ تغيير صورة الترحيب", "welcome:photo")], [button("✏️ تعديل اسم زر", "ownerbuttons:menu"), button("🎨 إضافة أيقو
+107 [button("↩️ رجوع للمتجر", "home")],
+108 ]
+109 storefront.send(api, cid, "👑 <b>لوحة المالك</b>\nاختر الإجراء المطلوب:", storefront.kb(rows))
+110 
+111 storefront.home = home
+112 storefront.start = start
+113 storefront.admin_panel = owner_panel
+114 storefront.G["show_home"] = home
+115 storefront.G["show_start"] = start
+116 _install_owner_button_editor(storefront)
+117 
+118 
+119 # Owner button editor: one guided workflow for category/product names and icons.
+120 def _install_owner_button_editor(storefront):
+121 """Install the private button editor without touching product/order records."""
+122 def ensure_tables():
+123 with storefront.db() as conn:
+124 conn.execute("""CREATE TABLE IF NOT EXISTS owner_button_targets(
+125 token TEXT PRIMARY KEY, cid INTEGER NOT NULL, kind TEXT NOT NULL,
+126 item_id TEXT NOT NULL, page INTEGER NOT NULL DEFAULT 0)""")
+127 conn.execute("""CREATE TABLE IF NOT EXISTS owner_button_hidden(
+128 kind TEXT NOT NULL, item_id TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 1,
+129 PRIMARY KEY(kind,item_id))""")
+130 conn.execute("""CREATE TABLE IF NOT EXISTS category_icons(
+131 pid TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)""")
+132 
+133 def owner_only(cid):
+134 return cid == storefront.G.get("ADMIN_ID")
+135 
+136 if not getattr(storefront, "_owner_button_category_label_installed", False):
+137 original = storefront.category_label
+138 def editable_category_label(pid, cid=0):
+139 product = storefront.G.get("PRODUCTS", {}).get(pid)
+140 if product and pid != "youtube":
+141 prefs = storefront.prefs(cid)
+142 return storefront.text_override(pid, "category_name", prefs[0], product.get("name", pid))
+143 return original(pid, cid)
+144 storefront._owner_original_category_label = original
+145 storefront.category_label = editable_category_label
+146 storefront._owner_button_category_label_installed = True
+147 
+148 if not getattr(storefront, "_owner_button_category_visibility_installed", False):
+149 original_visibility = storefront.category_visible
+150 def editable_category_visibility(pid):
+151 ensure_tables()
+152 with storefront.db() as conn:
+153 hidden = conn.execute(
+154 "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
+155 (str(pid),)
+156 ).fetchone()
+157 if hidden and hidden[0]:
+158 return False
+159 return original_visibility(pid)
+160 storefront._owner_original_category_visible = original_visibility
+161 storefront.category_visible = editable_category_visibility
+162 storefront._owner_button_category_visibility_installed = True
+163 
+164 def button_items(kind, cid):
+165 items, seen = [], set()
+166 if kind == "home":
+167 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+168 for key, ar, en in HOME_BUTTONS]
+169 if kind == "shop":
+170 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+BTNDEF bot.py 44 def btn(t,c):return {'text':t,'callback_data':c}
+BTNDEF apply_layout.py 39 if l.startswith('def btn') or '    def btn' in l or 'btn =' in l[:12]: print('BTNDEF',fn,i+1,l.strip()[:170])
+BTNDEF storefront.py 213 def btn(text, action, icon=None, style=None):
+BTNDEF test_button_layout.py 8 def btn(self,label,action=None,icon=None,style=None,url=None,web_app=None):
+PAGES 569 nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
+PAGES 570 if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
 .....                                                                    [100%]
-5 passed in 0.07s
+5 passed in 0.04s
 TESTS_OK
 COMPILE_OK
- INSPECT.txt         | 614 ++++++++++++++++++++++++----------------------------
+ INSPECT.txt         | 420 ++++++++++++++++------------------------------------
+ button_layout.py    |  11 +-
  merchant_catalog.py |   2 +-
  pandora_home.py     |   2 +-
- 3 files changed, 289 insertions(+), 329 deletions(-)
+ 4 files changed, 141 insertions(+), 294 deletions(-)
