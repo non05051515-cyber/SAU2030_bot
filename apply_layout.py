@@ -1,22 +1,42 @@
 import pathlib, ast
-m=pathlib.Path('merchant_catalog.py'); mt=m.read_text()
-mt=mt.replace('return s.btn(f"{name} | {price} | {stock}", f"mini:open:{i}", icon=icon)','return s.btn(f"{name} | {price} | {stock}", f"mini:open:{i}", icon=icon, style="success")')
-mt=mt.replace('name = MINI_PRODUCTS[i][0]','name = s.ui_label(f"mini:{i}", MINI_PRODUCTS[i][0])')
-m.write_text(mt); ast.parse(mt); print('merchant ok')
-p=pathlib.Path('pandora_home.py'); lines=p.read_text().splitlines(True)
+p=pathlib.Path('pandora_home.py'); t=p.read_text()
+t=t.replace('f"ownerbuttons:icon:{kind}:{token}"','"ownerbuttons:icon:" + token')
+p.write_text(t); ast.parse(t); print('pandora icon callback ok')
+b=pathlib.Path('button_layout.py'); bt=b.read_text()
+old='''    return s.btn(label, action, icon=icon, style=style, url=url, web_app=web_app)'''
+new='''    try:
+        return s.btn(label, action, icon=icon, style=style, url=url, web_app=web_app)
+    except TypeError:
+        button = s.btn(label, action, icon=icon, style=style)
+        if isinstance(button, dict):
+            if url:
+                button.pop("callback_data", None); button["url"] = url
+            if web_app:
+                button.pop("callback_data", None); button["web_app"] = {"url": web_app} if isinstance(web_app, str) else web_app
+        return button'''
+if old in bt: bt=bt.replace(old,new); print('make_button fallback')
+# reset also product/category name overrides and hidden flags
+bt=bt.replace('for table in ("ui_button_labels", "category_icons", "ui_icons", "button_icons"):','for table in ("ui_button_labels", "category_icons", "ui_icons", "button_icons", "owner_button_hidden"):')
+if 'product_text' not in bt:
+    bt=bt.replace('    s.db.commit()','''    if "product_text" in tables:
+        try:
+            s.db.execute("DELETE FROM product_text WHERE field IN ('name', 'category_name')")
+        except Exception:
+            pass
+    s.db.commit()''',1); print('reset product_text names')
+b.write_text(bt); ast.parse(bt); print('button_layout ok')
+m=pathlib.Path('merchant_catalog.py'); lines=m.read_text().splitlines(True)
 for i,l in enumerate(lines):
-    if 'ownerbuttons:edit:' in l and 'btn' in l:
-        ind=l[:len(l)-len(l.lstrip())]; lines[i]=ind+'[storefront.btn(storefront.tr(cid, "تعديل الاسم", "Rename"), "ownerbuttons:edit:" + token, style="primary")],\n'; print('rename label fixed',i+1)
-    if 'ownerbuttons:icon:' in l and 'btn' in l:
-        ind=l[:len(l)-len(l.lstrip())]; lines[i]=ind+'[storefront.btn(storefront.tr(cid, "إضافة أيقونة", "Add icon"), f"ownerbuttons:icon:{kind}:{token}", style="primary")],\n'; print('icon label fixed',i+1)
-t=''.join(lines); p.write_text(t); ast.parse(t); print('pandora ok')
+    if 'section:{key}' in l and 'style="success"' in l:
+        lines[i]=l.replace('style="success"','style="primary"'); print('folders primary',i+1)
+mt=''.join(lines); m.write_text(mt); ast.parse(mt); print('merchant ok')
 def show(fn,a,b):
     ls=pathlib.Path(fn).read_text().splitlines(); print('==',fn,a,b)
     for i in range(a-1,min(b,len(ls))): print(i+1,ls[i].strip()[:170])
-show('pandora_home.py',355,480)
-show('button_layout.py',1,120)
-show('merchant_catalog.py',515,560)
-for fn in ['storefront.py','pandora_home.py']:
-    ls=pathlib.Path(fn).read_text(errors='ignore').splitlines()
-    for i,l in enumerate(ls):
-        if 'balance' in l.lower() and ('def ' in l or 'storefront.' in l or 's.' in l): print('BAL',fn,i+1,l.strip()[:170])
+show('pandora_home.py',55,170)
+for fn in pathlib.Path('.').glob('*.py'):
+    for i,l in enumerate(fn.read_text(errors='ignore').splitlines()):
+        if l.startswith('def btn') or '    def btn' in l or 'btn =' in l[:12]: print('BTNDEF',fn,i+1,l.strip()[:170])
+ls=pathlib.Path('merchant_catalog.py').read_text().splitlines()
+for i,l in enumerate(ls):
+    if 'pages' in l: print('PAGES',i+1,l.strip()[:170])
