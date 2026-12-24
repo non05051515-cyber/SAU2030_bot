@@ -1,7 +1,6 @@
-pandora body indent fixed
-animated indent fixed
-['rows = []', 'rows = []', 'rows = []', 'rows = []', 'rows = []', 'ids = [row[0] for row in db.execute("SELECT pid FROM admin_products ORDER BY rowid DESC LIMIT 35")]', 'rows = []']
-nav_folders False
+test fixed
+section top inserted
+nav_folders now True
 ...FF                                                                    [100%]
 =================================== FAILURES ===================================
 ______________________________ test_source_layout ______________________________
@@ -9,27 +8,31 @@ ______________________________ test_source_layout ______________________________
     def test_source_layout():
         mc=open("merchant_catalog.py").read(); ph=open("pandora_home.py").read()
         assert 'section(api, cid, "all_products", page)' in mc
->       assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
-E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n' and 'nav_folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+        assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
+        assert "nav_back" in mc and "nav_main" in mc
+        assert "home_referrals" in ph and "home_support" in ph and "danger" in ph
+>       assert "ownerbuttons:navigation" in ph and "ownerbuttons:sections" in ph
+E       assert ('ownerbuttons:navigation' in '"""SOQID customer home and owner control panel.\n\nOnly presentation and existing callbacks are changed. Store record... storefront.handle_admin_text = owner_button_text_handler\n        storefront._owner_button_message_installed = True\n')
 
-test_button_layout.py:36: AssertionError
+test_button_layout.py:39: AssertionError
 ____________________ test_animated_only_no_static_fallback _____________________
 
     def test_animated_only_no_static_fallback():
         import animated_button_icons as abi
         for text in ["\U0001f916 ChatGPT", "\u25b6\ufe0f YouTube", "\U0001f3a8 Canva"]:
->           b = abi.decorate_button({"text": text, "callback_data": "merchant:section:chatgpt:0"}, {"merchant:section:chatgpt:0": "999"})
-                ^^^^^^^^^^^^^^^^^^^
-E           AttributeError: module 'animated_button_icons' has no attribute 'decorate_button'
+            b = abi.decorate([[{"text": text, "callback_data": "merchant:section:chatgpt:0"}]], {"merchant:section:chatgpt:0": "999"})[0][0]
+>           assert b["icon_custom_emoji_id"] == "999"
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'icon_custom_emoji_id'
 
-test_button_layout.py:45: AttributeError
+test_button_layout.py:46: KeyError
 =========================== short test summary info ============================
-FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n' and 'nav_folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
-FAILED test_button_layout.py::test_animated_only_no_static_fallback - AttributeError: module 'animated_button_icons' has no attribute 'decorate_button'
-2 failed, 3 passed in 0.13s
+FAILED test_button_layout.py::test_source_layout - assert ('ownerbuttons:navigation' in '"""SOQID customer home and owner control panel.\n\nOnly presentation and existing callbacks are changed. Store record... storefront.handle_admin_text = owner_button_text_handler\n        storefront._owner_button_message_installed = True\n')
+FAILED test_button_layout.py::test_animated_only_no_static_fallback - KeyError: 'icon_custom_emoji_id'
+2 failed, 3 passed in 0.17s
 TESTS_FAIL
 Sorry: IndentationError: unindent does not match any outer indentation level (pandora_home.py, line 192)COMPILE_FAIL
- INSPECT.txt              | 31 +++++++++++++------------------
- animated_button_icons.py |  2 +-
- pandora_home.py          | 17 ++++++++---------
- 3 files changed, 22 insertions(+), 28 deletions(-)
+ INSPECT.txt           | 35 +++++++++++++++++------------------
+ merchant_catalog.py   |  3 +++
+ test_button_layout.py |  2 +-
+ 3 files changed, 21 insertions(+), 19 deletions(-)

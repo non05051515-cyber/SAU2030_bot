@@ -549,6 +549,9 @@ def section(api, cid, category, page=0):
         candidates.extend(display_groups()[category])
     page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
     rows = []
+    if category == "all_products":
+        rows.append([bl.nav_btn(s, cid, "nav_folders", "merchant:folders")])
+        rows.append([bl.nav_btn(s, cid, "nav_search", "search"), bl.nav_btn(s, cid, "nav_available", "merchant:section:available:0")])
     for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
         if isinstance(pid, int):
             rows.append(display_row(pid, category, page))
