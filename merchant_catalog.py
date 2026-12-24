@@ -80,6 +80,12 @@ def product_style(pid):
     return "success" if stock(pid) > 0 and s.can_order(pid) else "danger"
 
 
+def category_style(ids):
+    # Category buttons are transparent/default while any product is in
+    # stock; red only when every central-catalog product is unavailable.
+    return "danger" if not ids or all(product_style(pid) == "danger" for pid in ids) else None
+
+
 def _ensure_settings_schema():
     """Keep settings reads safe when the SQLite path changes during tests or runtime."""
     with s.db() as db:
@@ -523,7 +529,7 @@ def folders(api, cid):
         default = _d[0] if ar else _d[1]
         label = __import__("animated_button_icons").clean_label(s.ui_label(f"section:{key}", default))
         icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
-        cats = cats if 'cats' in locals() else []; cats.append(s.btn(label, f"merchant:section:{key}:0", icon=icon, style="success"))
+        cats = cats if 'cats' in locals() else []; cats.append(s.btn(label, f"merchant:section:{key}:0", icon=icon, style=category_style(ai.get(key, []) if key in AI_SECTIONS else data.get(key, []))))
     rows = [cats[i:i+3] for i in range(0, len(cats), 3)]; rows.append([s.btn("التالي", "merchant:shop"), s.btn("تحديث", "merchant:shop")]); rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
     s.send(api, cid, s.tr(cid, "الأقسام", "Sections"), s.kb(rows))
 

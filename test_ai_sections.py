@@ -24,6 +24,14 @@ try:
     assert mc.product_style('custom_x') == 'success'
     mc.stock = lambda pid: 0
     assert mc.product_style('custom_x') == 'danger'
+    # Category button: transparent/default (no success) while in stock,
+    # red only when every product in the category is sold out.
+    mc.stock = lambda pid: 3
+    assert mc.category_style(['custom_x']) is None
+    assert mc.category_style(['custom_x']) != 'success'
+    mc.stock = lambda pid: 0
+    assert mc.category_style(['custom_x', 'custom_y']) == 'danger'
+    assert mc.category_style([]) == 'danger'
 finally:
     mc.stock, mc.s.can_order = orig_stock, orig_can
 
