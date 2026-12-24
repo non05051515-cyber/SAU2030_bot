@@ -379,7 +379,7 @@ def shop(api, cid, page=0):
         count = stock_total(ids)
         category_default = category_name(cid, category)
         s.UI_ICON_LABELS.setdefault(category, category_default)
-        label = MINI_SECTION_NAMES.get(category, category_default)
+        label = category_default if category in CATEGORY_NAMES else MINI_SECTION_NAMES.get(category, category_default)
         ai_buttons.append(s.btn(f"{label} ({count})",
                                 "merchant:section:" + category,
                                 s.ui_icon(category), style="primary"))
@@ -393,7 +393,7 @@ def shop(api, cid, page=0):
         count = stock_total(ids)
         category_default = category_name(cid, category)
         s.UI_ICON_LABELS.setdefault(category, category_default)
-        label = MINI_SECTION_NAMES.get(category, category_default)
+        label = category_default if category in CATEGORY_NAMES else MINI_SECTION_NAMES.get(category, category_default)
         buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
                              s.ui_icon(category) or s.ui_icon(str(category).lower()) or brand_icon(category) or s.product_button_icon(category, cid),
                              style="primary"))
