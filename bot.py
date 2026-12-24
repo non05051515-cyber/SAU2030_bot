@@ -388,7 +388,7 @@ def main():
      parts=txt.split(maxsplit=1)
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
      storefront.start(a,c);continue
-    if 'handle_private_message' in globals() and handle_private_message(a,m):continue
+    if storefront.handle_admin_text(a,m) or ('handle_private_message' in globals() and handle_private_message(a,m)):continue
     if pandora_stock_notifications.import_message(a,m):continue
     if customer_inbox.handle(a,m):continue
     if local_delivery.handle_text(storefront,a,m):continue
