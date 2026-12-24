@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 import product_announcements
 import storefront as s
+import button_layout as bl
 
 APPLE = "custom_chatgpt_plus_applepay"
 RESET = "merchant_catalog_public_selection_20261119"
@@ -360,75 +361,9 @@ def display_details(api, cid, value):
 
 
 def shop(api, cid, page=0):
-    groups = catalog()
-    ai_groups = ai_catalog()
-    s.UI_ICON_LABELS.setdefault("ui_shop_search", "🔍 ابحث عن المنتجات / Search products")
-    s.UI_ICON_LABELS.setdefault("ui_shop_available", "✅ المتوفر / Available")
-    s.UI_ICON_LABELS.setdefault("shop_all_products", "🛍️ جميع المنتجات / All products")
-    rows = [
-        [s.btn(s.ui_label("ui_shop_search", s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products")),
-               "merchant:search", s.ui_icon("ui_shop_search"))],
-        [s.btn(s.ui_label("ui_shop_available", s.tr(cid, "✅ المتوفر", "✅ Available")),
-               "merchant:available", s.ui_icon("ui_shop_available"))],
-    ]
-    rows = []
-    ai_buttons = []
-    for category, ids in {}.items():
-        if not shop_section_visible(category):
-            continue
-        count = stock_total(ids)
-        category_default = category_name(cid, category)
-        s.UI_ICON_LABELS.setdefault(category, category_default)
-        label = category_default if category in CATEGORY_NAMES else MINI_SECTION_NAMES.get(category, category_default)
-        ai_buttons.append(s.btn(f"{label} ({count})",
-                                "merchant:section:" + category,
-                                s.ui_icon(category), style="primary"))
-    if ai_buttons:
-        rows.extend([ai_buttons[index:index + 2] for index in range(0, len(ai_buttons), 2)])
+    return section(api, cid, None, "all_products", page)
 
-    buttons = []
-    for category, ids in sorted(groups.items(), key=lambda item: MINI_SECTION_ORDER.index(item[0]) if item[0] in MINI_SECTION_ORDER else len(MINI_SECTION_ORDER)):
-        if not shop_section_visible(category):
-            continue
-        count = stock_total(ids)
-        category_default = category_name(cid, category)
-        s.UI_ICON_LABELS.setdefault(category, category_default)
-        label = category_default if category in CATEGORY_NAMES else MINI_SECTION_NAMES.get(category, category_default)
-        buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
-                             s.ui_icon(category) or s.ui_icon(str(category).lower()) or brand_icon(category) or s.product_button_icon(category, cid),
-                             style="primary"))
-    rows.extend([buttons[index:index + 2] for index in range(0, len(buttons), 2)])
 
-    direct = []
-    page = min(max(page, 0), max(0, (len(direct) - 1) // PAGE_SIZE))
-    rows.extend(display_row(i, "direct", page)
-                for i in direct[page * PAGE_SIZE:(page + 1) * PAGE_SIZE])
-    nav = []
-    if page:
-        nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"shopmore:{page - 1}"))
-    if (page + 1) * PAGE_SIZE < len(direct):
-        nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"shopmore:{page + 1}"))
-    if nav:
-        rows.append(nav)
-
-    total = stock_total(all_visible_product_ids())
-    if shop_shortcut_visible():
-        label = s.ui_label("shop_all_products",
-                           s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products"))
-        rows.append([s.btn(f"{label} ({total})", "merchant:section:all_products",
-                           s.ui_icon("shop_all_products"))])
-    rows.append([s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), "home", style="primary")])
-
-    balance = s.wallet_balance(cid).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    text = render_shop_intro(cid, balance)
-    links = []
-    for key, label in (("welcome_channel_url", "القناة"), ("welcome_group_url", "المجموعة")):
-        url = setting(key, "")
-        if url and "example.com" not in url and url.startswith("https://"):
-            links.append('<a href="' + s.esc(url) + '">' + s.tr(cid, label, "Channel" if label == "القناة" else "Community") + '</a>')
-    if links:
-        text += "\n\n" + " · ".join(links)
-    return s.send(api, cid, text, s.kb(rows))
 
 
 def shop_settings_menu(api, cid):
@@ -572,16 +507,23 @@ def description_preview(api, cid, pid):
 
 
 def folders(api, cid, mid=None):
-    s=storefront; lang=s.lang(cid); ar=lang=="ar"
-    rows=[]
-    for slug,(ar_name,en_name,icon) in SECTIONS.items():
-        if slug in ("all_products","available"): continue
-        count=len(section_products(slug,lang))
-        label=s.ui_label(f"section:{slug}", ar_name if ar else en_name)
-        rows.append([s.btn(f"{label} ({count})", f"merchant:section:{slug}:0", icon=s.ui_icon(f"section:{slug}") or icon, style="primary")])
-    rows.append([bl.nav_btn(s,cid,"nav_back","shop"), bl.nav_btn(s,cid,"nav_main","home")])
-    title="📁 الأقسام" if ar else "📁 Sections"
-    return s.show(api,cid,mid,title,rows)
+    ar = s.lang(cid) == "ar"
+    groups = {}
+    for p in central_products():
+        groups.setdefault(section_key(p), []).append(p)
+    rows = []
+    for key in MINI_SECTION_ORDER:
+        items = groups.get(key) or []
+        if not items: continue
+        default = MINI_SECTION_LABELS.get(key, (key, key))[0 if ar else 1]
+        label = s.ui_label(f"section:{key}", default)
+        icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
+        rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="primary")])
+    rows.append([bl.nav_btn(s, cid, "nav_back", "shop"), bl.nav_btn(s, cid, "nav_main", "home")])
+    text = "📁 الأقسام" if ar else "📁 Sections"
+    return s.edit_or_send(api, cid, mid, text, rows)
+
+
 
 
 def section(api, cid, category, page=0):
