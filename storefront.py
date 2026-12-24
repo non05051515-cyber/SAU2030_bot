@@ -275,7 +275,7 @@ def menu(cid=0):
              rbtn(tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'ui_api')],
             [rbtn('🌐 اللغة / Language', 'ui_language'), rbtn(tr(cid, '💬 الدعم', '💬 Support'), 'ui_volt')],
              [rbtn('💱 العملة / Currency', 'ui_currency'),
-            [rbtn(tr(cid, '💎 الإحالات', '💎 Referrals'), 'ui_referrals')]]
+            rbtn(tr(cid, '💎 الإحالات', '💎 Referrals'), 'ui_referrals')]]
     if cid == G.get('ADMIN_ID'):
         rows.append([rbtn('🧾 لوحة الطلبات', 'ui_admin')])
     return {'keyboard': rows,
