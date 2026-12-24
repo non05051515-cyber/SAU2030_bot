@@ -1,84 +1,45 @@
-OK merchant_catalog.py import bl
-OK fn merchant_catalog.py shop
-OK fn merchant_catalog.py folders
-MISS merchant_catalog.py section top rows
-MISS merchant_catalog.py section green product
-MISS merchant_catalog.py section pagination nav
-MISS merchant_catalog.py folders callback
+settings 42 30
+merchant:search 0 1
+faq 0 1
+terms 8 0
+balance 114 14
 MISS pandora_home.py home keys
+MISS pandora_home.py products label
+MISS pandora_home.py owner label
 MISS pandora_home.py home rows
 MISS pandora_home.py admin row
 MISS pandora_home.py account card
-MISS pandora_home.py group home
-MISS pandora_home.py group sections
-MISS pandora_home.py group products
-MISS pandora_home.py editor nav groups
-editor contexts
-                token TEXT PRIMARY KEY, cid INTEGER NOT NULL, kind TEXT NOT NULL,
-                kind TEXT NOT NULL, item_id TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 1,
-                PRIMARY KEY(kind,item_id))""")
-                    "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
-    def button_items(kind, cid):
-        if kind == "home":
-        if kind == "shop":
-        if kind == "categories":
-    def show_list(api, cid, kind, page=0):
-        if kind not in ("products", "categories", "home", "shop"):
-        items = button_items(kind, cid)
-                    "INSERT INTO owner_button_targets(token,cid,kind,item_id,page) VALUES (?,?,?,?,?)",
-                    (token, cid, kind, item_id, page))
-                 "home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات"}[kind]
-                nav.append(storefront.btn("⬅️ السابق", f"ownerbuttons:list:{kind}:{page-1}"))
-                nav.append(storefront.btn("التالي ➡️", f"ownerbuttons:list:{kind}:{page+1}"))
-                "SELECT kind,item_id,page FROM owner_button_targets WHERE token=? AND cid=?",
-    def item_label(cid, kind, item_id):
-        if kind in ("home", "shop"):
-            choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
-        return (storefront.category_label(item_id, cid) if kind == "categories"
-                "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
-                "SELECT hidden FROM owner_button_hidden WHERE kind='shop' AND item_id=?",
-        kind, item_id, page = item
-        label = item_label(cid, kind, item_id)
-        hidden = (category_hidden(item_id) if kind == "categories" else
-                  (shop_hidden(item_id) if kind == "shop" else
-                   (False if kind == "home" else not storefront.product_visible(item_id))))
-        if kind != "home":
-    def show_edit_prompt(api, cid, token, kind, item_id, stage="label"):
-                    "token": token, "kind": kind, "item_id": item_id, "stage": stage
-        kind, item_id = state.get("kind"), state.get("item_id")
-                if kind in ("home", "shop"):
-                    field = "category_name" if kind == "categories" else "name"
-            kind, item_id, page = item
-                show_edit_prompt(api, cid, token, kind, item_id)
-                show_edit_prompt(api, cid, token, kind, item_id, stage="icon")
-                if kind in ("categories", "shop"):
-                    hidden = category_hidden(item_id) if kind == "categories" else shop_hidden(item_id)
-                    hidden_kind = "category" if kind == "categories" else "shop"
-                            conn.execute("DELETE FROM owner_button_hidden WHERE kind=? AND item_id=?",
-                                         (hidden_kind, str(item_id)))
-                       conn.execute("INSERT OR REPLACE INTO owner_button_hidden(kind,item_id,hidden) VALUES (?,?,1)",
-                                         (hidden_kind, str(item_id)))
-                elif kind != "home":
-                show_list(api, cid, kind, page)
-buy contexts
-storefront.py 304 text=f'💎 <b>نظام الإحالات</b>\n\n━━━━━━━━━━━━━━\n📊 <b>إحصائياتك</b>\n━━━━━━━━━━━━━━\n\n👥 الزيارات: {visits}\n⏳ معلق: {pending}\n✅ نشط: {active}\n❌ غادر: 0\n\n━━━━━━━━━━━━━━\n💰 <b>أرباحك</b>\n━━━━━━━━━
-storefront.py 379 "✂️ Capcut Pro 1 Month FW\n💵 Price: $1.39\n📦 Stock: 43 items\n\n💦 Description:\n-Full 30 days private Pro Team account .\n-Maximum 2 devices , with full warranty .\n-Stable Account full 30 days (no 7d
-storefront.py 386 "🏷️ Product Description\n🚀Telegram official premium subscription 12 month \n😮Just send your teligram username \n🔵No need login \n🎈Quick delivery automatic\n\n🧩 Customer information required after purc
-storefront.py 387 "🏷️ Product Description\n🚀Telegram official premium subscription 6 month \n😮Just send your teligram username \n🔵No need login \n🎈Quick delivery automatic\n\n🧩 Customer information required after purch
-storefront.py 388 "💦 Description:\nOne Year Official Coupon Code\n4000 Monthly Credit\nNo Warranty After Coupon Activation\nOn Your Account\nPlease note that the code must be redeemed within 7 days of purchase. Codes t
-storefront.py 531 'ui_broadcast_buy': 'زر شراء مباشرة في الإعلان',
-storefront.py 3501 rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
-storefront.py 3651 order_label = tr(cid, '🛒 شراء الآن • ', '🛒 Buy now • ') + price(cid, pid)
-storefront.py 4843 rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
-storefront.py 7697 rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
-storefront.py 7846 order_label = tr(cid, '🛒 شراء الآن • ', '🛒 Buy now • ') + price(cid, pid)
-storefront.py 8971 rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
-merchant_catalog.py 945 "📌 حساب GPT Plus (PIX) — الشروط\n\n⏱ دعم تسجيل الدخول: 10 دقائق فقط\n\n📹 يجب أن يبدأ تسجيل الشاشة قبل أول تسجيل دخول وأن يعرض عملية تسجيل الدخول الكاملة + أي خطأ في OTP/2FA/كلمة المرور.\n\n❌ لا يوجد ت
-merchant_catalog.py 961 "💎 الوصف:\n🔥Vibi.Pro\nvibi.pro هي أداة لتوليد الصوت عبر الإنترنت تعمل بالذكاء الاصطناعي وهي شريك رسمي لـ ElevenLabs وMiniMax.\n\n💎 التزام VIBI تجاهك\n✅ نماذج الذكاء الاصطناعي الرسمية - الوصول المباشر 
-merchant_catalog.py 1025 "⚡ 4000 رصيد شهرياً\n⚡ المدة: 12 شهراً\n⚡ كود القسيمة الرسمي\n🛡 ضمان كامل\n⚡ على حسابك\n\n⚠️ يرجى ملاحظة أنه يجب استبدال الكود خلال 7 أيام من تاريخ الشراء. قد تنتهي صلاحية الأكواد غير المستخدمة خلال ه
-merchant_catalog.py 1057 "⏳ المدة: 180 يومًا\n\nحسابات خاصة كاملة \n\n بعد تلقي تفاصيل حسابك، يمكنك البدء في مشاهدة Amazon Prime Video فورًا على جهازك المفضل.\n\nالقواعد الهامة والضمان:\nلا تقم بتغيير كلمة مرور الحساب قبل مرو
-merchant_catalog.py 1081 "Canva Edu ضمان كامل\n\nالنوع: يعتمد على الدعوة (مطلوب البريد الإلكتروني)\n\n 📧 للشراء، سيُطلب منك تقديم عنوان بريدك الإلكتروني. سيقوم المسؤول بدعوتك يدويًا."
+MISS pandora_home.py group home nav
+MISS pandora_home.py group products sections
+MISS pandora_home.py group categories
+MISS pandora_home.py button_items nav sections
+OK pandora_home.py show_list kinds
+MISS pandora_home.py show_list titles
+OK pandora_home.py item_label nav sections
+OK pandora_home.py rename save kind
+MISS pandora_home.py rename label
+MISS pandora_home.py icon label
+MISS merchant_catalog.py section green product
+storefront.py buy label 4
+product_details.py buy label 0
+tests written
+...F                                                                     [100%]
+=================================== FAILURES ===================================
+______________________________ test_source_layout ______________________________
+
+    def test_source_layout():
+        mc=open("merchant_catalog.py").read(); ph=open("pandora_home.py").read()
+        assert 'section(api, cid, None, "all_products", page)' in mc
+>       assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
+E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+
+test_button_layout.py:36: AssertionError
+=========================== short test summary info ============================
+FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+1 failed, 3 passed in 0.09s
+TESTS_FAIL
 COMPILE_OK
- INSPECT.txt         | 904 +++-------------------------------------------------
- merchant_catalog.py |  98 ++----
- 2 files changed, 56 insertions(+), 946 deletions(-)
+ INSPECT.txt     | 115 ++++++++++++++++++--------------------------------------
+ pandora_home.py |  10 ++++-
+ storefront.py   |   8 ++--
+ 3 files changed, 48 insertions(+), 85 deletions(-)

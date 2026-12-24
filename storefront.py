@@ -3498,7 +3498,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         if v.get('manual_delivery'):
             caption += '\n' + tr(cid, '✉️ يتم إرسال بيانات المنتج بعد تأكيد الدفع', '✉️ Product details are sent after payment confirmation')
         details = btn(tr(cid, '📋 التفاصيل', '📋 Details'), 'item:' + pid)
-        rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+        rows = [[btn(ui_label('nav_buy', tr(cid, '🛒 شراء الآن', '🛒 Buy now')), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
         rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
@@ -4840,7 +4840,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         if v.get('manual_delivery'):
             caption += '\n' + tr(cid, '✉️ يتم إرسال بيانات المنتج بعد تأكيد الدفع', '✉️ Product details are sent after payment confirmation')
         details = btn(tr(cid, '📋 التفاصيل', '📋 Details'), 'item:' + pid)
-        rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+        rows = [[btn(ui_label('nav_buy', tr(cid, '🛒 شراء الآن', '🛒 Buy now')), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
         rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
@@ -7694,7 +7694,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         if v.get('manual_delivery'):
             caption += '\n' + tr(cid, '✉️ يتم إرسال بيانات المنتج بعد تأكيد الدفع', '✉️ Product details are sent after payment confirmation')
         details = btn(tr(cid, '📋 التفاصيل', '📋 Details'), 'item:' + pid)
-        rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+        rows = [[btn(ui_label('nav_buy', tr(cid, '🛒 شراء الآن', '🛒 Buy now')), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
         rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
@@ -8968,7 +8968,7 @@ def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.
         if v.get('manual_delivery'):
             caption += '\n' + tr(cid, '✉️ يتم إرسال بيانات المنتج بعد تأكيد الدفع', '✉️ Product details are sent after payment confirmation')
         details = btn(tr(cid, '📋 التفاصيل', '📋 Details'), 'item:' + pid)
-        rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+        rows = [[btn(ui_label('nav_buy', tr(cid, '🛒 شراء الآن', '🛒 Buy now')), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
         if not available:
             rows[0][0]['style'] = 'danger'
         rows.append([btn(tr(cid, '⚡ SAU2030 SUPPORT', '⚡ SAU2030 SUPPORT'), 'support')])
