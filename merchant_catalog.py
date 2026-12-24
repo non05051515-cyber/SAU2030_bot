@@ -549,6 +549,7 @@ def section(api, cid, category, page=0):
     elif category != "available":
         candidates.extend(display_groups()[category])
     page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
+    pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
     rows = []
     if category == "all_products":
         rows.append([bl.nav_btn(s, cid, "nav_folders", "merchant:folders")])
@@ -579,6 +580,7 @@ def section(api, cid, category, page=0):
 
 
 def featured(api, cid):
+    pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
     rows = []
     for category in CATEGORY_NAMES:
         if not shop_section_visible(category):
@@ -597,6 +599,7 @@ def bestsellers(api, cid):
     with s.db() as db:
         sold = db.execute("""SELECT pid,COUNT(*) AS total FROM orders
             WHERE status IN ('paid','delivered') GROUP BY pid ORDER BY total DESC,pid LIMIT 8""").fetchall()
+    pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
     rows = []
     for pid, total in sold:
         if not s.product_visible(pid):
