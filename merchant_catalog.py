@@ -345,7 +345,7 @@ def display_details(api, cid, value):
     parts = value.split(":")
     raw = parts[1]
     if not re.fullmatch(r"[0-9]{1,4}", raw) or int(raw) >= len(MINI_PRODUCTS):
-        return shop(api, cid)
+        folders(api, cid); return True
     name, description = MINI_PRODUCTS[int(raw)]
     text = "<b>" + s.esc(name) + "</b>"
     if description:
@@ -725,7 +725,7 @@ def install(namespace):
         if value.startswith("miniinfo:"):
             return display_details(api, cid, value)
         if value.startswith("minilist:"):
-            return shop(api, cid)
+            folders(api, cid); return True
         if re.fullmatch(r"shopmore:[0-9]{1,4}", value):
             return shop(api, cid, int(value.split(":")[1]))
         if value == "merchant:search":
@@ -792,7 +792,7 @@ def install(namespace):
         if value in ("products", "merchant:shop"):
             return shop(api, cid)
         if value in ("home", "enter_store"):
-            return shop(api, cid)
+            folders(api, cid); return True
         if value == "merchant:folders":
             folders(api, cid); return True
         if value == "merchant:aikeys":
@@ -808,7 +808,7 @@ def install(namespace):
             if not any(pid in group for group in list(catalog().values()) + list(ai_catalog().values())):
                 if value.startswith("buy:"):
                     return original_action(api, cid, value)
-                return shop(api, cid)
+                folders(api, cid); return True
         if value.startswith(("merchant:channel", "channel:", "ad:send:group", "admin:autoad")):
             if not admin:
                 return
