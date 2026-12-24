@@ -170,11 +170,11 @@ def _install_owner_button_editor(storefront):
             return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
                     for key, ar, en in SHOP_PAGE_BUTTONS]
         if kind == "navigation":
-        import button_layout as _bl
-        return [(k, v[0] if ar else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+            import button_layout as _bl
+            return [(k, v[0] if True else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
         if kind == "sections":
-        import merchant_catalog as _mc
-        return [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
+            import merchant_catalog as _mc
+            return [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
     if kind == "categories":
             for pid, product in storefront.G.get("PRODUCTS", {}).items():
                 if pid not in seen:
@@ -247,7 +247,6 @@ def _install_owner_button_editor(storefront):
                     str(label)[:60], "ownerbuttons:item:" + token, storefront.ui_icon(item_id))])
         title = {"products": "المنتجات", "categories": "الأقسام",
                  "home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات"}[kind]
-            "navigation": "Navigation", "sections": "Sections",
         if page > 0 or page < last_page:
             nav = []
             if page > 0:
@@ -270,16 +269,16 @@ def _install_owner_button_editor(storefront):
         if kind in ("home", "shop", "navigation", "sections"):
             choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
         if kind == "navigation":
-        import button_layout as _bl
+            import button_layout as _bl
         choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
         elif kind == "sections":
-        import merchant_catalog as _mc
+            import merchant_catalog as _mc
         choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
         if kind == "navigation":
-        import button_layout as _bl
+            import button_layout as _bl
         choices = [(k, v[0], v[1]) for k, v in _bl.NAV_BUTTONS.items()]
         elif kind == "sections":
-        import merchant_catalog as _mc
+            import merchant_catalog as _mc
         choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
             entry = next((item for item in choices if item[0] == item_id), None)
             if entry:
