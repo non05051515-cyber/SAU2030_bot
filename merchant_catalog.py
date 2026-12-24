@@ -361,7 +361,7 @@ def display_details(api, cid, value):
 
 
 def shop(api, cid, page=0):
-    return section(api, cid, "all_products", page)
+    folders(api, cid); return True
 
 
 
