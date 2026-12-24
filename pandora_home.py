@@ -5,6 +5,13 @@ Only presentation and existing callbacks are changed. Store records remain intac
 import owner_buttons
 
 
+STORE_URL = "https://soqid-store.vercel.app/"
+
+
+def store_url(storefront, cid):
+    return STORE_URL + "?hl=" + storefront.tr(cid, "ar", "en")
+
+
 HOME_BUTTONS = (
     ("home_website", "🌐 الموقع الميني", "🌐 Mini Site"),
     ("home_settings", "\u2699\ufe0f \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a", "Settings"),
@@ -37,10 +44,8 @@ def home_button(storefront, cid, key, action=None, style=None, url=None):
     _, ar, en = entry
     label = storefront.ui_label(key, storefront.tr(cid, ar, en))     ; _clean = {"home_website": "🌐 الموقع الميني", "home_shop": "المتجر", "home_wallet": "شراء نقاط", "home_orders": "طلباتي", "home_profile": "حسابي", "home_ai_keys": "مفاتيح API", "home_referrals": "إحالة", "home_support": "الدعم", "home_language": "اللغة"}; label=_clean.get(key,label)      ; _clean.get(key, label)
     if key == "home_website":
-        website = "https://t.me/ChatAi2030_bot?profile".strip()
-        if not website.startswith(("https://", "http://")):
-            website = "https://t.me/ChatAi2030_bot?profile"
-        button = {"text": label, "url": website}
+        website = store_url(storefront, cid)
+        button = {"text": label, "web_app": {"url": website}, "_edit_key": "ui_open_store"}
         icon = storefront.ui_icon(key)
         if icon:
             button["icon_custom_emoji_id"] = icon
@@ -53,9 +58,7 @@ def home_button(storefront, cid, key, action=None, style=None, url=None):
 def install(storefront):
     storefront._pandora_home_override = True
     def home(api, cid):
-        website = "https://t.me/ChatAi2030_bot?profile".strip()
-        if not website.startswith(("https://", "http://")):
-            website = "https://t.me/ChatAi2030_bot?profile"
+        website = store_url(storefront, cid)
 
         text = storefront.tr(
             cid,
@@ -86,7 +89,7 @@ def install(storefront):
             [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="success")],
             [home_button(storefront, cid, "home_referrals", "referrals")],
             [home_button(storefront, cid, "home_reviews", "support"), home_button(storefront, cid, "home_warranty", "support"), home_button(storefront, cid, "home_support", "support", style="danger")],
-            [home_button(storefront, cid, "home_language", "settings:lang", style="primary")], [home_button(storefront, cid, "home_website", url="https://t.me/ChatAi2030_bot?profile", style="primary")],
+            [home_button(storefront, cid, "home_language", "settings:lang", style="primary")], [home_button(storefront, cid, "home_website", style="primary")],
         ]
         rows.extend(owner_buttons.controls(storefront, cid))
         storefront.send(api, cid, text, storefront.kb(rows))

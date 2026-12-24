@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 import storefront as s
 import owner_buttons
+import pandora_home
 
 DEFAULTS = {
     'ar': '👋 <b>أهلًا بك في SOQID AI · SAU2030 DIGITAL</b>\n\n🤖 حسابات واشتراكات الذكاء الاصطناعي ومفاتيح API.\n\n🛍 اختر المنتج لعرض السعر والمخزون.\n📦 التسليم تلقائي بعد الدفع عند توفر المخزون.',
@@ -77,13 +78,14 @@ def home_button(cid, key, ar, en, action, style=None, edit_key=None):
     return button
 
 
-STORE_LINK = "https://t.me/ChatAi2030_bot?profile"
+def chat_menu_button():
+    return {'type': 'web_app', 'text': 'Store', 'web_app': {'url': pandora_home.STORE_URL + '?hl=ar'}}
 
 
 def site_button(cid):
     button = home_button(cid, 'ui_open_store', '🌐 فتح الموقع', '🌐 Open website', None, style='primary')
     button.pop('callback_data', None)
-    button['url'] = STORE_LINK
+    button['web_app'] = {'url': pandora_home.store_url(s, cid)}
     return button
 
 
@@ -452,12 +454,8 @@ def install(namespace):
                 '📜 <b>SOQID AI Policy</b>\n\nThis policy explains how purchases and support work for digital products. Product features and warranty periods vary; check each product page for details.\n\n<b>1. Before purchasing</b>\nPlease review the product description, price, duration, delivery method, availability, and warranty before payment.\n\n<b>2. Cancellations and refunds</b>\n• Wallet balance is for purchases within SOQID AI and is not automatically withdrawable as cash.\n• If an order has not been fulfilled or you have unused balance, contact Support so we can review the case under applicable rules and payment-provider terms.\n• You may request to cancel within 7 days of receiving a product or entering into a service contract if you have not used the product, benefited from the service, or otherwise received a benefit, where the legal conditions apply and no exception applies. After use or benefit, cancellation is not accepted solely because you changed your mind or selected the wrong product, subject to your other legal rights.\n• If a refund is due, it will be handled through the method appropriate under applicable rules. Store credit will be used only with your consent.\n\n<b>3. Warranty and issue resolution</b>\n• A warranty applies when the product page explicitly states one, subject to the listed period and conditions.\n• If an issue occurs during the warranty period, send Support your order number and a description of the issue for review.\n• If the issue is covered, we will work to resolve it, replace the product, or otherwise handle the amount as appropriate to the case and applicable rules. Wallet credit is an option only with your consent.\n• Products without a stated warranty do not include an additional store warranty, without affecting any mandatory legal rights.\n\n<b>4. Customer responsibility and communication</b>\nCustomers are responsible for selecting the product and reviewing its details before payment. Please communicate respectfully with Support. Requests and complaints are reviewed objectively, and legal rights are not forfeited because of the way a customer communicates.\n\n<b>5. Acceptance</b>\nBy completing a purchase after this policy is made available, you acknowledge that you had the opportunity to review it. This policy does not limit any rights provided by applicable law.\n\nSupport: @SOQIDai'), s.kb([[s.btn(s.tr(cid, 'الرئيسية', 'Home'), 'home', style='danger')]]))
         if value == 'store:guide':
             text = s.tr(cid,
-                '<b>شرح استخدام الموقع</b>\n\n١. اضغط «فتح الموقع» للانتقال إلى ملف البوت الثاني.\n'
-                '٢. افتح المحادثة واضغط «بدء»، ثم افتح المتجر من هناك.\n'
-                '٣. للتسوّق هنا، افتح «المنتجات» وابحث بالاسم أو استخدم المجلدات. اضغط على المنتج لمراجعة التفاصيل قبل الشراء.',
-                '<b>Website guide</b>\n\n1. Tap Open website to see the other bot’s profile.\n'
-                '2. Open the chat and press Start, then open the store there.\n'
-                '3. To shop here, select Products and search by name or browse folders. Tap an item to review its details.')
+                '<b>شرح استخدام الموقع</b>\n\nاضغط «فتح الموقع» لفتح المتجر داخل تيليجرام. ابحث عن المنتج، ثم راجع السعر والتفاصيل قبل الشراء.',
+                '<b>Website guide</b>\n\nTap Open website to launch the store in Telegram. Find your product, then review the price and details before buying.')
             return s.send(api, cid, text, s.kb([[site_button(cid)], [s.btn(s.tr(cid, 'الرئيسية', 'Home'), 'home')]]))
         if value == 'store:api':
             return s.send(api, cid, '<b>API Control Panel</b>', s.kb([

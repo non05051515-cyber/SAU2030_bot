@@ -90,8 +90,8 @@ class AdminIconTests(unittest.TestCase):
             callbacks = [b.get('callback_data') for b in self.api.buttons()]
             self.assertNotIn('admin', callbacks)
             self.assertEqual([v for v in callbacks if v and v.startswith('ob:')], ['ob:menu'])
-            self.assertEqual(self.api.buttons()[0]['url'], 'https://t.me/ChatAi2030_bot?profile')
-            self.assertNotIn('web_app', self.api.buttons()[0])
+            self.assertEqual(self.api.buttons()[0]['web_app']['url'], 'https://soqid-store.vercel.app/?hl=ar')
+            self.assertNotIn('url', self.api.buttons()[0])
             self.api.calls.clear()
             store.start(self.api, customer)
             self.assertFalse(any(b.get('callback_data','').startswith('ob:') for b in self.api.buttons()))
@@ -137,6 +137,24 @@ class AdminIconTests(unittest.TestCase):
         restored = editor.render(store, customer, markup, defaults)['inline_keyboard'][1][0]
         self.assertIn('icon_custom_emoji_id', restored)
         self.assertEqual(restored['text'], 'سعر اليوم')
+
+    def test_mini_app_menu_and_home_open_same_verified_https_page(self):
+        import welcome_editor
+        import pandora_home
+
+        for uid in (int(self.admin), self.admin + 1):
+            site = welcome_editor.home_rows(uid)[0][0]
+            self.assertEqual(site['web_app'], {'url': 'https://soqid-store.vercel.app/?hl=ar'})
+            self.assertNotIn('url', site)
+            self.assertNotIn('callback_data', site)
+            self.assertEqual(site['_edit_key'], 'ui_open_store')
+            self.assertEqual(welcome_editor.chat_menu_button()['web_app'], site['web_app'])
+            self.assertEqual(pandora_home.home_button(self.store, uid, 'home_website')['web_app'], site['web_app'])
+            with patch.object(self.store, 'prefs', return_value=('en', 'USD')):
+                self.assertEqual(welcome_editor.site_button(uid)['web_app']['url'],
+                                 'https://soqid-store.vercel.app/?hl=en')
+        self.bot.action(self.api, self.admin, 'store:guide')
+        self.assertEqual(self.api.buttons()[0]['web_app'], site['web_app'])
 
     def test_channel_settings_buttons_are_listed_and_decorated(self):
         import merchant_catalog

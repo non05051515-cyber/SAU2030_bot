@@ -284,11 +284,14 @@ def main():
  ]
  a.call('setMyCommands',commands=commands)
  if ADMIN_ID:
-  # Override any per-chat Mini App menu button previously saved for the owner.
+  # Keep the owner and customer menus aligned across restarts.
   a.call('setMyCommands',commands=commands,scope={'type':'chat','chat_id':ADMIN_ID})
-  a.call('setChatMenuButton',chat_id=ADMIN_ID,menu_button={'type':'commands'})
- # Keep the default lower-left menu on Telegram commands, not the Mini App.
- a.call('setChatMenuButton',menu_button={'type':'commands'})
+  a.call('setChatMenuButton',chat_id=ADMIN_ID,menu_button=welcome_editor.chat_menu_button())
+ menu = welcome_editor.chat_menu_button()
+ a.call('setChatMenuButton',menu_button=menu)
+ current_menu = a.call('getChatMenuButton') or {}
+ print('Mini App menu verified:',current_menu.get('type') == 'web_app' and
+       current_menu.get('web_app',{}).get('url') == menu['web_app']['url'],flush=True)
  if 'broadcast_new_products' in globals():broadcast_new_products(a)
  # Keep maintenance/broadcast work off the message polling path.
  # One worker preserves the original ordering and prevents overlapping ticks.
