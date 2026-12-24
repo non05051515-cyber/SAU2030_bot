@@ -1,11 +1,12 @@
-import pathlib, ast
-p=pathlib.Path('pandora_home.py'); t=p.read_text()
-if 'wallet_stars' not in t:
-    t=t.replace('("home_ai_keys",','("wallet_stars", "نجوم تيليجرام", "Telegram Stars"),\n    ("wallet_other", "طرق دفع أخرى", "Other payment methods"),\n    ("home_ai_keys",',1)
-    print('wallet keys added')
+import pathlib, ast, subprocess, sys
+m=pathlib.Path('merchant_catalog.py'); lines=m.read_text().splitlines(True)
+for i,l in enumerate(lines):
+    if 'nav.append(bl.nav_btn(s, cid, "nav_next"' in l:
+        ind=l[:len(l)-len(l.lstrip())]; lines[i]=ind+'pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)\n'+l; print('pages at use',i+1); break
+mt=''.join(lines); m.write_text(mt); ast.parse(mt); print('merchant ok')
+p=pathlib.Path('pandora_home.py'); t=p.read_text(); print('wallet_screen present', 'def wallet_screen' in t)
 if 'def wallet_screen' not in t:
     fn='''    def wallet_screen(api, cid):
-        ar = storefront.tr(cid, "ar", "en") == "ar"
         try:
             bal = storefront.wallet_balance(cid)
         except Exception:
@@ -21,22 +22,13 @@ if 'def wallet_screen' not in t:
             lines.append(storefront.tr(cid, f"إجمالي ما شحنته: {total}", f"Total topped up: {total}"))
         lines.append(storefront.tr(cid, "اختر طريقة الشحن:", "Choose a top-up method:"))
         rows = [[home_button(storefront, cid, "wallet_stars", "wallet:topup", style="primary")], [home_button(storefront, cid, "wallet_other", None, url=storefront.miniapp_url(), style="primary")], [__import__("button_layout").nav_btn(storefront, cid, "nav_back", "home")]]
-        storefront.send(api, cid, "\\n".join(lines), storefront.kb(rows))
+        storefront.send(api, cid, chr(10).join(lines), storefront.kb(rows))
 '''
-    t=t.replace('    G["show_owner_panel"]',fn+'    G["show_wallet"] = wallet_screen\n    storefront.wallet_screen = wallet_screen\n    G["show_owner_panel"]',1)
-    print('wallet_screen added')
-if 'account card' not in t:
-    lines=t.splitlines(True); done=False
+    lines=t.splitlines(True)
     for i,l in enumerate(lines):
-        if 'def home' in l:
-            for j in range(i,i+40):
-                if lines[j].strip().startswith('rows = ['):
-                    ind=lines[j][:len(lines[j])-len(lines[j].lstrip())]
-                    lines[j]=ind+'try:\n'+ind+'    _bal = storefront.wallet_balance(cid)\n'+ind+'except Exception:\n'+ind+'    _bal = 0\n'+ind+'text = storefront.tr(cid, f"المعرف: {cid}\\nالرصيد الحالي: {_bal}\\n\\n", f"ID: {cid}\\nCurrent balance: {_bal}\\n\\n") + text  # account card\n'+lines[j]
-                    done=True; print('home card',j+1); break
-            break
+        if 'def action(' in l:
+            lines[i]=fn+'    G["show_wallet"] = wallet_screen\n    storefront.wallet_screen = wallet_screen\n'+l; print('wallet inserted before action',i+1); break
     t=''.join(lines)
-p.write_text(t); ast.parse(t); print('pandora parse ok')
-import subprocess,sys
-r=subprocess.run([sys.executable,'-m','unittest','test_category_codes','test_button_layout','-v'],capture_output=True,text=True)
-print(r.stdout[-3000:]); print(r.stderr[-3000:]); print('UNITTEST_RC',r.returncode)
+p.write_text(t); ast.parse(t); print('pandora ok')
+r=subprocess.run([sys.executable,'-m','unittest','test_category_codes','test_button_layout','test_ai_sections','test_admin_icons','-v'],capture_output=True,text=True)
+print(r.stderr[-4000:]); print('UNITTEST_RC',r.returncode)
