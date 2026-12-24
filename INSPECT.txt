@@ -1,17 +1,11 @@
-pages recompute
-pages recompute
-pages recompute
-merchant ok
-DOCKER TESTS ['test_discounts', 'test_payment_execution', 'test_sync_client', 'test_subscriptions', 'test_order_inputs', 'test_email_codes', 'test_category_codes', 'test_notification_bot', 'test_runner', 'test_server', 'test_admin_icons', 'test_animated_button_icons', 'test_group_notifications']
-===
-ERROR: test_server (unittest.loader._FailedTest.test_server)
-----------------------------------------------------------------------
-ImportError: Failed to import test module: test_server
-Traceback (most recent call last):
-  File "/usr/lib/python3.14/unittest/loader.py", line 137, in loadTestsFromName
-    module = __import__(module_name)
-ModuleNotFoundError: No module named 'test_server'
-
+test updated
+DOCKER TESTS ['test_discounts', 'test_payment_execution', 'test_sync_client', 'test_subscriptions', 'test_order_inputs', 'test_email_codes', 'test_category_codes', 'test_notification_bot', 'test_runner', 'test_admin_icons', 'test_animated_button_icons', 'test_group_notifications']
+e "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 802, in action
+    return section(api, cid, parts[2], page)
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 570, in section
+    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
+    ^^^
+UnboundLocalError: cannot access local variable 'nav' where it is not associated with a value
 
 ======================================================================
 FAIL: test_start_has_store_actions_and_owner_only_dashboard (test_category_codes.CodePage.test_start_has_store_actions_and_owner_only_dashboard)
@@ -23,14 +17,14 @@ Traceback (most recent call last):
 AssertionError: 'merchant:section:chatgpt' not found in "{'inline_keyboard': [[{'text': 'عرض بالمجلدات', 'callback_data': 'merchant:folders', 'style': 'primary'}], [{'text': 'بحث', 'callback_data': 'search', 'style': 'primary'}, {'text': 'المتوفر', 'callback_data': 'merchant:section:available:0', 'style': 'success'}], [{'text': 'ChatGPT Plus 1 Month official recharge CDK · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_1', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Go 1 Month official recharge CDK · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_2', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT PRO $100 1 Month official recharge · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_3', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 500M tokens · 6D · 19.70 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_4', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 100M tokens · 3D · 4.80 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_5', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 50M tokens · 2D · 2.90 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_6', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT API 10M tokens · 1D · 1.20 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_7', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT PLUS APPLE PAY 1M NW · 5.20 $ · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_8', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Business Team Admin 5 Slot 1m · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_9', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Plus PIXPAY (Codex verified) · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_10', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT Plus 12 Months official recharge · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_11', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': 'ChatGPT PRO 200$ 1 Month official recharge · — · Stock: 0', 'callback_data': 'item:custom_soqid_chatgpt_12', 'icon_custom_emoji_id': '5310259124817134249', 'style': 'danger'}], [{'text': '1/8', 'callback_data': 'noop', 'style': 'primary'}, {'text': 'التالي', 'callback_data': 'merchant:section:all_products:1', 'style': 'primary'}], [{'text': 'رجوع', 'callback_data': 'home', 'style': 'danger'}, {'text': 'القائمة الرئيسية', 'callback_data': 'home', 'style': 'danger'}], [{'text': 'تحديث', 'callback_data': 'merchant:section:all_products:0', 'style': 'primary'}]]}"
 
 ----------------------------------------------------------------------
-Ran 126 tests in 11.531s
+Ran 125 tests in 11.854s
 
-FAILED (failures=1, errors=2)
+FAILED (failures=1, errors=1)
 
 UNITTEST_RC 1
 .....                                                                    [100%]
-5 passed in 0.04s
+5 passed in 0.06s
 TESTS_OK
 COMPILE_OK
- merchant_catalog.py | 3 +++
- 1 file changed, 3 insertions(+)
+ INSPECT.txt | 30 +++++++++++-------------------
+ 1 file changed, 11 insertions(+), 19 deletions(-)
