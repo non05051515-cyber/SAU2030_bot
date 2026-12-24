@@ -20,12 +20,14 @@ class CodePage(unittest.TestCase):
         merchant_catalog.setup()
         self.assertEqual(list(merchant_catalog.catalog()), ['chatgpt','claude','youtube','capcut','canva'])
         self.bot.action(self.api,7,'merchant:section:chatgpt')
-        data=next(d for m,d in self.api.calls if m=='sendMessage' and 'Choose a product to see details.' in d.get('text',''))
+        data=next(d for m,d in self.api.calls if m=='sendMessage' and 'products)' in d.get('text',''))
         self.assertIn('ChatGPT',data['text'])
         self.assertIn('ChatGPT API 500M tokens',str(data['reply_markup']))
-        self.assertIn('Stock: 0',str(data['reply_markup']))
+        self.assertEqual(merchant_catalog.stock('custom_soqid_chatgpt_4'), 0)
+        self.assertNotIn('Stock:',str(data['reply_markup']))
+        self.assertIn('success',str(data['reply_markup']))
         self.bot.action(self.api,7,'merchant:section:claude')
-        data=next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'Choose a product to see details.' in d.get('text',''))
+        data=next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'products)' in d.get('text',''))
         self.assertIn('Claude API 500M tokens',str(data['reply_markup']))
 
     def test_start_has_store_actions_and_owner_only_editors(self):
@@ -41,6 +43,16 @@ class CodePage(unittest.TestCase):
         self.assertNotIn('merchant:section:ai_accounts',guest_buttons)
         self.assertNotIn('merchant:section:api_keys',guest_buttons)
         self.bot.action(self.api,7,'merchant:shop')
+        page = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
+        self.assertEqual([row[0].get('callback_data') for row in page[:2]], ['merchant:search', 'merchant:available'])
+        self.assertEqual(len([row for row in page if row[0].get('style') == 'success']), 15)
+        self.assertEqual(page[-1][0]['style'],'danger')
+        self.assertEqual(page[-2][0]['callback_data'],'merchant:folders')
+        self.assertEqual(page[-3][-1]['callback_data'],'merchant:section:all_products:1')
+        self.bot.action(self.api,7,'merchant:section:all_products:1')
+        next_page = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
+        self.assertEqual(next_page[-3][0]['callback_data'], 'merchant:section:all_products:0')
+        self.bot.action(self.api,7,'merchant:folders')
         shop_buttons = str(next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'reply_markup' in d)['reply_markup'])
         self.assertIn('merchant:section:chatgpt',shop_buttons); self.assertNotIn('all_products',shop_buttons); self.assertNotIn('جميع المنتجات',shop_buttons)
         self.assertIn('merchant:section:api_keys',shop_buttons)
@@ -53,7 +65,22 @@ class CodePage(unittest.TestCase):
         owner = next(d for m,d in self.api.calls if m=='sendMessage' and 'Your balance:' in d.get('text',''))
         actions = [b.get('callback_data') for row in owner['reply_markup']['inline_keyboard'] for b in row]
         self.assertNotIn('admin', actions)
-        self.assertEqual([v for v in actions if v and v.startswith('ob:')], ['ob:i:h:0','ob:n:h:0'])
+        self.assertEqual([v for v in actions if v and v.startswith('ob:')], ['ob:menu'])
+    def test_product_search_and_in_stock_filters(self):
+        import merchant_catalog as mc
+        mc.setup()
+        self.bot.action(self.api, 7, 'merchant:search')
+        self.assertTrue(self.s.catalog_search_input(self.api, {'chat': {'id': 7}, 'text': 'CODEX'}))
+        result = self.api.calls[-1][1]
+        self.assertIn('CODEX', result['text'])
+        self.assertIn('miniinfo:', str(result['reply_markup']))
+        with patch.object(mc,'stock', return_value=0):
+            self.bot.action(self.api, 7, 'merchant:available')
+            empty = self.api.calls[-1][1]
+            self.assertIn('(0 ', empty['text'])
+            self.assertNotIn('miniinfo:', str(empty['reply_markup']))
+            self.assertNotIn('item:', str(empty['reply_markup']))
+
     def test_failed_translation_never_caches_arabic_as_english(self):
         import catalog_language
         source='تعليمات مختلفة لا توجد في القاموس'
@@ -69,7 +96,7 @@ class CodePage(unittest.TestCase):
         rows=[row for method,data in self.api.calls if method=='sendMessage' for row in data.get('reply_markup',{}).get('inline_keyboard',[])]
         actions = [b.get('callback_data') for row in rows for b in row]
         self.assertNotIn('codeui:panel', actions)
-        self.assertIn('ob:n:h:0', actions)
+        self.assertIn('ob:menu', actions)
         self.bot.action(self.api,self.admin,'codeui:panel')
         self.assertIn('codeui:text_ar',str(self.api.calls[-1][1]['reply_markup']))
     def test_button_under_products_before_back_and_other_categories_unchanged(self):

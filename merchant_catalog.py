@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import product_announcements
 import storefront as s
 import button_layout as bl
+import owner_buttons
 
 APPLE = "custom_chatgpt_plus_applepay"
 RESET = "merchant_catalog_public_selection_20261119"
@@ -17,7 +18,7 @@ CATEGORY_NAMES = {
 }
 FEATURED_IDS = ()
 BRAND_SEED_KEY = "soqid_five_brand_catalog_20261209_v1"
-PAGE_SIZE = 12
+PAGE_SIZE = 15
 # Welcome buttons حسابات AI / مفاتيح API read the same central catalog the
 # mini-app admin panel edits (admin_products, synced to soqid.app).  The
 # editable category_id (ai_accounts / api_keys) decides first, so the owner
@@ -184,7 +185,7 @@ def unit_price(pid, cid):
 
 def category_name(cid, category):
     if category in AI_SECTIONS:
-        return AI_SECTIONS[category][getattr(s, 'lang', lambda _cid: 'ar')(cid) == 'en']
+        return s.tr(cid, *AI_SECTIONS[category])
     if category in CATEGORY_NAMES:
         return s.tr(cid, *CATEGORY_NAMES[category])
     if category == "direct":
@@ -332,7 +333,7 @@ BRAND_RULES = (
 def brand_icon(title):
     import animated_button_icons
     name = str(title).casefold()
-    if "openai" in name and "codex" not in name:
+    if "openai" in name or "codex" in name:
         name = "chatgpt"
     for brand, domain, kind in BRAND_RULES:
         if brand in name:
@@ -344,7 +345,7 @@ def brand_icon(title):
 
 def display_row(i, category="direct", page=0):
     name = s.ui_label(f"mini:{i}", MINI_PRODUCTS[i][0])
-    return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(name))]
+    return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(MINI_PRODUCTS[i][0]), style="success")]
 
 
 def display_details(api, cid, value):
@@ -359,7 +360,7 @@ def display_details(api, cid, value):
     back = "merchant:shop"
     if len(parts) == 4 and re.fullmatch(r"[0-9]{1,4}", parts[3]):
         category, page = parts[2:]
-        if category in (*CATEGORY_NAMES, *AI_SECTIONS, "all_products"):
+        if category in (*CATEGORY_NAMES, *AI_SECTIONS, "all_products", "other", "results"):
             back = f"merchant:section:{category}:{page}"
         elif category == "direct":
             back = "shopmore:" + page
@@ -367,9 +368,7 @@ def display_details(api, cid, value):
 
 
 def shop(api, cid, page=0):
-    folders(api, cid); return True
-
-
+    return section(api, cid, "all_products", page)
 
 
 def shop_settings_menu(api, cid):
@@ -519,71 +518,113 @@ def aikeys(api, cid):
 
 
 def folders(api, cid):
-    ar = getattr(s, 'lang', lambda c: 'ar')(cid) == "ar"
-    data = catalog(); ai = ai_catalog(); groups = display_groups()
-    rows = []
-    for key in list(MINI_SECTION_ORDER) + [k for k in ("api_keys", "ai_accounts") if k not in MINI_SECTION_ORDER]:
-        items = groups.get(key) or []
-        if not items: continue
-        _d = AI_SECTIONS.get(key, (MINI_SECTION_NAMES.get(key, key), MINI_SECTION_NAMES.get(key, key)))
-        default = _d[0] if ar else _d[1]
-        label = __import__("animated_button_icons").clean_label(s.ui_label(f"section:{key}", default))
-        icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
-        cats = cats if 'cats' in locals() else []; cats.append(s.btn(label, f"merchant:section:{key}:0", icon=icon, style=category_style(ai.get(key, []) if key in AI_SECTIONS else data.get(key, []))))
-    rows = [cats[i:i+3] for i in range(0, len(cats), 3)]; rows.append([s.btn("التالي", "merchant:shop"), s.btn("تحديث", "merchant:shop")]); rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
-    s.send(api, cid, s.tr(cid, "الأقسام", "Sections"), s.kb(rows))
+    data, ai, groups = catalog(), ai_catalog(), display_groups()
+    cats = []
+    for key in dict.fromkeys([*MINI_SECTION_ORDER, *AI_SECTIONS]):
+        source = 'direct' if key == 'other' else key
+        live = ai.get(key, data.get(key, []))
+        extra = groups.get(source, [])
+        if not shop_section_visible(key) or not (live or extra):
+            continue
+        default = category_name(cid, key) if key != 'other' else s.tr(cid, 'منتجات أخرى', 'Other products')
+        label = s.ui_label('section:' + key, default)
+        icon = s.ui_icon('section:' + key) or brand_icon(default)
+        cats.append(s.btn(label, f'merchant:section:{key}:0', icon))
+    rows = [cats[i:i+2] for i in range(0, len(cats), 2)]
+    rows.append([s.btn(s.tr(cid, 'كل المنتجات', 'All products'), 'merchant:shop', style='primary')])
+    rows.append([bl.nav_btn(s, cid, 'nav_main', 'home')])
+    return s.send(api, cid, s.tr(cid, '<b>المجلدات</b>', '<b>Folders</b>'), s.kb(rows))
 
 
+def _search_query(cid, text=None):
+    with s.db() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS shop_queries(cid INTEGER PRIMARY KEY, query TEXT NOT NULL)')
+        if text is not None:
+            db.execute('INSERT OR REPLACE INTO shop_queries VALUES (?,?)', (cid, text))
+            return text
+        row = db.execute('SELECT query FROM shop_queries WHERE cid=?', (cid,)).fetchone()
+        return row[0] if row else ''
 
 
+def _filter_products(cid, candidates, text):
+    needle = text.casefold()
+    with s.db() as db:
+        names = dict(db.execute('SELECT pid,name FROM admin_products'))
+        translations = dict(db.execute("SELECT pid,group_concat(value,' ') FROM product_text WHERE field='name' GROUP BY pid"))
+        labels = dict(db.execute('SELECT key,label FROM ui_button_labels'))
+    matches = []
+    for pid in candidates:
+        if isinstance(pid, int):
+            key = f'mini:{pid}'
+            original = MINI_PRODUCTS[pid][0]
+        else:
+            key = 'prod:' + pid
+            original = ' '.join((names.get(pid,'') or '', translations.get(pid,'') or '', pid))
+        searchable = ' '.join((original, labels.get(key,'') or '', owner_buttons.display_name(key,'')))
+        if needle in searchable.casefold():
+            matches.append(pid)
+    return matches
 
 
 def section(api, cid, category, page=0):
-    if category in ("all_products", "available"):
+    with s.db() as db:
+        db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
+    if category in ('all_products', 'available', 'results'):
         candidates = all_visible_product_ids()
-        if category == "available":
+        if category == 'available':
             candidates = [pid for pid in candidates if stock(pid) > 0 and s.can_order(pid)]
-    elif category in AI_SECTIONS:
-        candidates = ai_catalog()[category]
+            heading = s.tr(cid, '✅ المتوفر', '✅ Available')
+        else:
+            # These are catalogue previews with no reliable stock. Never include
+            # preview-only products in the in-stock filter.
+            candidates.extend(range(len(MINI_PRODUCTS)))
+            heading = s.tr(cid, '🛒 كل المنتجات', '🛒 All products')
+            if category == 'results':
+                query = _search_query(cid)
+                if not query:
+                    return shop(api, cid)
+                candidates = _filter_products(cid, candidates, query)
+                heading = s.tr(cid, '🔍 نتائج البحث عن ', '🔍 Results for ') + query
+    elif category in (*CATEGORY_NAMES, *AI_SECTIONS, 'other') and shop_section_visible(category):
+        live = ai_catalog() if category in AI_SECTIONS else catalog()
+        source = 'direct' if category == 'other' else category
+        candidates = list(live.get(category, [])) + display_groups().get(source, [])
+        heading = owner_buttons.display_name('section:' + category, category_name(cid, source))
     else:
-        groups = catalog()
-        if category not in groups:
-            return shop(api, cid)
-        candidates = groups[category]
-    if category == "all_products":
-        candidates.extend(range(len(MINI_PRODUCTS)))
-    elif category != "available":
-        candidates.extend(display_groups()[category])
-    page = min(max(0, page), max(0, (len(candidates) - 1) // PAGE_SIZE))
-    pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
-    rows = []
-    if category == "all_products":
-        rows.append([bl.nav_btn(s, cid, "nav_folders", "merchant:folders")])
-        rows.append([bl.nav_btn(s, cid, "nav_search", "search"), bl.nav_btn(s, cid, "nav_available", "merchant:section:available:0")])
-    for pid in candidates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
+        return folders(api, cid)
+
+    total = len(candidates)
+    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = max(0, min(page, pages-1))
+    rows = [[bl.nav_btn(s, cid, 'nav_search', 'merchant:search')]]
+    if category != 'available':
+        rows.append([bl.nav_btn(s, cid, 'nav_available', 'merchant:available')])
+    for pid in candidates[page*PAGE_SIZE:(page+1)*PAGE_SIZE]:
         if isinstance(pid, int):
             rows.append(display_row(pid, category, page))
-            continue
-        quantity = stock(pid)
-        title = ("🍋 " if pid == APPLE else "") + s.name(pid, cid)
-        quantity_label = s.tr(cid, f"المخزون: {quantity}", f"Stock: {quantity}")
-        item_icon = s.product_button_icon(pid, cid) or brand_icon(title) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
-        rows.append([s.btn(f"{title} · {unit_price(pid, cid)} · {quantity_label}", "item:" + pid,
-                           item_icon, style=product_style(pid))])
-    if page or (page + 1) * PAGE_SIZE < len(candidates):
-        nav = []
-    if page > 0: nav.append(bl.nav_btn(s, cid, "nav_prev", f"merchant:section:{category}:{page-1}"))
+        else:
+            title = s.name(pid, cid)
+            icon = brand_icon(title) or s.product_button_icon(pid, cid)
+            rows.append([s.btn(title, 'item:' + pid, icon, style='success')])
+
     nav = []
-    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
-    pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
-    if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
-    rows.append(nav)
-    _back = "home" if category in ("all_products", "available") else "merchant:folders"
-    rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
-    rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
-    message = s.tr(cid, "اختر المنتج لعرض الوصف والتفاصيل.", "Choose a product to see details.") if candidates else s.tr(cid, "لا توجد منتجات في هذا القسم حاليًا.", "There are no products in this category yet.")
-    title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_products" else category_name(cid, category))
-    return s.send(api, cid, "<b>" + s.esc(title) + "</b>\n\n" + message, s.kb(rows))
+    prefix = 'merchant:section:' + category + ':'
+    if page > 0:
+        nav.append(bl.nav_btn(s, cid, 'nav_prev', prefix + str(page-1)))
+    nav.append(dict(s.btn(f'{page+1}/{pages}', 'noop'), _edit_key='nav_page'))
+    if page+1 < pages:
+        nav.append(bl.nav_btn(s, cid, 'nav_next', prefix + str(page+1)))
+    if total:
+        rows.append(nav)
+    if category != 'all_products':
+        rows.append([s.btn(s.tr(cid,'كل المنتجات','All products'), 'merchant:shop')])
+    rows.extend([[bl.nav_btn(s, cid, 'nav_folders', 'merchant:folders')],
+                 [bl.nav_btn(s, cid, 'nav_main', 'home')]])
+    count = s.tr(cid, f'({total} منتج)', f'({total} products)')
+    text = '<b>' + s.esc(heading) + '\n' + count + '</b>'
+    if not total:
+        text += s.tr(cid, '\nلا توجد منتجات مطابقة حاليًا.', '\nNo matching products right now.')
+    return s.send(api, cid, text, s.kb(rows))
 
 
 def featured(api, cid):
@@ -728,6 +769,8 @@ def install(namespace):
 
     def action(api, cid, value):
         admin = cid == s.G["ADMIN_ID"]
+        if value == 'noop':
+            return True
         if value.startswith("miniinfo:"):
             return display_details(api, cid, value)
         if value.startswith("minilist:"):
@@ -798,7 +841,7 @@ def install(namespace):
         if value in ("products", "merchant:shop"):
             return shop(api, cid)
         if value in ("home", "enter_store"):
-            folders(api, cid); return True
+            return s.home(api, cid)
         if value == "merchant:folders":
             folders(api, cid); return True
         if value == "merchant:aikeys":
@@ -844,47 +887,28 @@ def install(namespace):
 
     def product_search_input(api, message):
         cid = message.get("chat", {}).get("id")
-        if cid is None:
+        query = (message.get("text") or "").strip()
+        if not cid:
             return False
         with s.db() as db:
             row = db.execute("SELECT 1 FROM admin_state WHERE cid=? AND action='merchant_product_search'",
                              (cid,)).fetchone()
-        if not row:
-            return False
-        query = (message.get("text") or "").strip()
-        with s.db() as db:
+            if not row:
+                return False
             db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
-        if query.startswith("/") or query in ("", "❌ إلغاء", "❌ Cancel"):
-            return shop(api, cid)
-        matches = []
-        for pid in all_visible_product_ids():
-            name = s.name(pid, cid)
-            if query.casefold() in (name + " " + pid).casefold():
-                matches.append(pid)
-        rows = []
-        for pid in matches[:PAGE_SIZE]:
-            quantity = stock(pid)
-            label = f"{s.name(pid, cid)} · {unit_price(pid, cid)} · {s.tr(cid, f'المخزون: {quantity}', f'Stock: {quantity}')}"
-            rows.append([s.btn(label, "item:" + pid, s.product_button_icon(pid, cid) or brand_icon(s.name(pid, cid)),
-                               style=product_style(pid))])
-        rows.extend(display_row(i) for i, (name, _) in enumerate(MINI_PRODUCTS)
-                    if query.casefold() in name.casefold())
-        if not rows:
-            _back = "merchant:shop"
-            rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
-            rows.append([bl.nav_btn(s, cid, "nav_refresh", "merchant:shop")])
-            return s.send(api, cid,
-                s.tr(cid, "لم أجد منتجًا بهذا الاسم. جرّب كلمة أخرى.", "No matching products. Try another search term."),
-                s.kb(rows))
-        _back = "merchant:shop"
-        rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
-        rows.append([bl.nav_btn(s, cid, "nav_refresh", "merchant:shop")])
-        return s.send(api, cid,
-            s.tr(cid, f"🔍 نتائج البحث عن: <b>{s.esc(query)}</b>", f"🔍 Search results for: <b>{s.esc(query)}</b>"),
-            s.kb(rows))
+        if query.startswith("/") and query != "/cancel":
+            return False
+        if query in ("", "/cancel", "❌ إلغاء", "❌ Cancel"):
+            shop(api, cid)
+            return True
+        _search_query(cid, query[:100])
+        section(api, cid, "results")
+        return True
+
+    s.catalog_search_input = product_search_input
 
     def message_input(api, message):
-        return product_search_input(api, message) or shop_settings_input(api, message) or owner_input(api, message) or channel_input(api, message) or original_input(api, message)
+        return shop_settings_input(api, message) or owner_input(api, message) or channel_input(api, message) or original_input(api, message)
 
     if not getattr(s, '_pandora_home_override', False):
         s.home = shop

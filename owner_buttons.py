@@ -8,7 +8,7 @@ import time
 
 import animated_button_icons as emoji
 
-TITLES = {'i': 'إضافة أيقونة لأي زر', 'n': 'إضافة أو تعديل اسم زر'}
+TITLES = {'e': 'تعديل التحكم', 'i': 'إضافة أيقونة لأي زر', 'n': 'إضافة أو تعديل اسم زر'}
 GROUPS = {'h': 'الرئيسية', 'f': 'المجلدات', 'p': 'المنتجات', 'v': 'التنقل', 'k': 'لوحة المفاتيح', 'r': 'أزرار أخرى'}
 PAGE = 16
 STATE = 'edit_inline_button'
@@ -29,8 +29,18 @@ def install(s):
 def controls(s, cid):
     if not cid or cid != s.G.get('ADMIN_ID'):
         return []
-    return [[s.btn('🎨 ' + TITLES['i'], 'ob:i:h:0', style='primary')],
-            [s.btn('✏️ ' + TITLES['n'], 'ob:n:h:0', style='success')]]
+    return [[dict(s.btn('🎛️ تعديل التحكم', 'ob:menu', style='primary'), _edit_key='owner_controls')]]
+
+
+def display_name(key, default):
+    return _overrides.get(key, (None, None))[0] or default
+
+
+def store_edit(s, cid, key, name, icon):
+    with s.db() as db:
+        db.execute('INSERT OR REPLACE INTO inline_button_edits VALUES (?,?,?)', (key, name, icon))
+        db.execute('DELETE FROM admin_state WHERE cid=? AND action=?', (cid, STATE))
+    _overrides[key] = (name, icon)
 
 
 def token(key):
@@ -59,6 +69,8 @@ def apply_edit(button, key):
     name, icon = _overrides.get(key, (None, None))
     if name:
         old = button['text']
+        if key == 'nav_page':
+            name += ' ' + old
         if key.startswith('prod:') and ' · ' in old and ' | ' not in old:
             # The catalogue appends the unit price and live stock after the name.
             fields = old.rsplit(' · ', 2)
@@ -68,7 +80,13 @@ def apply_edit(button, key):
             prefix = '\u2066\u2068' if old.startswith('\u2066\u2068') else ''
             name = prefix + name + ('\u2069\u200e' if prefix else '') + ' | ' + old.split(' | ', 1)[1]
         button['text'] = name
-    if icon:
+    # NULL restores the brand/default. An empty string explicitly suppresses it.
+    if icon == '':
+        button.pop('icon_custom_emoji_id', None)
+        button['text'] = emoji.clean_label(button['text']) or {
+            'nav_next': 'التالي', 'nav_prev': 'السابق'
+        }.get(key, button['text'])
+    elif icon:
         if icon.isascii() and icon.isdigit():
             button['icon_custom_emoji_id'] = icon
         else:
@@ -100,12 +118,18 @@ def render(s, cid, markup, defaults):
     for before, after in zip(markup['inline_keyboard'], decorated['inline_keyboard']):
         for original, button in zip(before, after):
             button.pop('_edit_key', None)
+            preview = button.pop('_preview_key', None)
+            if preview:
+                apply_edit(button, preview)
+                continue
             if button.get('callback_data') == 'admin':
                 button.update(text='الرئيسية', callback_data='home')
                 continue
             key = identify(original)
             if not key:
                 continue
+            if key in ('nav_page', 'nav_prev', 'nav_next'):
+                button.pop('icon_custom_emoji_id', None)
             if owner and key.startswith('other:'):
                 with _lock:
                     recent = _recent.setdefault(cid, OrderedDict())
@@ -129,7 +153,7 @@ def original_reply(text):
 def items(s, cid, group):
     if group == 'h':
         import welcome_editor
-        return [(b['_edit_key'], b['text']) for row in welcome_editor.home_rows(cid) for b in row]
+        return [(b['_edit_key'], b['text']) for row in welcome_editor.home_rows(cid) + controls(s, cid) for b in row]
     if group == 'k':
         labels = dict.fromkeys(emoji.clean_label(b['text']) for row in s.menu(cid)['keyboard'] for b in row)
         return [('reply:' + label, label) for label in labels if s.G['MENU'].get(label) != 'admin']
@@ -138,7 +162,7 @@ def items(s, cid, group):
             return list(reversed(list(_recent.get(cid, {}).items())))
     if group == 'v':
         import button_layout
-        return [(key, s.ui_label(key, entry[0])) for key, entry in button_layout.NAV_BUTTONS.items()]
+        return [(key, s.ui_label(key, entry[0])) for key, entry in button_layout.NAV_BUTTONS.items()] + [('nav_page', 'رقم الصفحة')]
     import merchant_catalog as mc
     if group == 'f':
         keys = list(dict.fromkeys([*mc.MINI_SECTION_ORDER, *mc.AI_SECTIONS]))
@@ -165,9 +189,9 @@ def picker(s, api, cid, mode, group, page):
     rows = [tabs[:3], tabs[3:]]
     buttons = []
     for key, label in choices[page * PAGE:(page + 1) * PAGE]:
-        name, icon = _overrides.get(key, (None, None))
-        buttons.append(s.btn((name or label)[:64], route + str(page) + ':' + token(key),
-                             icon if icon and icon.isascii() and icon.isdigit() else None))
+        button = s.btn(label[:64], route + str(page) + ':' + token(key))
+        button['_preview_key'] = key
+        buttons.append(button)
     width = 1 if group in ('p', 'r') else 2
     rows.extend(buttons[i:i+width] for i in range(0, len(buttons), width))
     nav = []
@@ -177,7 +201,7 @@ def picker(s, api, cid, mode, group, page):
         nav.append(s.btn('التالي', route + str(page + 1)))
     if nav:
         rows.append(nav)
-    rows.append([s.btn('العودة للبوت', 'ob:exit')])
+    rows.append([s.btn('العودة للبوت', 'ob:exit', style='danger')])
     text = f'<b>{TITLES[mode]}</b>\n{GROUPS[group]} · {page+1}/{pages}\nاختر الزر المطلوب.'
     if group == 'r':
         text += '\nإذا ما لقيت الزر، افتح صفحته في البوت ثم ارجع هنا من /start.'
@@ -196,7 +220,10 @@ def action(s, api, cid, data):
     if not cid or cid != s.G.get('ADMIN_ID'):
         return True
     clear(s, cid)
-    match = re.fullmatch(r'ob:([in]):([hfpvkr]):([0-9]{1,5})(?::([a-f0-9]{20}))?', data)
+    if data == 'ob:menu':
+        picker(s, api, cid, 'e', 'h', 0)
+        return True
+    match = re.fullmatch(r'ob:([eindar]):([hfpvkr]):([0-9]{1,5})(?::([a-f0-9]{20}))?', data)
     if not match:
         s.home(api, cid)
         return True
@@ -205,14 +232,36 @@ def action(s, api, cid, data):
         for key, label in items(s, cid, group):
             if token(key) != selected:
                 continue
-            back = data.rsplit(':', 1)[0]
+            back = f'ob:e:{group}:{page}'
+            suffix = f':{group}:{page}:{selected}'
+            name, icon = _overrides.get(key, (None, None))
+            title = s.esc(name or label)
+            if mode == 'e':
+                rows = [
+                    [s.btn('إضافة أو تغيير أيقونة', 'ob:i' + suffix, style='primary')],
+                    [s.btn('حذف الأيقونة', 'ob:d' + suffix, style='danger')],
+                    [s.btn('تعديل الاسم', 'ob:n' + suffix, style='success')],
+                    [s.btn('استعادة الأيقونة الأصلية', 'ob:r' + suffix)],
+                    [s.btn('رجوع', back), s.btn('الرئيسية', 'ob:exit')],
+                ]
+                s.send(api, cid, f'<b>{title}</b>\nاختر التعديل المطلوب.', s.kb(rows))
+                return True
+            if mode == 'd':
+                s.send(api, cid, f'حذف أيقونة «{title}» وإبقاء الاسم فقط؟',
+                       s.kb([[s.btn('تأكيد الحذف', 'ob:a' + suffix, style='danger'),
+                              s.btn('إلغاء', 'ob:e' + suffix)]]))
+                return True
+            if mode in ('a', 'r'):
+                store_edit(s, cid, key, name, '' if mode == 'a' else None)
+                result = 'تم حذف الأيقونة.' if mode == 'a' else 'تمت استعادة الأيقونة الأصلية.'
+                s.send(api, cid, result, s.kb([[s.btn('تعديل زر آخر', back), s.btn('الرئيسية', 'ob:exit')]]))
+                return True
             state = json.dumps([mode, key, back, time.time()])
             with s.db() as db:
                 db.execute('INSERT OR REPLACE INTO admin_state VALUES (?,?,?)', (cid, STATE, state))
             prompt = ('أرسل إيموجي عادي أو مخصص من تيليجرام، أو رقم الأيقونة.'
                       if mode == 'i' else 'أرسل الاسم الجديد في سطر واحد، حتى 64 حرفًا.')
-            name = _overrides.get(key, (None, None))[0] or label
-            s.send(api, cid, '<b>' + s.esc(name) + '</b>\n' + prompt +
+            s.send(api, cid, '<b>' + title + '</b>\n' + prompt +
                    '\nللرجوع للوضع الأصلي أرسل /reset',
                    s.kb([[s.btn('إلغاء', back)]]))
             return True
@@ -272,10 +321,7 @@ def message(s, api, msg):
             s.send(api, cid, 'هذا الاسم مستخدم في لوحة المفاتيح. اختر اسمًا آخر.',
                    s.kb([[s.btn('إلغاء', back)]]))
             return True
-    with s.db() as db:
-        db.execute('INSERT OR REPLACE INTO inline_button_edits VALUES (?,?,?)', (key, name, icon))
-        db.execute('DELETE FROM admin_state WHERE cid=? AND action=?', (cid, STATE))
-    _overrides[key] = (name, icon)
+    store_edit(s, cid, key, name, icon)
     result = 'تم استرجاع الإعداد الأصلي.' if not value else (
         'تم حفظ الأيقونة.' if mode == 'i' else 'تم حفظ الاسم.')
     s.send(api, cid, '✅ ' + result + ' يظهر التعديل عند فتح الصفحة من جديد.',

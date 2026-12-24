@@ -89,8 +89,9 @@ class AdminIconTests(unittest.TestCase):
             self.bot.action(self.api, owner, 'admin')
             callbacks = [b.get('callback_data') for b in self.api.buttons()]
             self.assertNotIn('admin', callbacks)
-            self.assertIn('ob:i:h:0', callbacks)
-            self.assertIn('ob:n:h:0', callbacks)
+            self.assertEqual([v for v in callbacks if v and v.startswith('ob:')], ['ob:menu'])
+            self.assertEqual(self.api.buttons()[0]['url'], 'https://t.me/ChatAi2030_bot?profile')
+            self.assertNotIn('web_app', self.api.buttons()[0])
             self.api.calls.clear()
             store.start(self.api, customer)
             self.assertFalse(any(b.get('callback_data','').startswith('ob:') for b in self.api.buttons()))
@@ -98,9 +99,12 @@ class AdminIconTests(unittest.TestCase):
         for mode, msg in [('n', {'text': 'سعر اليوم'}),
                           ('i', {'text': '⭐', 'entities': [
                               {'type':'custom_emoji', 'custom_emoji_id':'12345'}]})]:
-            editor.action(store, self.api, owner, f'ob:{mode}:h:0')
+            editor.action(store, self.api, owner, 'ob:menu')
             route = next(b['callback_data'] for b in self.api.buttons()
-                         if b['callback_data'].endswith(':' + editor.token('ui_prices')))
+                         if b['callback_data'].endswith(':' + editor.token('ui_store_premium')))
+            editor.action(store, self.api, owner, route)
+            route = next(b['callback_data'] for b in self.api.buttons()
+                         if b['callback_data'].startswith('ob:' + mode + ':'))
             editor.action(store, self.api, customer, route)
             self.assertFalse(editor.message(store, self.api, {'chat':{'id':customer}, **msg}))
             editor.action(store, self.api, owner, route)
@@ -112,8 +116,27 @@ class AdminIconTests(unittest.TestCase):
         self.assertEqual(rendered[1][0]['text'], 'سعر اليوم')
         self.assertEqual(rendered[1][0]['icon_custom_emoji_id'], '12345')
         self.assertEqual(rendered[1][0]['callback_data'], 'merchant:shop')
-        self.assertEqual(rendered[0][0]['text'], 'المتجر')
+        self.assertEqual(rendered[0][0]['text'], 'فتح الموقع')
+        self.assertEqual(rendered[1][1]['callback_data'], 'wallet')
+        self.assertEqual(rendered[1][0]['style'], 'primary')
+        self.assertEqual(rendered[2][1]['style'], 'danger')
         self.assertNotIn('_edit_key', rendered[1][0])
+        target = ':h:0:' + editor.token('ui_store_premium')
+        editor.action(store, self.api, owner, 'ob:d' + target)
+        confirm = self.api.buttons()[0]['callback_data']
+        self.assertEqual(confirm, 'ob:a' + target)
+        editor.action(store, self.api, customer, confirm)
+        self.assertEqual(editor.render(store, customer, markup, {})['inline_keyboard'][1][0]['icon_custom_emoji_id'], '12345')
+        editor.action(store, self.api, owner, confirm)
+        editor.install(store)
+        defaults = {'shop': '56789', 'sparkles': '56789'}
+        edited = editor.render(store, customer, markup, defaults)['inline_keyboard'][1][0]
+        self.assertNotIn('icon_custom_emoji_id', edited)
+        self.assertEqual(edited['text'], 'سعر اليوم')
+        editor.action(store, self.api, owner, 'ob:r' + target)
+        restored = editor.render(store, customer, markup, defaults)['inline_keyboard'][1][0]
+        self.assertIn('icon_custom_emoji_id', restored)
+        self.assertEqual(restored['text'], 'سعر اليوم')
 
     def test_channel_settings_buttons_are_listed_and_decorated(self):
         import merchant_catalog

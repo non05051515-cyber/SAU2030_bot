@@ -47,7 +47,7 @@ class DiscountTests(unittest.TestCase):
     def test_admin_and_customer_ui_validation(self):
         self.bot.action(self.api, self.admin, 'admin')
         self.assertNotIn('couponadmin:list', str(self.api.calls))
-        self.assertIn('ob:i:h:0', str(self.api.calls))
+        self.assertIn('ob:menu', str(self.api.calls))
         self.bot.action(self.api, self.admin, 'couponadmin:list')
         self.assertIn('couponadmin:new', str(self.api.calls))
         self.create('NaN')

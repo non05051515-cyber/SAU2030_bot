@@ -29,7 +29,11 @@ def jload(p,d):
 LANGS=jload(LANG_FILE,{})
 _USERS_CACHE=set(jload(USERS_FILE,[]))
 _USERS_LOCK=threading.Lock()
-def save_user(cid):
+_display_names = {}
+def save_user(cid, user=None):
+ if user and user.get('id') == cid:
+  display = ' '.join(str(user.get(k) or '').strip() for k in ('first_name','last_name')).strip()
+  _display_names[cid] = (display or user.get('username') or str(cid))[:100]
  if cid in _USERS_CACHE:return
  with _USERS_LOCK:
   if cid in _USERS_CACHE:return
@@ -330,7 +334,7 @@ def main():
      threading.Thread(target=a.call,args=('answerCallbackQuery',),kwargs={'callback_query_id':q['id']},daemon=True).start()
      c=q.get('message',{}).get('chat',{}).get('id')
      if c:
-      register_admin(q.get('from'));save_user(c)
+      register_admin(q.get('from'));save_user(c, q.get('from'))
       data=q.get('data','home')
       payment_execution.EVENT.message_id=q.get('message',{}).get('message_id')
       # Record the customer action before extension handlers can consume it.
@@ -362,7 +366,7 @@ def main():
      continue
     m=u.get('message',{});c=m.get('chat',{}).get('id')
     if not c or m.get('chat',{}).get('type')!='private':continue
-    register_admin(m.get('from'));save_user(c);txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
+    register_admin(m.get('from'));save_user(c, m.get('from'));txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
     # Record incoming messages, including receipts and completed payment updates,
     # before specialist handlers consume them.
     storefront.track_customer_activity(m.get('from', {}).get('id'), message=m)
@@ -391,6 +395,7 @@ def main():
      parts=txt.split(maxsplit=1)
      if len(parts)>1 and parts[1].startswith('ref_') and 'register_referral' in globals():register_referral(c,parts[1][4:])
      storefront.start(a,c);continue
+    if storefront.catalog_search_input(a,m):continue
     if storefront.handle_admin_text(a,m) or ('handle_private_message' in globals() and handle_private_message(a,m)):continue
     if pandora_stock_notifications.import_message(a,m):continue
     if customer_inbox.handle(a,m):continue

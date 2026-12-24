@@ -15,22 +15,19 @@ RESET_KEY = "button_layout_reset_20261224"
 NAV_BUTTONS = {
     "nav_back": ("رجوع", "Back", "danger"),
     "nav_main": ("القائمة الرئيسية", "Main menu", "danger"),
-    "nav_next": ("التالي", "Next", "primary"),
-    "nav_prev": ("السابق", "Previous", "primary"),
+    "nav_next": ("➡️", "➡️", None),
+    "nav_prev": ("⬅️", "⬅️", None),
     "nav_buy": ("شراء", "Buy", "success"),
-    "nav_folders": ("عرض بالمجلدات", "View by folders", "primary"),
-    "nav_search": ("بحث", "Search", "primary"),
-    "nav_available": ("المتوفر", "Available", "success"),
+    "nav_folders": ("📁 عرض بالمجلدات", "📁 View by folders", None),
+    "nav_search": ("🔍 ابحث عن المنتجات", "🔍 Search products", None),
+    "nav_available": ("✅ المتوفر", "✅ Available", None),
     "nav_cancel": ("إلغاء", "Cancel", "danger"),
     "nav_refresh": ("تحديث", "Refresh", "primary"),
 }
 
 
 def _lang(s, cid):
-    try:
-        return s.lang(cid)
-    except Exception:
-        return "ar"
+    return s.prefs(cid)[0]
 
 
 def make_button(s, cid, key, default_label, action=None, style=None,

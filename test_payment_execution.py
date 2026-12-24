@@ -161,7 +161,7 @@ class Payments(unittest.TestCase):
   import json
   self.bot.action(self.api,self.admin,'admin')
   self.assertNotIn('admin:pandoralink',str(self.api.calls))
-  self.assertIn('ob:n:h:0',str(self.api.calls))
+  self.assertIn('ob:menu',str(self.api.calls))
   self.bot.action(self.api,self.admin,'admin:pandoralink')
   self.assertIn('plcat:capcut',str(self.api.calls))
   with self.s.db() as c:

@@ -77,13 +77,13 @@ def home_button(cid, key, ar, en, action, style=None, edit_key=None):
     return button
 
 
-def home_web_app_button(cid, key, ar, en, url):
-    default = s.tr(cid, ar, en)
-    s.UI_ICON_LABELS.setdefault(key, f'{ar} / {en}')
-    button = {'_edit_key': key, 'text': s.ui_label(key, default), 'web_app': {'url': url}, 'style': 'success'}
-    icon = s.ui_icon(key)
-    if icon:
-        button['icon_custom_emoji_id'] = icon
+STORE_LINK = "https://t.me/ChatAi2030_bot?profile"
+
+
+def site_button(cid):
+    button = home_button(cid, 'ui_open_store', '🌐 فتح الموقع', '🌐 Open website', None, style='primary')
+    button.pop('callback_data', None)
+    button['url'] = STORE_LINK
     return button
 
 
@@ -178,58 +178,32 @@ def _receive_button_search(api, message):
 
 
 def home_rows(cid):
-    rows = [
-        [home_button(cid, 'ui_store_premium', 'المتجر', 'Store', 'merchant:shop', style='success')],
-        [home_button(cid, 'ui_prices', 'قائمة الأسعار', 'Price list', 'merchant:shop'),
-         home_button(cid, 'ui_main_wallet', 'شراء نقاط', 'Buy points', 'wallet')],
-        [home_button(cid, 'ui_transactions', 'المعاملات', 'Transactions', 'wallet'), home_button(cid, 'ui_orders', 'طلباتي', 'My orders', 'myorders'), home_button(cid, 'ui_profile', 'حسابي', 'My account', 'profile', style='success')], [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
-         ],
-        [home_button(cid, 'ui_ai_keys', 'مفاتيح API', 'API keys', 'merchant:aikeys', style='success')],
-        [home_button(cid, 'ui_main_referrals', 'إحالة', 'Referral', 'referrals', edit_key='ui_referral_short')],
-        [home_button(cid, 'ui_reviews', 'التقييمات', 'Reviews', 'support'), home_button(cid, 'ui_warranty', 'الضمان', 'Warranty', 'support'), home_button(cid, 'ui_main_support', 'الدعم', 'Support', 'support', style='danger')],
-        [home_button(cid, 'ui_language', 'اللغة', 'Language', 'settings:lang', style='primary')], [home_web_app_button(cid, 'ui_open_store', 'الموقع الرسمي', 'Official site', 'https://soqid.app')],
+    return [
+        [site_button(cid)],
+        [home_button(cid, 'ui_store_premium', '🛒 المنتجات', '🛒 Products', 'merchant:shop', 'primary'),
+         home_button(cid, 'ui_main_wallet', '💳 محفظة', '💳 Wallet', 'wallet')],
+        [home_button(cid, 'ui_main_referrals', '👥 الإحالات', '👥 Referrals', 'referrals'),
+         home_button(cid, 'ui_main_support', '💬 Support', '💬 Support', 'support', 'danger')],
+        [home_button(cid, 'ui_main_settings', '⚙️ الإعدادات', '⚙️ Settings', 'settings:main')],
+        [home_button(cid, 'ui_main_terms', '🛡️ Terms of Use', '🛡️ Terms of Use', 'store:terms')],
+        [home_button(cid, 'ui_api', '🔗 API Control Panel', '🔗 API Control Panel', 'store:api')],
+        [home_button(cid, 'ui_main_guide', '🎬 شرح استخدام الموقع', '🎬 Website guide', 'store:guide')],
     ]
-    return rows
 
 
 def show(api, cid):
     s.reset_navigation_state(cid)
-    values = settings()
-    lang = s.prefs(cid)[0]
-    balance = s.wallet_balance(cid).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-    text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
-        cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
-    rows = home_rows(cid)
-    rows.extend(owner_buttons.controls(s, cid))
-    keyboard = s.kb(rows)
-    text = '''💎✨ <b>SOQID | سوقيد</b> ✨💎
-🛍️ <b>متجرك الرقمي الفخم</b>
-━━━━━━━━━━━━━━
-''' + text + '''
-📢 قناة الإعلانات: @SAU2030_k
-🌐 الموقع الرسمي: soqid.app
-━━━━━━━━━━━━━━'''; title = 'SOQID | سوقيد'
-    photo = values.get('cover_photo')
-    if photo:
-        sent = None
-        if len(text) <= 900 and int(values.get('length_' + lang, '200')) <= 1024:
-            try:
-                sent = api.call('sendPhoto', chat_id=cid, photo=photo, caption=text,
-                                parse_mode='HTML', reply_markup=keyboard)
-            except Exception:
-                sent = None
-        if not sent:
-            try:
-                api.call('sendPhoto', chat_id=cid, photo=photo, caption=title)
-            except Exception:
-                pass
-            try:
-                sent = s.card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, keyboard)
-            except Exception:
-                sent = s.send(api, cid, text, keyboard)
-    else:
-        sent = s.card(api, cid, 'assets/soqid_bot_design_03_synthwave.png', title, text, keyboard)
-    return sent
+    display = s.esc(s.G.get('_display_names', {}).get(cid) or str(cid))
+    count = len(s.G.get('_USERS_CACHE', ()))
+    amount = (s.wallet_balance(cid) / s.RATE).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    text = s.tr(cid,
+        f'👋 <b>أهلًا بك في متجر SOQID!</b>\n\n'
+        f'🆔 الآيدي  <code>{cid}</code>\n👤 الاسم  <b>{display}</b>\n'
+        f'👥 المستخدمون  <b>{count:,}</b>\n💵 الرصيد  <b>${amount:.2f}</b>',
+        f'👋 <b>Welcome to SOQID!</b>\n\n'
+        f'🆔 ID  <code>{cid}</code>\n👤 Name  <b>{display}</b>\n'
+        f'👥 Users  <b>{count:,}</b>\n💵 Your balance: <b>${amount:.2f}</b>')
+    return s.send(api, cid, text, s.kb(home_rows(cid) + owner_buttons.controls(s, cid)))
 
 
 SECTIONS = {
@@ -475,12 +449,21 @@ def install(namespace):
             return s.send(api, cid, s.tr(
                 cid,
                 '📜 <b>سياسة SOQID AI</b>\n\nتوضح هذه السياسة آلية الشراء والدعم للمنتجات الرقمية. تختلف المواصفات ومدة الضمان بحسب صفحة كل منتج.\n\n<b>1. قبل الشراء</b>\nيرجى مراجعة وصف المنتج والسعر والمدة وطريقة التسليم والتوفر والضمان قبل الدفع.\n\n<b>2. الإلغاء واسترداد المبالغ</b>\n• يُستخدم رصيد المحفظة للشراء داخل SOQID AI، ولا يُسحب نقدًا تلقائيًا.\n• إذا لم يُنفذ الطلب أو كان لديك رصيد غير مستخدم، تواصل مع الدعم لمراجعة الحالة ومعالجتها وفق الأنظمة وشروط وسيلة الدفع.\n• يمكن طلب فسخ العقد خلال 7 أيام من استلام المنتج أو التعاقد على الخدمة إذا لم تستخدم المنتج أو تستفد من الخدمة أو تحصل على منفعة منها، متى انطبقت الشروط النظامية ولم ينطبق استثناء. بعد الاستخدام أو الاستفادة، لا يُقبل الإلغاء لمجرد تغيير الرأي أو اختيار منتج بالخطأ، مع مراعاة بقية الحقوق النظامية.\n• عند استحقاق رد مبلغ، تتم المعالجة بالطريقة المناسبة نظامًا. ولا يُحوّل المبلغ إلى رصيد متجر إلا بعد موافقتك.\n\n<b>3. الضمان ومعالجة المشكلات</b>\n• يسري الضمان على المنتجات التي تذكر صفحة المنتج وجود ضمان لها، ووفق المدة والشروط الموضحة فيها.\n• إذا واجهت مشكلة خلال مدة الضمان، أرسل رقم الطلب وتفاصيل المشكلة إلى الدعم ليتحقق منها.\n• عند ثبوت المشكلة المشمولة بالضمان، نعمل على إصلاحها أو استبدال المنتج أو معالجة المبلغ بما يتناسب مع الحالة والأنظمة. ويكون رصيد المحفظة خيارًا بموافقتك.\n• المنتجات التي لا تذكر ضمانًا لا تشمل ضمانًا إضافيًا من المتجر، دون الإخلال بأي حقوق نظامية واجبة.\n\n<b>4. مسؤولية العميل والتواصل</b>\nاختيار المنتج ومراجعة تفاصيله قبل الدفع مسؤولية العميل. يرجى التعامل باحترام مع فريق الدعم؛ وتُراجع الطلبات والشكاوى بموضوعية، ولا تسقط الحقوق النظامية بسبب أسلوب التواصل.\n\n<b>5. الموافقة</b>\nبإتمام الشراء بعد إتاحة هذه السياسة، تقرّ باطلاعك عليها. ولا تنتقص هذه السياسة من أي حق مقرر لك بموجب الأنظمة المعمول بها.\n\nللدعم: @SOQIDai',
-                '📜 <b>SOQID AI Policy</b>\n\nThis policy explains how purchases and support work for digital products. Product features and warranty periods vary; check each product page for details.\n\n<b>1. Before purchasing</b>\nPlease review the product description, price, duration, delivery method, availability, and warranty before payment.\n\n<b>2. Cancellations and refunds</b>\n• Wallet balance is for purchases within SOQID AI and is not automatically withdrawable as cash.\n• If an order has not been fulfilled or you have unused balance, contact Support so we can review the case under applicable rules and payment-provider terms.\n• You may request to cancel within 7 days of receiving a product or entering into a service contract if you have not used the product, benefited from the service, or otherwise received a benefit, where the legal conditions apply and no exception applies. After use or benefit, cancellation is not accepted solely because you changed your mind or selected the wrong product, subject to your other legal rights.\n• If a refund is due, it will be handled through the method appropriate under applicable rules. Store credit will be used only with your consent.\n\n<b>3. Warranty and issue resolution</b>\n• A warranty applies when the product page explicitly states one, subject to the listed period and conditions.\n• If an issue occurs during the warranty period, send Support your order number and a description of the issue for review.\n• If the issue is covered, we will work to resolve it, replace the product, or otherwise handle the amount as appropriate to the case and applicable rules. Wallet credit is an option only with your consent.\n• Products without a stated warranty do not include an additional store warranty, without affecting any mandatory legal rights.\n\n<b>4. Customer responsibility and communication</b>\nCustomers are responsible for selecting the product and reviewing its details before payment. Please communicate respectfully with Support. Requests and complaints are reviewed objectively, and legal rights are not forfeited because of the way a customer communicates.\n\n<b>5. Acceptance</b>\nBy completing a purchase after this policy is made available, you acknowledge that you had the opportunity to review it. This policy does not limit any rights provided by applicable law.\n\nSupport: @SOQIDai'))
+                '📜 <b>SOQID AI Policy</b>\n\nThis policy explains how purchases and support work for digital products. Product features and warranty periods vary; check each product page for details.\n\n<b>1. Before purchasing</b>\nPlease review the product description, price, duration, delivery method, availability, and warranty before payment.\n\n<b>2. Cancellations and refunds</b>\n• Wallet balance is for purchases within SOQID AI and is not automatically withdrawable as cash.\n• If an order has not been fulfilled or you have unused balance, contact Support so we can review the case under applicable rules and payment-provider terms.\n• You may request to cancel within 7 days of receiving a product or entering into a service contract if you have not used the product, benefited from the service, or otherwise received a benefit, where the legal conditions apply and no exception applies. After use or benefit, cancellation is not accepted solely because you changed your mind or selected the wrong product, subject to your other legal rights.\n• If a refund is due, it will be handled through the method appropriate under applicable rules. Store credit will be used only with your consent.\n\n<b>3. Warranty and issue resolution</b>\n• A warranty applies when the product page explicitly states one, subject to the listed period and conditions.\n• If an issue occurs during the warranty period, send Support your order number and a description of the issue for review.\n• If the issue is covered, we will work to resolve it, replace the product, or otherwise handle the amount as appropriate to the case and applicable rules. Wallet credit is an option only with your consent.\n• Products without a stated warranty do not include an additional store warranty, without affecting any mandatory legal rights.\n\n<b>4. Customer responsibility and communication</b>\nCustomers are responsible for selecting the product and reviewing its details before payment. Please communicate respectfully with Support. Requests and complaints are reviewed objectively, and legal rights are not forfeited because of the way a customer communicates.\n\n<b>5. Acceptance</b>\nBy completing a purchase after this policy is made available, you acknowledge that you had the opportunity to review it. This policy does not limit any rights provided by applicable law.\n\nSupport: @SOQIDai'), s.kb([[s.btn(s.tr(cid, 'الرئيسية', 'Home'), 'home', style='danger')]]))
         if value == 'store:guide':
-            return s.send(api, cid, s.tr(
-                cid,
-                '🎬 <b>شرح استخدام متجر SOQID</b>\n\n<b>1. الدخول إلى المتجر</b>\nافتح المتجر من بوت SOQID داخل تيليجرام؛ لا تحتاج إلى إنشاء حساب أو إدخال بريد إلكتروني. سيتعرّف المتجر على حسابك تلقائيًا لتتمكن من الشراء ومتابعة طلباتك. يمكنك فتح soqid.app من المتصفح للتصفح فقط.\n\n<b>2. تصفّح المنتجات والعروض</b>\nتصفّح أقسام ChatGPT وClaude وGemini وCapCut وCanva وGrok وManus وMuse AI وCodex وMS Office وAdobe، أو اطّلع على عروض اليوم. استخدم تبويبات المنتجات والعروض والمفضلة والإعلانات. تعرض بطاقة المنتج سعره والخصم والكمية المتاحة، ويمكنك حفظ المنتجات في المفضلة. ومن الشريط العلوي يمكنك تغيير اللغة والعملة والوضع الليلي أو النهاري ومراجعة رصيدك.\n\n<b>3. شحن الرصيد</b>\nمن تبويب المحفظة اختر «شحن الرصيد». طرق الشحن المتاحة حاليًا: USDT عبر BEP20 أو TRC20، وBinance Pay، وBybit، ونجوم تيليجرام. كما يتوفر التحويل عبر UrPay. Visa وApple Pay قريبًا. تُضاف التحويلات خلال 5 دقائق كحد أقصى، وقد تتطلب بعض الطرق إرسال الإيصال إلى الدعم.\n\n<b>4. إتمام الطلب واستلامه</b>\nافتح منتجًا متوفرًا، واقرأ الوصف ومدة الضمان، ثم حدّد الكمية وأدخل كوبون الخصم إن توفر. اضغط «شراء» ليُخصم المبلغ من رصيدك. ستجد طلبك وتفاصيله في تبويب «طلباتي».\n\n<b>5. الدعم والتواصل</b>\nالدعم الفني: @SOQIDai\nقناة العروض والأخبار: @SOQIDStore\nلا يتوفر استرداد بعد تسليم المنتج.',
-                '🎬 <b>SOQID Store Guide</b>\n\n<b>1. Opening the store</b>\nOpen the store from the SOQID bot in Telegram. No account or email registration is needed. The store recognizes your Telegram account automatically, so you can shop and track your orders. You can visit soqid.app in a regular browser for browsing only.\n\n<b>2. Browsing products and deals</b>\nBrowse ChatGPT, Claude, Gemini, CapCut, Canva, Grok, Manus, Muse AI, Codex, MS Office, and Adobe, or check Today’s Deals. Use the Products, Deals, Favorites, and Ads tabs. Each product card shows its price, discount, and available quantity. You can save products to Favorites. Use the top bar to change the language, currency, or light/dark mode, and to check your balance.\n\n<b>3. Adding balance</b>\nOpen Wallet and choose “Top up balance.” Current methods include USDT via BEP20 or TRC20, Binance Pay, Bybit, and Telegram Stars. UrPay bank transfer is also available. Visa and Apple Pay are coming soon. Transfers are credited within 5 minutes at most; some methods may require you to send the receipt to Support.\n\n<b>4. Placing and receiving an order</b>\nOpen an available product, review its description and warranty, choose the quantity, and enter a discount coupon if available. Tap “Buy” to pay from your balance. Your order and its details will appear in the “My Orders” tab.\n\n<b>5. Support and contact</b>\nSupport: @SOQIDai\nDeals and news channel: @SOQIDStore\nRefunds are not available after a product has been delivered.'))
+            text = s.tr(cid,
+                '<b>شرح استخدام الموقع</b>\n\n١. اضغط «فتح الموقع» للانتقال إلى ملف البوت الثاني.\n'
+                '٢. افتح المحادثة واضغط «بدء»، ثم افتح المتجر من هناك.\n'
+                '٣. للتسوّق هنا، افتح «المنتجات» وابحث بالاسم أو استخدم المجلدات. اضغط على المنتج لمراجعة التفاصيل قبل الشراء.',
+                '<b>Website guide</b>\n\n1. Tap Open website to see the other bot’s profile.\n'
+                '2. Open the chat and press Start, then open the store there.\n'
+                '3. To shop here, select Products and search by name or browse folders. Tap an item to review its details.')
+            return s.send(api, cid, text, s.kb([[site_button(cid)], [s.btn(s.tr(cid, 'الرئيسية', 'Home'), 'home')]]))
+        if value == 'store:api':
+            return s.send(api, cid, '<b>API Control Panel</b>', s.kb([
+                [s.btn(s.tr(cid, 'مفاتيح API', 'API keys'), 'merchant:aikeys', style='primary')],
+                [s.btn(s.tr(cid, 'طلباتي', 'My orders'), 'myorders')],
+                [s.btn(s.tr(cid, 'الرئيسية', 'Home'), 'home', style='danger')]]))
         if wholesale_action(api, cid, value):
             return
         if value.startswith('welcome:') or value == 'admin:welcome':

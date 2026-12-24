@@ -262,13 +262,7 @@ def _start_health_server():
 
 if __name__ == "__main__":
     _start_health_server()
-    if os.getenv("GROUP_NOTICE_SEND_TEST") == "1":
-        def _group_test():
-            try:
-                print("group notice test:", group_notifications.handle_event({"key": "test:group-notice-v1", "kind": "purchase", "via": "mini", "product": "SOQID Mini App", "qty": 1}), flush=True)
-            except Exception as exc:
-                print("group notice test failed:", type(exc).__name__, flush=True)
-        Thread(target=_group_test, name="group-notice-test", daemon=True).start()
+    # Restarting the service must never announce a sample purchase.
     if os.getenv("STOREFRONT_MODE") == "notifications":
         from notification_bot import main
         main()
