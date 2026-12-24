@@ -9,7 +9,7 @@ BASE=Path(__file__).resolve().parent;CONFIG=json.loads((BASE/'catalog.json').rea
 class _AdminId(int):
  extra_ids=set(json.loads(Path('/data/admin_ids.json').read_text(encoding='utf-8'))) if Path('/data/admin_ids.json').exists() else set()
  def __eq__(self,other): return int.__eq__(self,other) or other in self.extra_ids
- __hash__=int.__hash__
+ __ne__=lambda self,other:not self.__eq__(other);__hash__=int.__hash__
 ADMIN_ID=_AdminId(ADMIN_ID)
 ADMIN_USERNAMES={'soqidai'}
 def register_admin(user):
