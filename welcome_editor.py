@@ -182,21 +182,27 @@ def show(api, cid):
     text = values.get(lang, DEFAULTS[lang]).rstrip() + '\n\n' + s.tr(
         cid, f'💳 رصيدك الحالي: <b>{balance:.2f} ر.س</b>', f'💳 Your balance: <b>{balance:.2f} SAR</b>')
     rows = [
-        [home_web_app_button(cid, 'ui_open_store', '🌐 فتح الموقع', '🌐 Open Mini App', 'https://soqid-store.vercel.app')],
-        [home_button(cid, 'ui_products', '🛍️ المنتجات', '🛍️ Products', 'merchant:shop', style='primary'),
-         home_button(cid, 'ui_main_wallet', '💳 المحفظة', '💳 Wallet', 'wallet')],
-        [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
-         home_button(cid, 'ui_main_support', '🆘 الدعم', '🆘 Support', 'support', style='danger')],
-        [home_button(cid, 'ui_main_settings', '⚙️ الإعدادات', '⚙️ Settings', 'settings:lang')],
-        [home_button(cid, 'ui_main_terms', '🛡️ شروط الاستخدام', '🛡️ Terms of Use', 'store:terms')],
-        [home_button(cid, 'ui_api', '🗂️ لوحة API', '🗂️ API Control Panel', 'api')],
-        [home_button(cid, 'ui_main_guide', '🎬 شرح استخدام الموقع', '🎬 How to use the website', 'store:guide')],
+        [home_button(cid, 'ui_store_premium', 'المتجر', 'Store', 'merchant:shop', style='success')],
+        [home_button(cid, 'ui_prices', 'قائمة الأسعار', 'Price list', 'merchant:shop'),
+         home_button(cid, 'ui_main_wallet', 'شراء نقاط', 'Buy points', 'wallet')],
+        [home_button(cid, 'ui_transactions', 'المعاملات', 'Transactions', 'wallet'), home_button(cid, 'ui_orders', 'طلباتي', 'My orders', 'myorders'), home_button(cid, 'ui_profile', 'حسابي', 'My account', 'profile', style='success')], [home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
+         ],
+        [home_button(cid, 'ui_ai_keys', 'مفاتيح API', 'API keys', 'merchant:aikeys', style='success')],
+        [home_button(cid, 'ui_main_referrals', 'إحالة', 'Referral', 'referrals')],
+        [home_button(cid, 'ui_reviews', 'التقييمات', 'Reviews', 'support'), home_button(cid, 'ui_warranty', 'الضمان', 'Warranty', 'support'), home_button(cid, 'ui_main_support', 'الدعم', 'Support', 'support', style='danger')],
+        [home_button(cid, 'ui_language', 'اللغة', 'Language', 'settings:lang', style='primary'), home_web_app_button(cid, 'ui_open_store', 'الموقع الرسمي', 'Official site', 'https://soqid.app')],
     ]
     if cid == s.G.get('ADMIN_ID'):
         rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
         rows.append([home_button(cid, 'ui_welcome_photo', '🖼️ تغيير صورة الترحيب', '🖼️ Change welcome image', 'welcome:photo', style='primary')])
     keyboard = s.kb(rows)
-    title = 'SOQID AI · SAU2030 DIGITAL'
+    text = '''💎✨ <b>SOQID | سوقيد</b> ✨💎
+🛍️ <b>متجرك الرقمي الفخم</b>
+━━━━━━━━━━━━━━
+''' + text + '''
+📢 قناة الإعلانات: @SAU2030_k
+🌐 الموقع الرسمي: soqid.app
+━━━━━━━━━━━━━━'''; title = 'SOQID | سوقيد'
     photo = values.get('cover_photo')
     if photo:
         sent = None
