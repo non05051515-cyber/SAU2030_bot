@@ -83,7 +83,7 @@ def product_style(pid):
 def category_style(ids):
     # Category buttons are transparent/default while any product is in
     # stock; red only when every central-catalog product is unavailable.
-    return "danger" if not ids or all(product_style(pid) == "danger" for pid in ids) else None
+    return None if any(stock(pid) > 0 or s.in_stock(pid) for pid in ids) else "danger"
 
 
 def _ensure_settings_schema():
