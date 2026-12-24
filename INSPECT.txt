@@ -1,19 +1,26 @@
-commas/url fixed
-Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 14, in <module>
-    import ast; ast.parse(R('pandora_home.py')); print('pandora parse ok')
-                ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/ast.py", line 46, in parse
-    return compile(source, filename, mode, flags,
-                   _feature_version=feature_version, optimize=optimize)
-  File "<unknown>", line 192
-    for pid in storefront.VARIANTS:
-                                   ^
-IndentationError: unindent does not match any outer indentation level
+181 '                    seen.add(pid)'
+182 '                    items.append((str(pid), storefront.category_label(pid, cid) or product.get("name", pid)))'
+183 '            with storefront.db() as conn:'
+184 '                custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fetchall()'
+185 '            for pid, label in custom:'
+186 '                pid = str(pid)'
+187 '                if pid not in seen:'
+188 '                    seen.add(pid)'
+189 '                    items.append((pid, storefront.category_label(pid, cid) or label))'
+190 '            return items'
+191 ''
+192 '        for pid in storefront.VARIANTS:'
+193 '            pid = str(pid)'
+194 '            if pid not in seen:'
+195 '                seen.add(pid)'
+196 '                items.append((pid, storefront.name(pid, cid)))'
+197 '        with storefront.db() as conn:'
+198 '            custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY rowid").fetchall()'
+199 '        for pid, label in custom_products:'
+200 '            pid = str(pid)'
 .....                                                                    [100%]
-5 passed in 0.16s
+5 passed in 0.07s
 TESTS_OK
 Sorry: IndentationError: unindent does not match any outer indentation level (pandora_home.py, line 192)COMPILE_FAIL
- INSPECT.txt     | 22 +++++++++++++---------
- pandora_home.py |  2 +-
- 2 files changed, 14 insertions(+), 10 deletions(-)
+ INSPECT.txt | 37 +++++++++++++++++++++----------------
+ 1 file changed, 21 insertions(+), 16 deletions(-)
