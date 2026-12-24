@@ -22,6 +22,8 @@ PAGE_SIZE = 12
 # editable category_id (ai_accounts / api_keys) decides first, so the owner
 # can move any product between the two buttons from the panel; otherwise
 # brand-category AI products are accounts unless the name says key/credit.
+MINI_SECTION_ORDER = ["chatgpt", "youtube", "canva", "gemini", "capcut", "claude", "grok", "netflix", "iptv", "perplexity", "spotify", "discord", "telegram", "duolingo", "microsoft", "adobe", "figma", "notion", "midjourney", "runway", "elevenlabs", "suno", "leonardo", "ideogram", "luma", "kling", "pika", "cursor", "copilot", "deepseek", "other"]
+MINI_SECTION_NAMES = {"chatgpt": "ChatGPT", "youtube": "YouTube", "canva": "Canva", "gemini": "Gemini", "capcut": "CapCut", "claude": "Claude", "grok": "Grok", "netflix": "NETFLIX", "iptv": "IPTV", "perplexity": "Perplexity", "spotify": "Spotify", "discord": "Discord", "telegram": "Telegram", "duolingo": "Duolingo", "microsoft": "Microsoft", "adobe": "Adobe", "figma": "Figma", "notion": "Notion", "midjourney": "Midjourney", "runway": "Runway", "elevenlabs": "ElevenLabs", "suno": "Suno", "leonardo": "Leonardo", "ideogram": "Ideogram", "luma": "Luma", "kling": "Kling", "pika": "Pika", "cursor": "Cursor", "copilot": "Copilot", "deepseek": "DeepSeek", "other": "منتجات أخرى"}
 AI_SECTIONS = {
     "ai_accounts": ("🤖 حسابات AI", "🤖 AI Accounts"),
     "api_keys": ("🔑 مفاتيح API", "🔑 API Keys"),
@@ -369,14 +371,15 @@ def shop(api, cid, page=0):
         [s.btn(s.ui_label("ui_shop_available", s.tr(cid, "✅ المتوفر", "✅ Available")),
                "merchant:available", s.ui_icon("ui_shop_available"))],
     ]
+    rows = []
     ai_buttons = []
-    for category, ids in ai_groups.items():
+    for category, ids in {}.items():
         if not shop_section_visible(category):
             continue
         count = stock_total(ids)
         category_default = category_name(cid, category)
         s.UI_ICON_LABELS.setdefault(category, category_default)
-        label = s.ui_label(category, category_default)
+        label = MINI_SECTION_NAMES.get(category, category_default)
         ai_buttons.append(s.btn(f"{label} ({count})",
                                 "merchant:section:" + category,
                                 s.ui_icon(category), style="primary"))
@@ -384,19 +387,19 @@ def shop(api, cid, page=0):
         rows.extend([ai_buttons[index:index + 2] for index in range(0, len(ai_buttons), 2)])
 
     buttons = []
-    for category, ids in groups.items():
+    for category, ids in sorted(groups.items(), key=lambda item: MINI_SECTION_ORDER.index(item[0]) if item[0] in MINI_SECTION_ORDER else len(MINI_SECTION_ORDER)):
         if not shop_section_visible(category):
             continue
         count = stock_total(ids)
         category_default = category_name(cid, category)
         s.UI_ICON_LABELS.setdefault(category, category_default)
-        label = s.ui_label(category, category_default)
+        label = MINI_SECTION_NAMES.get(category, category_default)
         buttons.append(s.btn(f"{label} ({count})", "merchant:section:" + category,
-                             s.product_button_icon(category, cid) or s.ui_icon(category),
+                             brand_icon(category) or s.product_button_icon(category, cid) or s.ui_icon(category),
                              style="primary"))
     rows.extend([buttons[index:index + 2] for index in range(0, len(buttons), 2)])
 
-    direct = display_groups()["direct"]
+    direct = []
     page = min(max(page, 0), max(0, (len(direct) - 1) // PAGE_SIZE))
     rows.extend(display_row(i, "direct", page)
                 for i in direct[page * PAGE_SIZE:(page + 1) * PAGE_SIZE])
