@@ -29,7 +29,7 @@ HOME_BUTTONS = (
 SHOP_PAGE_BUTTONS = (
     ("shop_all_products", "🛍️ المنتجات", "🛍️ Products"),
     ("ai_accounts", "🤖 حسابات AI", "🤖 AI Accounts"),
-    ("api_keys", "🔑 مفاتيح API", "🔑 API Keys"),
+    ("api_keys", "مفاتيح API", "API Keys"),
 )
 
 
@@ -220,8 +220,9 @@ def _install_owner_button_editor(storefront):
             [storefront.btn("📁 الأقسام", "ownerbuttons:list:categories:0")],
             [storefront.btn("🏠 أزرار الصفحة الرئيسية", "ownerbuttons:list:home:0")],
             [storefront.btn("🛍 زر صفحة المنتجات", "ownerbuttons:list:shop:0")],
+            [storefront.btn(storefront.tr(cid, "التنقل", "Navigation"), "ownerbuttons:list:navigation:0", style="primary")],
+            [storefront.btn(storefront.tr(cid, "المجلدات", "Sections"), "ownerbuttons:list:sections:0", style="primary")],
             [storefront.btn("↩️ لوحة المالك", "admin")],
-            [storefront.btn("Navigation", "ownerbuttons:list:navigation:0", style="primary"), storefront.btn("Sections", "ownerbuttons:list:sections:0", style="primary")],
         ]
         storefront.send(api, cid,
             "🎨 <b>تعديل اسم الزر والأيقونة المتحركة</b>\n\nاختر المنتجات أو الأقسام أو أزرار الصفحات:",
@@ -267,27 +268,22 @@ def _install_owner_button_editor(storefront):
                 (token, cid)).fetchone()
 
     def item_label(cid, kind, item_id):
-        if kind in ("home", "shop", "navigation", "sections"):
-            choices = HOME_BUTTONS if kind == "home" else SHOP_PAGE_BUTTONS
+        ar = storefront.tr(cid, "ar", "en") == "ar"
         if kind == "navigation":
-            import button_layout as _bl
-            return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
-        elif kind == "sections":
-            import merchant_catalog as _mc
-        choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
-        if kind == "navigation":
-            import button_layout as _bl
-            return [(k, storefront.ui_label(k, v[0] if ar else v[1])) for k, v in __import__("button_layout").NAV_BUTTONS.items()]
-        elif kind == "sections":
-            import merchant_catalog as _mc
-        choices = [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER]
-            entry = next((item for item in choices if item[0] == item_id), None)
+            v = __import__("button_layout").NAV_BUTTONS.get(item_id)
+            return storefront.ui_label(item_id, v[0] if ar else v[1]) if v else item_id
+        if kind == "sections":
+            _mc = __import__("merchant_catalog")
+            k = item_id.split(":", 1)[-1]
+            d = _mc.AI_SECTIONS.get(k, (_mc.MINI_SECTION_NAMES.get(k, k), _mc.MINI_SECTION_NAMES.get(k, k)))
+            return storefront.ui_label(item_id, d[0] if ar else d[1])
+        if kind in ("home", "shop"):
+            choices = HOME_BUTTONS if kind == "home" else SHOP_BUTTONS
+            entry = next((x for x in choices if x[0] == item_id), None)
             if entry:
                 return storefront.ui_label(item_id, storefront.tr(cid, entry[1], entry[2]))
             return item_id
-        return (storefront.category_label(item_id, cid) if kind == "categories"
-                else storefront.name(item_id, cid))
-
+        return category_label(cid, item_id)
     def category_hidden(item_id):
         ensure_tables()
         with storefront.db() as conn:
@@ -312,11 +308,11 @@ def _install_owner_button_editor(storefront):
         label = item_label(cid, kind, item_id)
         hidden = (category_hidden(item_id) if kind == "categories" else
                   (shop_hidden(item_id) if kind == "shop" else
-                   (False if kind == "home" else not storefront.product_visible(item_id))))
+                   (False if kind in ("home", "navigation", "sections") else not storefront.product_visible(item_id))))
         visibility_text = "✅ إظهار الزر في المتجر" if hidden else "🗑 حذف الزر كاملًا من المتجر"
         rows = [
             [storefront.btn("✏️ تعديل الاسم المتحركة", "ownerbuttons:edit:" + token)],
-            [storefront.btn("🎞 تغيير الأيقونة فقط", "ownerbuttons:icon:" + token)],
+            [storefront.btn(storefront.tr(cid, "إضافة أيقونة", "Add icon"), f"ownerbuttons:icon:{kind}:{token}", style="primary")],
         ]
         if kind not in ("home", "navigation", "sections"):
             rows.append([storefront.btn(visibility_text, "ownerbuttons:hide:" + token)])

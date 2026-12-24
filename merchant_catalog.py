@@ -514,13 +514,14 @@ def aikeys(api, cid):
 
 def folders(api, cid):
     ar = s.lang(cid) == "ar"
-    data = catalog(); ai = ai_catalog(); groups = display_groups(data, ai)
+    data = catalog(); ai = ai_catalog(); groups = display_groups()
     rows = []
     for key in list(MINI_SECTION_ORDER) + [k for k in ("api_keys", "ai_accounts") if k not in MINI_SECTION_ORDER]:
         items = groups.get(key) or []
         if not items: continue
-        default = MINI_SECTION_NAMES.get(key, key)
-        label = s.ui_label(f"section:{key}", default)
+        _d = AI_SECTIONS.get(key, (MINI_SECTION_NAMES.get(key, key), MINI_SECTION_NAMES.get(key, key)))
+        default = _d[0] if ar else _d[1]
+        label = __import__("animated_button_icons").clean_label(s.ui_label(f"section:{key}", default))
         icon = s.ui_icon(f"section:{key}") or brand_icon(items[0])
         rows.append([s.btn(f"{label} ({len(items)})", f"merchant:section:{key}:0", icon=icon, style="success")])
     rows.append([bl.nav_btn(s, cid, "nav_back", "merchant:shop"), bl.nav_btn(s, cid, "nav_main", "home")])
