@@ -10,25 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {ref: soqid-ai-digital-rebuild}
-      - name: Inspect
+      - name: Apply layout
         run: |
-          python3 - <<'PY' > INSPECT.txt
-          import pathlib
-          def show(name,a=1,b=9999):
-              ls=pathlib.Path(name).read_text(errors='ignore').splitlines()
-              print(f'=={name} {a}-{min(b,len(ls))}/{len(ls)}==')
-              for i in range(a-1,min(b,len(ls))): print(i+1,ls[i])
-          show('runner.py')
-          show('pandora_home.py',1,260)
-          show('merchant_catalog.py',1,420)
-          show('category_icons.py') if pathlib.Path('category_icons.py').exists() else print('no category_icons.py')
-          show('test_button_names.py') if pathlib.Path('test_button_names.py').exists() else None
-          import re
-          for name in ['bot.py','storefront.py','merchant_catalog.py','pandora_home.py','pandora_admin.py']:
-              ls=pathlib.Path(name).read_text(errors='ignore').splitlines()
-              print(f'==DEFS {name}==')
-              for i,l in enumerate(ls,1):
-                  if re.match(r'^(async def |def |class )',l): print(i,l.strip()[:180])
-          PY
+          python3 apply_layout.py > INSPECT.txt 2>&1 || true
+          grep -q button_layout.py Dockerfile || sed -i 's/button_icons.py/button_icons.py button_layout.py/' Dockerfile
+          python3 -m py_compile bot.py pandora_home.py merchant_catalog.py button_layout.py >> INSPECT.txt 2>&1 && echo COMPILE_OK >> INSPECT.txt || echo COMPILE_FAIL >> INSPECT.txt
+          git diff --stat >> INSPECT.txt
           git config user.name inspect; git config user.email inspect@local
-          git add INSPECT.txt; git commit -m 'Inspection output 2' || true; git push origin HEAD:soqid-ai-digital-rebuild
+          git add -A; git commit -m 'Rearrange buttons: all-products, folders, navigation editor, reset overrides' || true; git push origin HEAD:soqid-ai-digital-rebuild
