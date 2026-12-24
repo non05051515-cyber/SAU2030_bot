@@ -1,5 +1,8 @@
 name: inspect
-on: {workflow_dispatch: {}}
+on:
+  push:
+    branches: [soqid-ai-digital-rebuild]
+    paths: ['.github/workflows/inspect.yml']
 permissions: {contents: write}
 jobs:
   inspect:
@@ -14,7 +17,7 @@ jobs:
           files=[p for p in pathlib.Path('.').glob('*.py')]
           for p in sorted(files): print(p, len(p.read_text(errors='ignore').splitlines()))
           print('---KEYS---')
-          pats=['def main_menu','def .*keyboard','def .*markup','category_icons','button_icon','ui_icon','تعديل الأزرار','edit_buttons','custom_emoji','style=','InlineKeyboardButton','central','miniapp','فتح الموقع','المنتجات','عرض بالمجلدات','def .*catalog','def .*product','callback_data.*prod','callback_data.*cat','ADMIN','_AdminId','is_admin']
+          pats=['def main_menu','def .*keyboard','def .*markup','category_icons','button_icon','ui_icon','تعديل الأزرار','edit_buttons','custom_emoji','style=','InlineKeyboardButton','central','miniapp','فتح الموقع','المنتجات','عرض بالمجلدات','def .*catalog','def .*product','ADMIN','_AdminId','is_admin']
           for p in sorted(files):
               if p.name.startswith('test_'): continue
               lines=p.read_text(errors='ignore').splitlines()
