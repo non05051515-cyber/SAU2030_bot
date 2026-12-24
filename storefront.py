@@ -269,12 +269,12 @@ def menu(cid=0):
         return button
     rows = [[rbtn(tr(cid, '🛍 المتجر', '🛍 Store'), 'ui_products'),
              rbtn(tr(cid, '🧾 طلباتي', '🧾 My Orders'), 'ui_orders')],
-             rbtn('⚡ SAU2030 SUPPORT', 'ui_volt')],
-            [rbtn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'ui_account'),
-             rbtn('🔗 API', 'ui_api'),
-             rbtn(tr(cid, '🛡 الضمان', '🛡 Warranty'), 'ui_warranty')],
-            [rbtn('🌐 اللغة / Language', 'ui_language'),
-             rbtn('💱 العملة / Currency', 'ui_currency')],
+             [rbtn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'ui_account'),
+            rbtn(tr(cid, '📜 المعاملات', '📜 Transactions'), 'ui_account')],
+             [rbtn(tr(cid, '🛡 الضمان', '🛡 Warranty'), 'ui_warranty'),
+             rbtn(tr(cid, '🔑 مفاتيح API', '🔑 API Keys'), 'ui_api')],
+            [rbtn('🌐 اللغة / Language', 'ui_language'), rbtn(tr(cid, '💬 الدعم', '💬 Support'), 'ui_volt')],
+             [rbtn('💱 العملة / Currency', 'ui_currency'),
             [rbtn(tr(cid, '💎 الإحالات', '💎 Referrals'), 'ui_referrals')]]
     if cid == G.get('ADMIN_ID'):
         rows.append([rbtn('🧾 لوحة الطلبات', 'ui_admin')])
