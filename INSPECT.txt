@@ -1,7 +1,57 @@
+131 16 pid TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)""")
+132 1 
+133 4 def owner_only(cid):
+134 8 return cid == storefront.G.get("ADMIN_ID")
+135 1 
+136 4 if not getattr(storefront, "_owner_button_category_label_installed", False):
+137 8 original = storefront.category_label
+138 8 def editable_category_label(pid, cid=0):
+139 12 product = storefront.G.get("PRODUCTS", {}).get(pid)
+140 12 if product and pid != "youtube":
+141 16 prefs = storefront.prefs(cid)
+142 16 return storefront.text_override(pid, "category_name", prefs[0], product.get("name", pid))
+143 12 return original(pid, cid)
+144 8 storefront._owner_original_category_label = original
+145 8 storefront.category_label = editable_category_label
+146 8 storefront._owner_button_category_label_installed = True
+147 1 
+148 4 if not getattr(storefront, "_owner_button_category_visibility_installed", False):
+149 8 original_visibility = storefront.category_visible
+150 8 def editable_category_visibility(pid):
+151 12 ensure_tables()
+152 12 with storefront.db() as conn:
+153 16 hidden = conn.execute(
+154 20 "SELECT hidden FROM owner_button_hidden WHERE kind='category' AND item_id=?",
+155 20 (str(pid),)
+156 16 ).fetchone()
+157 12 if hidden and hidden[0]:
+158 16 return False
+159 12 return original_visibility(pid)
+160 8 storefront._owner_original_category_visible = original_visibility
+161 8 storefront.category_visible = editable_category_visibility
+162 8 storefront._owner_button_category_visibility_installed = True
+163 1 
+164 4 def button_items(kind, cid):
+165 8 items, seen = [], set()
+166 8 if kind == "home":
+167 12 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+168 20 for key, ar, en in HOME_BUTTONS]
+169 8 if kind == "shop":
+170 12 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
+171 20 for key, ar, en in SHOP_PAGE_BUTTONS]
+172 8 if kind == "navigation":
+173 12 import button_layout as _bl
+174 12 return [(k, v[0] if True else v[1]) for k, v in _bl.NAV_BUTTONS.items()]
+175 8 if kind == "sections":
+176 12 import merchant_catalog as _mc
+177 12 return [(f"section:{k}", _mc.MINI_SECTION_NAMES.get(k, k)) for k in _mc.MINI_SECTION_ORDER
+178 4 if kind == "categories":
+179 12 for pid, product in storefront.G.get("PRODUCTS", {}).items():
+180 16 if pid not in seen:
 181 20 seen.add(pid)
-182 20 items.append((str(pid), storefront.category_label(pid, cid) or product.get("name
+182 20 items.append((str(pid), storefront.category_label(pid, cid) or product.get("name", pid)))
 183 12 with storefront.db() as conn:
-184 16 custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fe
+184 16 custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fetchall()
 185 12 for pid, label in custom:
 186 16 pid = str(pid)
 187 16 if pid not in seen:
@@ -15,7 +65,7 @@
 195 16 seen.add(pid)
 196 16 items.append((pid, storefront.name(pid, cid)))
 197 8 with storefront.db() as conn:
-198 12 custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY row
+198 12 custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY rowid").fetch
 199 8 for pid, label in custom_products:
 200 12 pid = str(pid)
 201 12 if pid not in seen:
@@ -33,13 +83,18 @@
 213 16 items.append((str(pid), storefront.name(pid, cid) or product.get("name", pid)))
 214 8 return items
 215 1 
+216 4 def show_menu(api, cid):
+217 8 rows = [
+218 12 [storefront.btn("📦 المنتجات", "ownerbuttons:list:products:0")],
+219 12 [storefront.btn("📁 الأقسام", "ownerbuttons:list:categories:0")],
+220 12 [storefront.btn("🏠 أزرار الصفحة الرئيسية", "ownerbuttons:list:home:0")],
 Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 6, in <module>
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 5, in <module>
     start=next(i for i,l in enumerate(lines) if 'for pid, variant in VARIANTS' in l)
 StopIteration
 .....                                                                    [100%]
-5 passed in 0.15s
+5 passed in 0.04s
 TESTS_OK
 Sorry: IndentationError: unindent does not match any outer indentation level (pandora_home.py, line 192)COMPILE_FAIL
- INSPECT.txt | 63 +++++++++++++++++++++++++++++++++++++++----------------------
- 1 file changed, 40 insertions(+), 23 deletions(-)
+ INSPECT.txt | 67 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 60 insertions(+), 7 deletions(-)
