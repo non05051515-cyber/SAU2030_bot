@@ -18,7 +18,7 @@ assert mc.classify_ai_product('capcut', 'CapCut Pro 1M') is None
 assert mc.classify_ai_product('canva', 'Canva Pro') is None
 
 # Green in stock, red out of stock.
-orig_stock, orig_can = mc.stock, mc.s.can_order
+orig_stock, orig_can, orig_in = mc.stock, mc.s.can_order, mc.s.in_stock
 try:
     mc.stock = lambda pid: 3; mc.s.can_order = lambda pid: True
     assert mc.product_style('custom_x') == 'success'
@@ -30,10 +30,10 @@ try:
     assert mc.category_style(['custom_x']) is None
     assert mc.category_style(['custom_x']) != 'success'
     mc.stock = lambda pid: 0
-    assert mc.category_style(['custom_x', 'custom_y']) == 'danger'
+    mc.s.in_stock = lambda pid: False; assert mc.category_style(['custom_x', 'custom_y']) == 'danger'; mc.s.in_stock = lambda pid: True; assert mc.category_style(['custom_x']) is None
     assert mc.category_style([]) == 'danger'
 finally:
-    mc.stock, mc.s.can_order = orig_stock, orig_can
+    mc.stock, mc.s.can_order, mc.s.in_stock = orig_stock, orig_can, orig_in
 
 # Section routing + welcome buttons are wired to the AI sections.
 src = pathlib.Path('merchant_catalog.py').read_text(encoding='utf-8')
