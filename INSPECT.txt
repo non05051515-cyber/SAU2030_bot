@@ -1,10 +1,467 @@
-pandora icon callback ok
-make_button fallback
-reset product_text names
-button_layout ok
-folders primary 526
 merchant ok
-== pandora_home.py 55 170
+W merchant_catalog.py 197 [s.btn(s.tr(cid, "👤 حسابي", "👤 My account"), "wallet"),
+W merchant_catalog.py 198 s.btn(s.tr(cid, "💰 شحن الرصيد", "💰 Top up"), "wallet:topup", style="primary")],
+W merchant_catalog.py 630 [s.btn(s.tr(cid, "➕ شحن الرصيد", "➕ Top up"), "wallet:topup", style="success"),
+W animated_button_icons.py 31 'wallet': ('5472363448404809929', '5769403330761593044'),
+W animated_button_icons.py 83 ('wallet', ('👛', 'المحفظة', 'محفظتي', 'حسابي', 'wallet', 'my account')),
+W animated_button_icons.py 125 'admin': 'settings', 'support': 'support', 'wallet': 'wallet',
+W animated_button_icons.py 126 'wallet:topup': 'money', 'myorders': 'document', 'referrals': 'referrals',
+W animated_button_icons.py 134 'buy': 'payment', 'topup': 'money', 'broadcasttime': 'clock',
+W runner.py 23 "merchant:faq", "wallet", "wallet:topup", "myorders", "support",
+W notification_bot.py 892 def website_topup_request(route, body):
+W notification_bot.py 894 STORE_URL + "/internal/topups/" + route,
+W notification_bot.py 904 def website_topup_config():
+W notification_bot.py 919 def send_website_topup_alerts():
+W notification_bot.py 920 alerts = website_topup_request("alerts", {"operation": "list"}).get("topups", [])
+W notification_bot.py 923 key = "website-topup-alert:" + receipt
+W notification_bot.py 934 website_topup_request("alerts", {"operation": "ack", "id": receipt})
+W notification_bot.py 939 def website_topup_loop():
+W notification_bot.py 944 website_topup_request("config", website_topup_config())
+W notification_bot.py 951 send_website_topup_alerts()
+W notification_bot.py 1035 threading.Thread(target=website_topup_loop, daemon=True, name="website-topup-alerts").start()
+W sync_client.py 304 ), store.kb([[store.btn(store.tr(cid, "رجوع", "Back"), "wallet", style="primary")]]))
+W sync_client.py 328 [store.btn(store.tr(cid, "الرجوع للمحفظة", "Back to Wallet"), "wallet", style="primary")]
+W sync_client.py 340 def _sync_crypto_topup(store, api, cid, topup_id):
+W sync_client.py 343 "SELECT amount_sar,external_id,status FROM wallet_topups WHERE id=? AND cid=?",
+W sync_client.py 344 (topup_id, cid),
+W sync_client.py 357 [store.btn(store.tr(cid, "🔄 تحقق مرة أخرى", "🔄 Check again"), "checktopup:" + topup_id)],
+W sync_client.py 358 store.nav(cid, "wallet"),
+W sync_client.py 364 cid, delta, "topup", "topup:sau2030_bot:" + str(topup_id), str(topup_id))
+W sync_client.py 366 _log_failure("topup", exc)
+W sync_client.py 373 'UPDATE wallet_topups SET status="credited" WHERE id=? AND status="pending"',
+W sync_client.py 374 (topup_id,),
+W sync_client.py 382 def _sync_review_topup(store, api, actor, topup_id):
+W sync_client.py 387 "SELECT cid,amount_sar,status FROM wallet_topups WHERE id=?",
+W sync_client.py 388 (topup_id,),
+W sync_client.py 397 cid, delta, "topup", "topup:sau2030_bot:" + str(topup_id), str(topup_id))
+W sync_client.py 399 _log_failure("topup_approval", exc)
+W sync_client.py 403 'UPDATE wallet_topups SET status="credited" WHERE id=? AND status="review"',
+W sync_client.py 404 (topup_id,),
+W sync_client.py 423 def wallet_balance(cid):
+W sync_client.py 443 def wallet_transfer_confirm(api, cid, recipient, amount_sar):
+W sync_client.py 450 original_crypto_topup = store.check_wallet_crypto
+W sync_client.py 452 def check_wallet_crypto(api, cid, topup_id):
+W sync_client.py 454 return _sync_crypto_topup(store, api, cid, topup_id)
+W sync_client.py 455 return original_crypto_topup(api, cid, topup_id)
+W sync_client.py 459 original_review_topup = store.review_topup
+W sync_client.py 461 def review_topup(api, actor, topup_id, approve):
+W sync_client.py 463 return _sync_review_topup(store, api, actor, topup_id)
+W sync_client.py 464 return original_review_topup(api, actor, topup_id, approve)
+W sync_client.py 466 store.review_topup = review_topup
+W group_notifications.py 1 """Anonymised purchase/topup notices posted to @SAU2030_k by @SAU2030_bot.
+W group_notifications.py 3 Events arrive from little-chat-world (Mini App purchases/topups and bot-chat
+W group_notifications.py 4 purchases/topups synced from both bots) via POST /group-notice in runner.py.
+W group_notifications.py 50 def topup_text(amount, method, via):
+W group_notifications.py 61 if event.get('kind') == 'topup':
+W group_notifications.py 62 return topup_text(event.get('amount'), event.get('method') or 'Balance top-up', via)
+W group_notifications.py 155 if not key or event.get('kind') not in ('purchase', 'topup'):
+W payment_execution.py 340 def wallet_pay(s, api, cid, pid):
+W payment_execution.py 347 source = 'wallet:'+str(cid)+':'+str(message_id)+':'+pid
+W payment_execution.py 379 (oid,cid,pid,'wallet',str(usd),str(cost),'paid',s.now_saudi()))
+W payment_execution.py 398 source = 'wallet:'+str(cid)+':'+str(message_id)+':'+pid
+W payment_execution.py 414 c.execute('INSERT INTO orders VALUES (?,?,?,?,?,?,?,?)',(oid,cid,pid,'wallet',str(usd),str(cost),'paid',s.now_saudi()))
+W bot.py 243 elif x=='wallet':send(a,c,tr(c,'👛 المحفظة غير مفعّلة حاليًا.','👛 Wallet is currently unavailable.'),keyboard(c))
+W bot.py 246 MENU={'💎 الإحالات':'referrals','💎 Referrals':'referrals','🚀 ابدأ':'start','🚀 Start':'start','🛍 المنتجات':'products','🛍 Products':'products','💬 الدعم':'support','💬 Support':'su
+W bot.py 278 {'command':'wallet','description':'المحفظة | Wallet'}
+W bot.py 407 elif command=='/wallet':action(a,c,'wallet')
+W bot.py 409 elif command=='/profile':action(a,c,'wallet')
+W bot.py 567 _previous_action_stars=action
+W bot.py 570 return _previous_action_stars(a,c,x)
+W broadcast_admin.py 336 def wallet_credit_prompt(api, cid):
+W payment_mode.py 3 PAYMENT_MODE=stars_only keeps Telegram Stars inside Telegram and sends
+W payment_mode.py 8 CURRENT='current'; STARS_ONLY='stars_only'
+W payment_mode.py 9 _ALIASES={'':CURRENT,'current':CURRENT,'legacy':CURRENT,'all':CURRENT,'stars_only':STARS_ONLY,'stars-only':STARS_ONLY,'stars':STARS_ONLY}
+W payment_mode.py 10 BLOCKED_CALLBACK_PREFIXES=('paywallet','paycrypto','paybybit','custompay','paygifts','giftclaim','walletmethod','walletcrypto','walletbybit','walletcustom','topup','bybitid','
+W payment_mode.py 11 COMING_SOON_TEXT='قريباً… انتظرونا ⭐\nComing soon… Stay tuned ⭐\nتحديث الدفع بنجوم تيليجرام قادم | Telegram Stars payment update is on its way'
+W payment_mode.py 16 def stars_only(env=None): return payment_mode(env)==STARS_ONLY
+W payment_mode.py 31 def wallet_payment_buttons(env=None):
+W payment_mode.py 32 return [[{'text':'💳 طرق دفع أخرى | Other payment methods','url':website_url(env)+'/topup','style':'success'}]]
+W payment_mode.py 33 def blocked_callback(data,env=None): return stars_only(env) and str(data or '').startswith(BLOCKED_CALLBACK_PREFIXES)
+W email_codes.py 297 def wallet(api,cid):
+W chatgpt_extension.py 236 rows = [[s.btn(s.tr(cid,'المنتجات','Products'),'products',s.ui_icon('ui_products'),style='primary'), s.btn(s.tr(cid,'شحن الرصيد','Top up'),'wallet:topup',s.ui_icon('ui_topup')
+W pandora_home.py 76 [home_button(storefront, cid, "home_shop", "merchant:shop", style="primary"), home_button(storefront, cid, "home_wallet", "wallet")],
+W welcome_editor.py 187 home_button(cid, 'ui_main_wallet', '💳 المحفظة', '💳 Wallet', 'wallet')],
+W welcome_editor.py 280 [s.btn(s.tr(cid, '💳 رصيدي', '💳 My balance'), 'wallet', style='success'),
+W welcome_editor.py 281 s.btn(s.tr(cid, '➕ شحن الرصيد', '➕ Top up'), 'wallet:topup')],
+W welcome_editor.py 471 '🎬 <b>SOQID Store Guide</b>\n\n<b>1. Opening the store</b>\nOpen the store from the SOQID bot in Telegram. No account or email registration is needed. The store recognizes you
+W telegram_payments.py 1 """Telegram Stars invoices and manually reviewed gift requests."""
+W telegram_payments.py 13 def stars(usd):
+W telegram_payments.py 16 db.execute('CREATE TABLE IF NOT EXISTS star_invoices (payload TEXT PRIMARY KEY,cid INTEGER NOT NULL,pid TEXT NOT NULL,stars INTEGER NOT NULL,usd TEXT NOT NULL,sar TEXT NOT NUL
+W telegram_payments.py 19 if value.startswith('paystars:'):
+W telegram_payments.py 24 n=stars(usd);payload=uuid.uuid4().hex
+W telegram_payments.py 80 row=db.execute('SELECT cid,stars,status FROM star_invoices WHERE payload=?',(payload,)).fetchone()
+W telegram_payments.py 91 row=db.execute('SELECT cid,pid,stars,usd,sar,qty,status FROM star_invoices WHERE payload=?',(payload,)).fetchone()
+W telegram_payments.py 97 oid=execution.create_order(s,db,'stars:'+payload,cid,row[1],'telegram_stars','paid',row[3],row[4],row[5])
+W storefront.py 58 conn.execute('CREATE TABLE IF NOT EXISTS wallet_topups (id TEXT PRIMARY KEY, cid INTEGER NOT NULL, amount_sar TEXT NOT NULL, method TEXT NOT NULL, external_id TEXT, status TEX
+W storefront.py 68 conn.execute('CREATE TABLE IF NOT EXISTS custom_topup_state (cid INTEGER PRIMARY KEY)')
+W storefront.py 346 def wallet_balance(cid):
+W storefront.py 352 def wallet_credit(cid, value):
+W storefront.py 362 def wallet_debit(cid, value):
+W storefront.py 522 'ui_start': '🚀 ابدأ / START', 'ui_products': '🛍 اسم زر حسابات AI / المنتجات', 'ui_topup': '💰 شحن الرصيد',
+W storefront.py 1061 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 1124 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 1447 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 1549 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 2718 'wallet': 'فتح المحفظة', 'support': 'فتح الدعم', 'receipt': 'إرسال صورة',
+W storefront.py 3134 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 3136 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE cid=? AND status="receipt_pending"', (cid,))
+W storefront.py 3307 rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='prim
+W storefront.py 3689 def wallet(api, cid):
+W storefront.py 3695 rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+W storefront.py 3696 btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+W storefront.py 3701 def wallet_amounts(api, cid):
+W storefront.py 3707 row.append(btn(f'{value} {tr(cid, "ر.س", "SAR")} / {usd:.2f} USD', f'topup:{value}', style='success'))
+W storefront.py 3711 rows.append([btn(tr(cid, 'مبلغ اختياري بالدولار', 'Custom amount in USD'), 'topupcustom', style='success')])
+W storefront.py 3712 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+W storefront.py 3716 def wallet_method(api, cid, value):
+W storefront.py 3726 [btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+W storefront.py 3727 [btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+W storefront.py 3730 rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+W storefront.py 3731 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet:topup', style='primary')])
+W storefront.py 3735 def wallet_transfer_begin(api, cid):
+W storefront.py 3739 kb([[btn(tr(cid, 'إلغاء', 'Cancel'), 'wallet', style='primary')]]))
+W storefront.py 3742 def wallet_manual_topup(api, cid, method_id, value):
+W storefront.py 3750 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 3752 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'manual_' + str(method_id), None, 'pending'))
+W storefront.py 3756 send(api, cid, text, kb([[btn(tr(cid, 'تم التحويل', 'Payment sent'), 'topupreceipt:' + topup_id, style='success')],
+W storefront.py 3757 [btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+W storefront.py 3760 def wallet_transfer_confirm(api, cid, recipient, amount_sar):
+W storefront.py 3776 return send(api, cid, tr(cid, 'رصيدك غير كافٍ لإتمام التحويل.', 'Your balance is insufficient for this transfer.'), kb([[btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary'
+W storefront.py 3786 send(api, cid, tr(cid, 'تم تحويل الرصيد بنجاح.', 'Balance transferred successfully.') + f'\n<b>{amount:.2f} SAR / {usd:.2f} USD</b>', kb([[btn(tr(cid, 'الرجوع للمحفظة', 'Back 
+W storefront.py 3793 def wallet_crypto(api, cid, value):
+W storefront.py 3796 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 3797 invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+W storefront.py 3799 send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{v
+W storefront.py 3803 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'cryptopay', invoice_id, 'pending'))
+W storefront.py 3806 [btn(tr(cid, '✅ تحقق من الدفع', '✅ Check payment'), 'checktopup:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 3809 def wallet_bybit(api, cid, value):
+W storefront.py 3811 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 3813 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'bybit', None, 'pending'))
+W storefront.py 3815 kb([[btn('Bybit Pay', 'topupsend:bybitid:' + topup_id, ui_icon('pay_bybitid'), style='success')],
+W storefront.py 3816 [btn('USDT • TRON (TRC20)', 'topupsend:trc20:' + topup_id, ui_icon('pay_trc20'), style='success')],
+W storefront.py 3817 [btn('USDT • BSC (BEP20)', 'topupsend:bep20:' + topup_id, ui_icon('pay_bep20'), style='success')],
+W storefront.py 3818 [btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+W storefront.py 3821 def wallet_bybit_details(api, cid, method, topup_id):
+W storefront.py 3828 row = conn.execute('SELECT amount_sar,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 3830 conn.execute('UPDATE wallet_topups SET method=? WHERE id=?', (method, topup_id))
+W storefront.py 3837 return send(api, cid, tr(cid, 'بيانات Bybit غير مكتملة.', 'Bybit payment details are incomplete.'), kb([nav(cid, 'wallet')]))
+W storefront.py 3839 send(api, cid, text, kb([[btn(tr(cid, '✅ تم التحويل', '✅ Payment sent'), 'topupreceipt:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 3842 def check_wallet_crypto(api, cid, topup_id):
+W storefront.py 3844 row = conn.execute('SELECT amount_sar,external_id,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 3850 send(api, cid, tr(cid, 'لم يصل الدفع بعد. أكمل الفاتورة ثم أعد التحقق.', 'Payment has not arrived yet. Complete the invoice and check again.'), kb([[btn(tr(cid, '🔄 تحقق مرة أخ
+W storefront.py 3853 changed = conn.execute('UPDATE wallet_topups SET status="credited" WHERE id=? AND status="pending"', (topup_id,)).rowcount
+W storefront.py 3867 [btn(tr(cid, 'المحفظة', 'Wallet'), 'paywallet:' + pid, ui_icon('pay_wallet'))],
+W storefront.py 3870 [btn('⭐ نجوم تيليجرام', 'paystars:' + pid)],
+W storefront.py 3911 kb([[btn(tr(cid, '➕ شحن المحفظة', '➕ Top up wallet'), 'wallet:topup')], nav(cid, 'buy:' + pid)]))
+W storefront.py 3913 order_id = add_order(cid, pid, 'wallet', 'paid', usd=paid_usd, sar=cost)
+W storefront.py 4174 [btn(tr(cid, 'إلغاء', 'Cancel'), 'wallet', style='primary')]]))
+W storefront.py 4177 custom = conn.execute('SELECT 1 FROM custom_topup_state WHERE cid=?', (cid,)).fetchone()
+W storefront.py 4181 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 4193 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 4201 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE cid=? AND status="receipt_pending"', (cid,))
+W storefront.py 4204 topup = conn.execute('SELECT id,amount_sar,method FROM wallet_topups WHERE cid=? AND status="receipt_pending" ORDER BY rowid DESC LIMIT 1', (cid,)).fetchone()
+W storefront.py 4205 if topup:
+W storefront.py 4206 topup_id, topup_sar, topup_method = topup
+W storefront.py 4208 send(api, cid, tr(cid, '📸 أرسل صورة إثبات الدفع.', '📸 Send the payment receipt image.'), kb([[btn(tr(cid, '❌ إلغاء', '❌ Cancel'), 'canceltopup:' + topup_id)]]))
+W storefront.py 4212 sent = send(api, G['ADMIN_ID'], f'👛 <b>طلب شحن محفظة</b>\n\nالمبلغ: {esc(topup_sar)} SAR\nالطريقة: {esc(topup_method)}\nالعميل: {esc(username)}\nID: <code>{cid}</code>',
+W storefront.py 4213 kb([[btn('✅ اعتماد الشحن', 'approvetopup:' + topup_id)], [btn('❌ رفض', 'rejecttopup:' + topup_id)]]))
+W storefront.py 4219 conn.execute('UPDATE wallet_topups SET status="review" WHERE id=? AND status="receipt_pending"', (topup_id,))
+W storefront.py 4246 def review_topup(api, actor, topup_id, approve):
+W storefront.py 4250 row = conn.execute('SELECT cid,amount_sar,status FROM wallet_topups WHERE id=?', (topup_id,)).fetchone()
+W storefront.py 4254 conn.execute('UPDATE wallet_topups SET status=? WHERE id=? AND status="review"', (status, topup_id))
+W storefront.py 4572 elif prefix == 'wallet':
+W storefront.py 4573 if arg == 'topup': wallet_amounts(api, cid)
+W storefront.py 4579 elif prefix == 'topupmanual':
+W storefront.py 4581 wallet_manual_topup(api, cid, method_id, value)
+W storefront.py 4582 elif prefix == 'topup':
+W storefront.py 4584 elif prefix == 'topupcustom':
+W storefront.py 4585 with db() as conn: conn.execute('INSERT OR REPLACE INTO custom_topup_state(cid) VALUES (?)', (cid,))
+W storefront.py 4586 send(api, cid, tr(cid, '✏️ أرسل الآن مبلغ الشحن الذي تريده بالدولار.\nمثال: <b>$20</b>', '✏️ Send the custom top-up amount in USD.\nExample: <b>$20</b>'), kb([nav(cid, 'wallet
+W storefront.py 4587 elif prefix == 'topupcrypto':
+W storefront.py 4589 elif prefix == 'topupbybit':
+W storefront.py 4591 elif prefix == 'topupsend':
+W storefront.py 4592 method, _, topup_id = arg.partition(':'); wallet_bybit_details(api, cid, method, topup_id)
+W storefront.py 4593 elif prefix == 'topupreceipt':
+W storefront.py 4595 changed = conn.execute('UPDATE wallet_topups SET status="receipt_pending" WHERE id=? AND cid=? AND status="pending"', (arg, cid)).rowcount
+W storefront.py 4600 elif prefix == 'canceltopup':
+W storefront.py 4602 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE id=? AND cid=? AND status IN ("pending","receipt_pending")', (arg, cid))
+W storefront.py 4604 elif prefix == 'checktopup':
+W storefront.py 4606 elif prefix in ('approvetopup', 'rejecttopup'):
+W storefront.py 4607 review_topup(api, cid, arg, prefix == 'approvetopup')
+W storefront.py 4649 '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
+W storefront.py 4656 'المحفظة 👛': 'wallet', 'الضمان 🛡': 'warranty',
+W storefront.py 4737 [btn(tr(cid,'🛍️ المتجر','🛍️ Shop'),'products'), btn(tr(cid,'💰 المحفظة','💰 Wallet'),'wallet:topup',style='success')],
+W storefront.py 4738 [btn(tr(cid,'📦 طلباتي','📦 Orders'),'wallet:orders'), btn(tr(cid,'👤 حسابي','👤 Profile'),'wallet')],
+W storefront.py 5021 def wallet(api, cid):
+W storefront.py 5027 rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+W storefront.py 5028 btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+W storefront.py 5033 def wallet_amounts(api, cid):
+W storefront.py 5039 row.append(btn(f'{value} {tr(cid, "ر.س", "SAR")} / {usd:.2f} USD', f'topup:{value}', style='success'))
+W storefront.py 5043 rows.append([btn(tr(cid, 'مبلغ اختياري بالدولار', 'Custom amount in USD'), 'topupcustom', style='success')])
+W storefront.py 5044 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+W storefront.py 5048 def wallet_method(api, cid, value):
+W storefront.py 5058 [btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+W storefront.py 5059 [btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+W storefront.py 5062 rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+W storefront.py 5063 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet:topup', style='primary')])
+W storefront.py 5067 def wallet_crypto(api, cid, value):
+W storefront.py 5070 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 5071 invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+W storefront.py 5073 send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{v
+W storefront.py 5077 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'cryptopay', invoice_id, 'pending'))
+W storefront.py 5080 [btn(tr(cid, '✅ تحقق من الدفع', '✅ Check payment'), 'checktopup:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 5083 def wallet_bybit(api, cid, value):
+W storefront.py 5085 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 5087 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'bybit', None, 'pending'))
+W storefront.py 5089 kb([[btn('Bybit Pay', 'topupsend:bybitid:' + topup_id, ui_icon('pay_bybitid'), style='success')],
+W storefront.py 5090 [btn('USDT • TRON (TRC20)', 'topupsend:trc20:' + topup_id, ui_icon('pay_trc20'), style='success')],
+W storefront.py 5091 [btn('USDT • BSC (BEP20)', 'topupsend:bep20:' + topup_id, ui_icon('pay_bep20'), style='success')],
+W storefront.py 5092 [btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+W storefront.py 5095 def wallet_bybit_details(api, cid, method, topup_id):
+W storefront.py 5102 row = conn.execute('SELECT amount_sar,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 5104 conn.execute('UPDATE wallet_topups SET method=? WHERE id=?', (method, topup_id))
+W storefront.py 5111 return send(api, cid, tr(cid, 'بيانات Bybit غير مكتملة.', 'Bybit payment details are incomplete.'), kb([nav(cid, 'wallet')]))
+W storefront.py 5113 send(api, cid, text, kb([[btn(tr(cid, '✅ تم التحويل', '✅ Payment sent'), 'topupreceipt:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 5116 def check_wallet_crypto(api, cid, topup_id):
+W storefront.py 5118 row = conn.execute('SELECT amount_sar,external_id,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 5124 send(api, cid, tr(cid, 'لم يصل الدفع بعد. أكمل الفاتورة ثم أعد التحقق.', 'Payment has not arrived yet. Complete the invoice and check again.'), kb([[btn(tr(cid, '🔄 تحقق مرة أخ
+W storefront.py 5127 changed = conn.execute('UPDATE wallet_topups SET status="credited" WHERE id=? AND status="pending"', (topup_id,)).rowcount
+W storefront.py 5141 [btn(tr(cid, 'المحفظة', 'Wallet'), 'paywallet:' + pid, ui_icon('pay_wallet'))],
+W storefront.py 5183 kb([[btn(tr(cid, '➕ شحن المحفظة', '➕ Top up wallet'), 'wallet:topup')], nav(cid, 'buy:' + pid)]))
+W storefront.py 5185 order_id = add_order(cid, pid, 'wallet', 'paid', usd=paid_usd, sar=cost)
+W storefront.py 5336 [btn(tr(cid, 'إلغاء', 'Cancel'), 'wallet', style='primary')]]))
+W storefront.py 5339 custom = conn.execute('SELECT 1 FROM custom_topup_state WHERE cid=?', (cid,)).fetchone()
+W storefront.py 5343 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 5355 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 5363 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE cid=? AND status="receipt_pending"', (cid,))
+W storefront.py 5366 topup = conn.execute('SELECT id,amount_sar,method FROM wallet_topups WHERE cid=? AND status="receipt_pending" ORDER BY rowid DESC LIMIT 1', (cid,)).fetchone()
+W storefront.py 5367 if topup:
+W storefront.py 5368 topup_id, topup_sar, topup_method = topup
+W storefront.py 5370 send(api, cid, tr(cid, '📸 أرسل صورة إثبات الدفع.', '📸 Send the payment receipt image.'), kb([[btn(tr(cid, '❌ إلغاء', '❌ Cancel'), 'canceltopup:' + topup_id)]]))
+W storefront.py 5374 sent = send(api, G['ADMIN_ID'], f'👛 <b>طلب شحن محفظة</b>\n\nالمبلغ: {esc(topup_sar)} SAR\nالطريقة: {esc(topup_method)}\nالعميل: {esc(username)}\nID: <code>{cid}</code>',
+W storefront.py 5375 kb([[btn('✅ اعتماد الشحن', 'approvetopup:' + topup_id)], [btn('❌ رفض', 'rejecttopup:' + topup_id)]]))
+W storefront.py 5381 conn.execute('UPDATE wallet_topups SET status="review" WHERE id=? AND status="receipt_pending"', (topup_id,))
+W storefront.py 5408 def review_topup(api, actor, topup_id, approve):
+W storefront.py 5412 row = conn.execute('SELECT cid,amount_sar,status FROM wallet_topups WHERE id=?', (topup_id,)).fetchone()
+W storefront.py 5416 conn.execute('UPDATE wallet_topups SET status=? WHERE id=? AND status="review"', (status, topup_id))
+W storefront.py 5700 elif prefix == 'wallet':
+W storefront.py 5701 if arg == 'topup': wallet_amounts(api, cid)
+W storefront.py 5707 elif prefix == 'topupmanual':
+W storefront.py 5709 wallet_manual_topup(api, cid, method_id, value)
+W storefront.py 5710 elif prefix == 'topup':
+W storefront.py 5712 elif prefix == 'topupcustom':
+W storefront.py 5713 with db() as conn: conn.execute('INSERT OR REPLACE INTO custom_topup_state(cid) VALUES (?)', (cid,))
+W storefront.py 5714 send(api, cid, tr(cid, '✏️ أرسل الآن مبلغ الشحن الذي تريده بالدولار.\nمثال: <b>$20</b>', '✏️ Send the custom top-up amount in USD.\nExample: <b>$20</b>'), kb([nav(cid, 'wallet
+W storefront.py 5715 elif prefix == 'topupcrypto':
+W storefront.py 5717 elif prefix == 'topupbybit':
+W storefront.py 5719 elif prefix == 'topupsend':
+W storefront.py 5720 method, _, topup_id = arg.partition(':'); wallet_bybit_details(api, cid, method, topup_id)
+W storefront.py 5721 elif prefix == 'topupreceipt':
+W storefront.py 5723 changed = conn.execute('UPDATE wallet_topups SET status="receipt_pending" WHERE id=? AND cid=? AND status="pending"', (arg, cid)).rowcount
+W storefront.py 5728 elif prefix == 'canceltopup':
+W storefront.py 5730 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE id=? AND cid=? AND status IN ("pending","receipt_pending")', (arg, cid))
+W storefront.py 5732 elif prefix == 'checktopup':
+W storefront.py 5734 elif prefix in ('approvetopup', 'rejecttopup'):
+W storefront.py 5735 review_topup(api, cid, arg, prefix == 'approvetopup')
+W storefront.py 5773 '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
+W storefront.py 5780 'المحفظة 👛': 'wallet', 'الضمان 🛡': 'warranty',
+W storefront.py 5814 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 5878 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 6908 'wallet': 'فتح المحفظة', 'support': 'فتح الدعم', 'receipt': 'إرسال صورة',
+W storefront.py 6912 'payment_stars': 'اختيار نجوم تيليجرام', 'payment_gifts': 'اختيار هدايا تيليجرام',
+W storefront.py 6914 'wallet_topup': 'بدء شحن المحفظة', 'wallet_transfer': 'بدء تحويل رصيد',
+W storefront.py 6916 'topup_crypto': 'اختيار Crypto Pay للشحن', 'topup_bybit': 'اختيار Bybit للشحن',
+W storefront.py 6917 'topup_manual': 'اختيار التحويل البنكي للشحن', 'topup_sent': 'تأكيد إرسال الشحن',
+W storefront.py 6918 'payment_check': 'التحقق من الدفع', 'topup_check': 'التحقق من شحن المحفظة',
+W storefront.py 6968 elif prefix in ('paywallet', 'paycrypto', 'paybybit', 'paystars', 'paygifts', 'custompay', 'paybank'):
+W storefront.py 6972 'paybybit': 'payment_bybit', 'paystars': 'payment_stars',
+W storefront.py 6980 elif prefix == 'wallet':
+W storefront.py 6981 action_name = {'topup': 'wallet_topup', 'transfer': 'wallet_transfer'}.get(arg, 'wallet')
+W storefront.py 6982 elif prefix in ('topupcrypto', 'topupbybit', 'topupmanual', 'topupsend', 'bybitid', 'trc20', 'bep20'):
+W storefront.py 6983 method = arg.split(':', 1)[0] if prefix == 'topupsend' else prefix
+W storefront.py 6985 'topupcrypto': 'topup_crypto', 'bybitid': 'topup_bybit',
+W storefront.py 6986 'topupbybit': 'topup_bybit', 'topupmanual': 'topup_manual',
+W storefront.py 6987 'trc20': 'topup_manual', 'bep20': 'topup_manual',
+W storefront.py 6988 }.get(method, 'topup_manual')
+W storefront.py 6989 elif prefix in ('topupreceipt', 'approvetopup', 'rejecttopup'):
+W storefront.py 6990 action_name = 'topup_sent'
+W storefront.py 6993 elif prefix == 'checktopup':
+W storefront.py 6994 action_name = 'topup_check'
+W storefront.py 7329 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 7331 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE cid=? AND status="receipt_pending"', (cid,))
+W storefront.py 7502 rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='prim
+W storefront.py 7884 def wallet(api, cid):
+W storefront.py 7890 rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+W storefront.py 7891 btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+W storefront.py 7896 def wallet_amounts(api, cid):
+W storefront.py 7902 row.append(btn(f'{value} {tr(cid, "ر.س", "SAR")} / {usd:.2f} USD', f'topup:{value}', style='success'))
+W storefront.py 7906 rows.append([btn(tr(cid, 'مبلغ اختياري بالدولار', 'Custom amount in USD'), 'topupcustom', style='success')])
+W storefront.py 7907 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+W storefront.py 7911 def wallet_method(api, cid, value):
+W storefront.py 7921 [btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+W storefront.py 7922 [btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+W storefront.py 7925 rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+W storefront.py 7926 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet:topup', style='primary')])
+W storefront.py 7930 def wallet_transfer_begin(api, cid):
+W storefront.py 7934 kb([[btn(tr(cid, 'إلغاء', 'Cancel'), 'wallet', style='primary')]]))
+W storefront.py 7937 def wallet_manual_topup(api, cid, method_id, value):
+W storefront.py 7945 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 7947 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'manual_' + str(method_id), None, 'pending'))
+W storefront.py 7951 send(api, cid, text, kb([[btn(tr(cid, 'تم التحويل', 'Payment sent'), 'topupreceipt:' + topup_id, style='success')],
+W storefront.py 7952 [btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+W storefront.py 7955 def wallet_transfer_confirm(api, cid, recipient, amount_sar):
+W storefront.py 7971 return send(api, cid, tr(cid, 'رصيدك غير كافٍ لإتمام التحويل.', 'Your balance is insufficient for this transfer.'), kb([[btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary'
+W storefront.py 7981 send(api, cid, tr(cid, 'تم تحويل الرصيد بنجاح.', 'Balance transferred successfully.') + f'\n<b>{amount:.2f} SAR / {usd:.2f} USD</b>', kb([[btn(tr(cid, 'الرجوع للمحفظة', 'Back 
+W storefront.py 7988 def wallet_crypto(api, cid, value):
+W storefront.py 7991 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 7992 invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+W storefront.py 7994 send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{v
+W storefront.py 7998 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'cryptopay', invoice_id, 'pending'))
+W storefront.py 8001 [btn(tr(cid, '✅ تحقق من الدفع', '✅ Check payment'), 'checktopup:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 8004 def wallet_bybit(api, cid, value):
+W storefront.py 8006 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 8008 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'bybit', None, 'pending'))
+W storefront.py 8010 kb([[btn('Bybit Pay', 'topupsend:bybitid:' + topup_id, ui_icon('pay_bybitid'), style='success')],
+W storefront.py 8011 [btn('USDT • TRON (TRC20)', 'topupsend:trc20:' + topup_id, ui_icon('pay_trc20'), style='success')],
+W storefront.py 8012 [btn('USDT • BSC (BEP20)', 'topupsend:bep20:' + topup_id, ui_icon('pay_bep20'), style='success')],
+W storefront.py 8013 [btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+W storefront.py 8016 def wallet_bybit_details(api, cid, method, topup_id):
+W storefront.py 8023 row = conn.execute('SELECT amount_sar,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 8025 conn.execute('UPDATE wallet_topups SET method=? WHERE id=?', (method, topup_id))
+W storefront.py 8032 return send(api, cid, tr(cid, 'بيانات Bybit غير مكتملة.', 'Bybit payment details are incomplete.'), kb([nav(cid, 'wallet')]))
+W storefront.py 8034 send(api, cid, text, kb([[btn(tr(cid, '✅ تم التحويل', '✅ Payment sent'), 'topupreceipt:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 8037 def check_wallet_crypto(api, cid, topup_id):
+W storefront.py 8039 row = conn.execute('SELECT amount_sar,external_id,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 8045 send(api, cid, tr(cid, 'لم يصل الدفع بعد. أكمل الفاتورة ثم أعد التحقق.', 'Payment has not arrived yet. Complete the invoice and check again.'), kb([[btn(tr(cid, '🔄 تحقق مرة أخ
+W storefront.py 8048 changed = conn.execute('UPDATE wallet_topups SET status="credited" WHERE id=? AND status="pending"', (topup_id,)).rowcount
+W storefront.py 8062 [btn(tr(cid, 'المحفظة', 'Wallet'), 'paywallet:' + pid, ui_icon('pay_wallet'))],
+W storefront.py 8065 [btn('⭐ نجوم تيليجرام', 'paystars:' + pid)],
+W storefront.py 8106 kb([[btn(tr(cid, '➕ شحن المحفظة', '➕ Top up wallet'), 'wallet:topup')], nav(cid, 'buy:' + pid)]))
+W storefront.py 8108 order_id = add_order(cid, pid, 'wallet', 'paid', usd=paid_usd, sar=cost)
+W storefront.py 8269 [btn(tr(cid, 'إلغاء', 'Cancel'), 'wallet', style='primary')]]))
+W storefront.py 8272 custom = conn.execute('SELECT 1 FROM custom_topup_state WHERE cid=?', (cid,)).fetchone()
+W storefront.py 8276 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 8288 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 8296 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE cid=? AND status="receipt_pending"', (cid,))
+W storefront.py 8299 topup = conn.execute('SELECT id,amount_sar,method FROM wallet_topups WHERE cid=? AND status="receipt_pending" ORDER BY rowid DESC LIMIT 1', (cid,)).fetchone()
+W storefront.py 8300 if topup:
+W storefront.py 8301 topup_id, topup_sar, topup_method = topup
+W storefront.py 8303 send(api, cid, tr(cid, '📸 أرسل صورة إثبات الدفع.', '📸 Send the payment receipt image.'), kb([[btn(tr(cid, '❌ إلغاء', '❌ Cancel'), 'canceltopup:' + topup_id)]]))
+W storefront.py 8307 sent = send(api, G['ADMIN_ID'], f'👛 <b>طلب شحن محفظة</b>\n\nالمبلغ: {esc(topup_sar)} SAR\nالطريقة: {esc(topup_method)}\nالعميل: {esc(username)}\nID: <code>{cid}</code>',
+W storefront.py 8308 kb([[btn('✅ اعتماد الشحن', 'approvetopup:' + topup_id)], [btn('❌ رفض', 'rejecttopup:' + topup_id)]]))
+W storefront.py 8314 conn.execute('UPDATE wallet_topups SET status="review" WHERE id=? AND status="receipt_pending"', (topup_id,))
+W storefront.py 8341 def review_topup(api, actor, topup_id, approve):
+W storefront.py 8345 row = conn.execute('SELECT cid,amount_sar,status FROM wallet_topups WHERE id=?', (topup_id,)).fetchone()
+W storefront.py 8349 conn.execute('UPDATE wallet_topups SET status=? WHERE id=? AND status="review"', (status, topup_id))
+W storefront.py 8652 elif prefix == 'wallet':
+W storefront.py 8653 if arg == 'topup': wallet_amounts(api, cid)
+W storefront.py 8659 elif prefix == 'topupmanual':
+W storefront.py 8661 wallet_manual_topup(api, cid, method_id, value)
+W storefront.py 8662 elif prefix == 'topup':
+W storefront.py 8664 elif prefix == 'topupcustom':
+W storefront.py 8665 with db() as conn: conn.execute('INSERT OR REPLACE INTO custom_topup_state(cid) VALUES (?)', (cid,))
+W storefront.py 8666 send(api, cid, tr(cid, '✏️ أرسل الآن مبلغ الشحن الذي تريده بالدولار.\nمثال: <b>$20</b>', '✏️ Send the custom top-up amount in USD.\nExample: <b>$20</b>'), kb([nav(cid, 'wallet
+W storefront.py 8667 elif prefix == 'topupcrypto':
+W storefront.py 8669 elif prefix == 'topupbybit':
+W storefront.py 8671 elif prefix == 'topupsend':
+W storefront.py 8672 method, _, topup_id = arg.partition(':'); wallet_bybit_details(api, cid, method, topup_id)
+W storefront.py 8673 elif prefix == 'topupreceipt':
+W storefront.py 8675 changed = conn.execute('UPDATE wallet_topups SET status="receipt_pending" WHERE id=? AND cid=? AND status="pending"', (arg, cid)).rowcount
+W storefront.py 8680 elif prefix == 'canceltopup':
+W storefront.py 8682 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE id=? AND cid=? AND status IN ("pending","receipt_pending")', (arg, cid))
+W storefront.py 8684 elif prefix == 'checktopup':
+W storefront.py 8686 elif prefix in ('approvetopup', 'rejecttopup'):
+W storefront.py 8687 review_topup(api, cid, arg, prefix == 'approvetopup')
+W storefront.py 8729 '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
+W storefront.py 8736 'المحفظة 👛': 'wallet', 'الضمان 🛡': 'warranty',
+W storefront.py 8830 rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='prim
+W storefront.py 9162 def wallet(api, cid):
+W storefront.py 9168 rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+W storefront.py 9169 btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+W storefront.py 9174 def wallet_amounts(api, cid):
+W storefront.py 9180 row.append(btn(f'{value} {tr(cid, "ر.س", "SAR")} / {usd:.2f} USD', f'topup:{value}', style='success'))
+W storefront.py 9184 rows.append([btn(tr(cid, 'مبلغ اختياري بالدولار', 'Custom amount in USD'), 'topupcustom', style='success')])
+W storefront.py 9185 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+W storefront.py 9189 def wallet_method(api, cid, value):
+W storefront.py 9199 [btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+W storefront.py 9200 [btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+W storefront.py 9203 rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+W storefront.py 9204 rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet:topup', style='primary')])
+W storefront.py 9208 def wallet_crypto(api, cid, value):
+W storefront.py 9211 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 9212 invoice = crypto_invoice(usd, f'SAU2030 DIGITAL wallet top-up — {value:.2f} SAR', 'wallet:' + topup_id)
+W storefront.py 9214 send(api, cid, tr(cid, 'تعذر إنشاء فاتورة Crypto Pay. حاول لاحقًا أو استخدم Bybit.', 'Could not create a Crypto Pay invoice. Try later or use Bybit.'), kb([nav(cid, f'topup:{v
+W storefront.py 9218 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'cryptopay', invoice_id, 'pending'))
+W storefront.py 9221 [btn(tr(cid, '✅ تحقق من الدفع', '✅ Check payment'), 'checktopup:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 9224 def wallet_bybit(api, cid, value):
+W storefront.py 9226 topup_id = uuid.uuid4().hex[:16]
+W storefront.py 9228 conn.execute('INSERT INTO wallet_topups VALUES (?,?,?,?,?,?)', (topup_id, cid, str(value), 'bybit', None, 'pending'))
+W storefront.py 9230 kb([[btn('Bybit Pay', 'topupsend:bybitid:' + topup_id, ui_icon('pay_bybitid'), style='success')],
+W storefront.py 9231 [btn('USDT • TRON (TRC20)', 'topupsend:trc20:' + topup_id, ui_icon('pay_trc20'), style='success')],
+W storefront.py 9232 [btn('USDT • BSC (BEP20)', 'topupsend:bep20:' + topup_id, ui_icon('pay_bep20'), style='success')],
+W storefront.py 9233 [btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+W storefront.py 9236 def wallet_bybit_details(api, cid, method, topup_id):
+W storefront.py 9243 row = conn.execute('SELECT amount_sar,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 9245 conn.execute('UPDATE wallet_topups SET method=? WHERE id=?', (method, topup_id))
+W storefront.py 9252 return send(api, cid, tr(cid, 'بيانات Bybit غير مكتملة.', 'Bybit payment details are incomplete.'), kb([nav(cid, 'wallet')]))
+W storefront.py 9254 send(api, cid, text, kb([[btn(tr(cid, '✅ تم التحويل', '✅ Payment sent'), 'topupreceipt:' + topup_id)], nav(cid, 'wallet')]))
+W storefront.py 9257 def check_wallet_crypto(api, cid, topup_id):
+W storefront.py 9259 row = conn.execute('SELECT amount_sar,external_id,status FROM wallet_topups WHERE id=? AND cid=?', (topup_id, cid)).fetchone()
+W storefront.py 9265 send(api, cid, tr(cid, 'لم يصل الدفع بعد. أكمل الفاتورة ثم أعد التحقق.', 'Payment has not arrived yet. Complete the invoice and check again.'), kb([[btn(tr(cid, '🔄 تحقق مرة أخ
+W storefront.py 9268 changed = conn.execute('UPDATE wallet_topups SET status="credited" WHERE id=? AND status="pending"', (topup_id,)).rowcount
+W storefront.py 9280 btn(tr(cid, 'المحفظة', 'Wallet'), 'paywallet:' + pid, ui_icon('pay_wallet'), style='success'),
+W storefront.py 9379 kb([[btn(tr(cid, '➕ شحن المحفظة', '➕ Top up wallet'), 'wallet:topup')], nav(cid, 'buy:' + pid)]))
+W storefront.py 9381 order_id = add_order(cid, pid, 'wallet', 'paid', usd=paid_usd, sar=cost)
+W storefront.py 9540 [btn(tr(cid, 'إلغاء', 'Cancel'), 'wallet', style='primary')]]))
+W storefront.py 9543 custom = conn.execute('SELECT 1 FROM custom_topup_state WHERE cid=?', (cid,)).fetchone()
+W storefront.py 9547 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 9559 conn.execute('DELETE FROM custom_topup_state WHERE cid=?', (cid,))
+W storefront.py 9567 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE cid=? AND status="receipt_pending"', (cid,))
+W storefront.py 9570 topup = conn.execute('SELECT id,amount_sar,method FROM wallet_topups WHERE cid=? AND status="receipt_pending" ORDER BY rowid DESC LIMIT 1', (cid,)).fetchone()
+W storefront.py 9571 if topup:
+W storefront.py 9572 topup_id, topup_sar, topup_method = topup
+W storefront.py 9574 send(api, cid, tr(cid, '📸 أرسل صورة إثبات الدفع.', '📸 Send the payment receipt image.'), kb([[btn(tr(cid, '❌ إلغاء', '❌ Cancel'), 'canceltopup:' + topup_id)]]))
+W storefront.py 9578 sent = send(api, G['ADMIN_ID'], f'👛 <b>طلب شحن محفظة</b>\n\nالمبلغ: {esc(topup_sar)} SAR\nالطريقة: {esc(topup_method)}\nالعميل: {esc(username)}\nID: <code>{cid}</code>',
+W storefront.py 9579 kb([[btn('✅ اعتماد الشحن', 'approvetopup:' + topup_id)], [btn('❌ رفض', 'rejecttopup:' + topup_id)]]))
+W storefront.py 9585 conn.execute('UPDATE wallet_topups SET status="review" WHERE id=? AND status="receipt_pending"', (topup_id,))
+W storefront.py 9621 def review_topup(api, actor, topup_id, approve):
+W storefront.py 9625 row = conn.execute('SELECT cid,amount_sar,status FROM wallet_topups WHERE id=?', (topup_id,)).fetchone()
+W storefront.py 9629 conn.execute('UPDATE wallet_topups SET status=? WHERE id=? AND status="review"', (status, topup_id))
+W storefront.py 9914 elif prefix == 'wallet':
+W storefront.py 9915 if arg == 'topup': wallet_amounts(api, cid)
+W storefront.py 9921 elif prefix == 'topupmanual':
+W storefront.py 9923 wallet_manual_topup(api, cid, method_id, value)
+W storefront.py 9924 elif prefix == 'topup':
+W storefront.py 9926 elif prefix == 'topupcustom':
+W storefront.py 9927 with db() as conn: conn.execute('INSERT OR REPLACE INTO custom_topup_state(cid) VALUES (?)', (cid,))
+W storefront.py 9928 send(api, cid, tr(cid, '✏️ أرسل الآن مبلغ الشحن الذي تريده بالدولار.\nمثال: <b>$20</b>', '✏️ Send the custom top-up amount in USD.\nExample: <b>$20</b>'), kb([nav(cid, 'wallet
+W storefront.py 9929 elif prefix == 'topupcrypto':
+W storefront.py 9931 elif prefix == 'topupbybit':
+W storefront.py 9933 elif prefix == 'topupsend':
+W storefront.py 9934 method, _, topup_id = arg.partition(':'); wallet_bybit_details(api, cid, method, topup_id)
+W storefront.py 9935 elif prefix == 'topupreceipt':
+W storefront.py 9937 changed = conn.execute('UPDATE wallet_topups SET status="receipt_pending" WHERE id=? AND cid=? AND status="pending"', (arg, cid)).rowcount
+W storefront.py 9942 elif prefix == 'canceltopup':
+W storefront.py 9944 conn.execute('UPDATE wallet_topups SET status="cancelled" WHERE id=? AND cid=? AND status IN ("pending","receipt_pending")', (arg, cid))
+W storefront.py 9946 elif prefix == 'checktopup':
+W storefront.py 9948 elif prefix in ('approvetopup', 'rejecttopup'):
+W storefront.py 9949 review_topup(api, cid, arg, prefix == 'approvetopup')
+W storefront.py 9987 '👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
+W storefront.py 9994 'المحفظة 👛': 'wallet', 'الضمان 🛡': 'warranty',
+W storefront.py 10016 btn(tr(cid, '💰 المحفظة', '💰 Wallet'), 'wallet')],
+W storefront.py 10018 btn(tr(cid, '👤 حسابي', '👤 Profile'), 'wallet')],
+W storefront.py 10034 # --- Stars-only payment mode + coming-soon welcome (additive) ---
+W storefront.py 10040 send(api,cid,'⭐ داخل تيليجرام الدفع بنجوم تيليجرام فقط.\n⭐ Inside Telegram, payment is by Telegram Stars only.\n🌐 لطرق الدفع الأخرى افتح الموقع خارج تيليجرام:',kb(_external_ro
+W storefront.py 10056 def wallet(api,cid):
+W storefront.py 10057 if _pm.stars_only():
+W storefront.py 10059 send(api,cid,'👛 <b>المحفظة | Wallet</b>\nاختر «طرق دفع أخرى» لفتح صفحة الشحن واختيار نجوم تيليجرام أو وسيلة الدفع المناسبة.\nChoose “Other payment methods” to open the top-up 
+W storefront.py 10062 if not _pm.stars_only(): return _orig_payments(api,cid,pid)
+W storefront.py 10065 amount=_tp.stars(usd)
+W storefront.py 10066 rows=[[btn('⭐ نجوم تيليجرام | Telegram Stars ('+str(amount)+')','paystars:'+pid)]]
+W storefront.py 10069 summary_text=summary(cid,pid)+chr(10)+'⭐ <b>'+str(amount)+' Telegram Stars</b>'
+W storefront.py 10070 send(api,cid,summary_text+'\n\n⭐ داخل تيليجرام الدفع بنجوم تيليجرام فقط.\nInside Telegram, payment is by Telegram Stars only.\n🌐 لطرق الدفع الأخرى افتح الموقع في متصفح خارجي:'
+W subscriptions.py 128 buttons.append([s.btn(s.tr(cid,'حساباتي','My account'),'wallet')])
+W subscriptions.py 202 def wallet(api,cid):
 55 
 56 def install(storefront):
 57 storefront._pandora_home_override = True
@@ -121,18 +578,9 @@ merchant ok
 168 for key, ar, en in HOME_BUTTONS]
 169 if kind == "shop":
 170 return [(key, storefront.ui_label(key, storefront.tr(cid, ar, en)))
-BTNDEF bot.py 44 def btn(t,c):return {'text':t,'callback_data':c}
-BTNDEF apply_layout.py 39 if l.startswith('def btn') or '    def btn' in l or 'btn =' in l[:12]: print('BTNDEF',fn,i+1,l.strip()[:170])
-BTNDEF storefront.py 213 def btn(text, action, icon=None, style=None):
-BTNDEF test_button_layout.py 8 def btn(self,label,action=None,icon=None,style=None,url=None,web_app=None):
-PAGES 569 nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
-PAGES 570 if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
 .....                                                                    [100%]
-5 passed in 0.04s
+5 passed in 0.05s
 TESTS_OK
 COMPILE_OK
- INSPECT.txt         | 420 ++++++++++++++++------------------------------------
- button_layout.py    |  11 +-
- merchant_catalog.py |   2 +-
- pandora_home.py     |   2 +-
- 4 files changed, 141 insertions(+), 294 deletions(-)
+ INSPECT.txt | 482 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 464 insertions(+), 18 deletions(-)
