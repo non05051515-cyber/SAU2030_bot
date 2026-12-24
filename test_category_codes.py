@@ -19,7 +19,7 @@ class CodePage(unittest.TestCase):
             c.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (7,'en','USD')")
         merchant_catalog.setup()
         self.assertEqual(list(merchant_catalog.catalog()), ['chatgpt','claude','youtube','capcut','canva'])
-        self.bot.action(self.api,7,'merchant:folders')
+        self.bot.action(self.api,7,'merchant:section:chatgpt')
         data=next(d for m,d in self.api.calls if m=='sendMessage' and 'Choose a product to see details.' in d.get('text',''))
         self.assertIn('ChatGPT',data['text'])
         self.assertIn('ChatGPT API 500M tokens',str(data['reply_markup']))

@@ -1,49 +1,52 @@
-merchant ok
-test updated
-to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a18a0>
-  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+action restored 22
+Connection object at 0x7f77edb6d990>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a1300>
-  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6da80>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab5967a0>
-  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6db70>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab5955d0>
-  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6dc60>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:17: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab596d40>
-  conn.execute('CREATE TABLE IF NOT EXISTS payment_quotes (cid INTEGER NOT NULL, pid TEXT NOT NULL, method TEXT NOT NULL, usd TEXT NOT NULL, sar TEXT NOT NULL, PRIMARY KEY(cid,pid,method))')
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6dd50>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/product_options.py:8: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a06d0>
-  c.execute('CREATE TABLE IF NOT EXISTS quantity_input (cid INTEGER PRIMARY KEY, pid TEXT)')
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6de40>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/runner/work/SAU2030_bot/SAU2030_bot/product_options.py:8: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9bab7a1300>
-  c.execute('CREATE TABLE IF NOT EXISTS quantity_input (cid INTEGER PRIMARY KEY, pid TEXT)')
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6df30>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6e020>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/runner/work/SAU2030_bot/SAU2030_bot/discounts.py:13: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f77edb6e110>
+  if 'sar' not in {r[1] for r in conn.execute('PRAGMA table_info(discount_products)')}:
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ............
 ======================================================================
 ERROR: test_live_brand_catalog_lists_five_brands_and_zero_stock (test_category_codes.CodePage.test_live_brand_catalog_lists_five_brands_and_zero_stock)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_category_codes.py", line 22, in test_live_brand_catalog_lists_five_brands_and_zero_stock
-    self.bot.action(self.api,7,'merchant:folders')
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_category_codes.py", line 27, in test_live_brand_catalog_lists_five_brands_and_zero_stock
+    self.bot.action(self.api,7,'merchant:section:claude')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 570, in action
     return _previous_action_stars(a,c,x)
   File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 563, in action
     return _previous_action(a,c,x)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 796, in action
-    folders(api, cid); return True
-    ~~~~~~~^^^^^^^^^^
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 516, in folders
-    ar = s.lang(cid) == "ar"
-         ^^^^^^
-AttributeError: module 'storefront' has no attribute 'lang'
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 802, in action
+    return section(api, cid, parts[2], page)
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 570, in section
+    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
+    ^^^
+UnboundLocalError: cannot access local variable 'nav' where it is not associated with a value
 
 ----------------------------------------------------------------------
-Ran 125 tests in 9.668s
+Ran 125 tests in 11.613s
 
 FAILED (errors=1)
 
@@ -52,6 +55,6 @@ UNITTEST_RC 1
 5 passed in 0.04s
 TESTS_OK
 COMPILE_OK
- INSPECT.txt            | 60 +++++++++++++++++++++++++++++++++++---------------
- test_category_codes.py |  4 ++--
- 2 files changed, 44 insertions(+), 20 deletions(-)
+ INSPECT.txt            | 62 +++++++++++++++++++++++++-------------------------
+ test_category_codes.py |  2 +-
+ 2 files changed, 32 insertions(+), 32 deletions(-)
