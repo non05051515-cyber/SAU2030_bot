@@ -1,4 +1,4 @@
-name: inspect59
+name: inspect50
 on:
   push:
     branches: [soqid-ai-digital-rebuild]
