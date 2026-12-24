@@ -13,6 +13,7 @@ HOME_BUTTONS = (
     ("home_ownerbuttons", "Edit buttons", "Edit buttons"),
     ("home_welcome", "Welcome image", "Welcome image"),
     ("home_shop", "Products", "Products"),
+    ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI", "AI Keys"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
     ("home_profile", "👤 حسابي", "👤 Profile"),
@@ -73,6 +74,7 @@ def install(storefront):
         rows = [
             [home_button("home_website", url=storefront.miniapp_url(), style="primary")],
             [home_button("home_shop", "merchant:shop", style="primary"), home_button("home_wallet", "wallet")],
+            [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="primary")],
             [home_button("home_referrals", "referrals"), home_button("home_orders", "myorders")],
             [home_button("home_support", "support", style="danger")],
             [home_button("home_settings", "settings:lang"), home_button("home_language", "settings:lang")],
