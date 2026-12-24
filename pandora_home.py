@@ -13,7 +13,7 @@ HOME_BUTTONS = (
     ("home_ownerbuttons", "\U0001f39b \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0623\u0632\u0631\u0627\u0631", "Edit buttons"),
     ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
     ("home_shop", "\U0001f6cd \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a", "Products"),
-    ("wallet_stars", "نجوم تيليجرام", "Telegram Stars"),
+    ("home_prices", "قائمة الأسعار", "Price list"),    ("home_transactions", "المعاملات", "Transactions"),    ("home_reviews", "التقييمات", "Reviews"),    ("home_warranty", "الضمان", "Warranty"),    ("wallet_stars", "نجوم تيليجرام", "Telegram Stars"),
     ("wallet_other", "طرق دفع أخرى", "Other payment methods"),
     ("home_ai_keys", "\u0645\u0641\u0627\u062a\u064a\u062d API", "AI Keys"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
@@ -40,7 +40,7 @@ def home_button(storefront, cid, key, action=None, style=None, url=None):
     if not entry:
         return storefront.btn(key, action, storefront.ui_icon(key), style=style)
     _, ar, en = entry
-    label = storefront.ui_label(key, storefront.tr(cid, ar, en))
+    label = storefront.ui_label(key, storefront.tr(cid, ar, en))     ; _clean = {"home_shop": "المتجر", "home_wallet": "شراء نقاط", "home_orders": "طلباتي", "home_profile": "حسابي", "home_ai_keys": "مفاتيح API", "home_referrals": "إحالة", "home_support": "الدعم", "home_language": "اللغة"}; label=_clean.get(key,label)     label = ; ; _clean.get(key, label)
     if key == "home_website":
         website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
         if not website.startswith(("https://", "http://")):
@@ -78,15 +78,21 @@ def install(storefront):
         except Exception:
             _bal = 0
         text = storefront.tr(cid, f"المعرف: {cid}\nالرصيد الحالي: {_bal}\n\n", f"ID: {cid}\nCurrent balance: {_bal}\n\n") + text  # account card
-        rows = [
-            [home_button(storefront, cid, "home_website", url=storefront.miniapp_url(), style="primary")],
-            [home_button(storefront, cid, "home_shop", "merchant:shop", style="primary"), home_button(storefront, cid, "home_wallet", "wallet")],
-            [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="primary")],
-            [home_button(storefront, cid, "home_referrals", "referrals"), home_button(storefront, cid, "home_orders", "myorders")],
-            [home_button(storefront, cid, "home_support", "support", style="danger")],
-            [home_button(storefront, cid, "home_settings", "settings:lang"), home_button(storefront, cid, "home_language", "settings:lang")],
-            [home_button(storefront, cid, "home_profile", "profile"), home_button(storefront, cid, "home_api", "api")],
-            [home_button(storefront, cid, "home_supplier", "support")],
+        text = """💎✨ <b>SOQID | سوقيد</b> ✨💎
+🛍️ <b>متجرك الرقمي الفخم</b>
+━━━━━━━━━━━━━━
+""" + text + """
+📢 قناة الإعلانات: @SAU2030_k
+𝕏 حسابنا: @SOQ_ID
+━━━━━━━━━━━━━━"""; rows = [
+            [home_button(storefront, cid, "home_shop", "merchant:shop", style="success")],
+            [home_button(storefront, cid, "home_prices", "merchant:shop"), home_button(storefront, cid, "home_wallet", "wallet")],
+            [home_button(storefront, cid, "home_transactions", "wallet"), home_button(storefront, cid, "home_orders", "myorders"), home_button(storefront, cid, "home_profile", "profile", style="success")],
+            [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="success")],
+            [home_button(storefront, cid, "home_referrals", "referrals")],
+            [home_button(storefront, cid, "home_reviews", "support"), home_button(storefront, cid, "home_warranty", "support"), home_button(storefront, cid, "home_support", "support", style="danger")],
+            [home_button(storefront, cid, "home_language", "settings:lang", style="primary"), home_button(storefront, cid, "home_website", url=storefront.miniapp_url(), style="primary")],
+            [],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
             rows.append([home_button(storefront, cid, "home_owner", "admin"), home_button(storefront, cid, "home_ownerbuttons", "ownerbuttons"), home_button(storefront, cid, "home_welcome", "welcome:photo")])
