@@ -1,26 +1,45 @@
-181 '                    seen.add(pid)'
-182 '                    items.append((str(pid), storefront.category_label(pid, cid) or product.get("name", pid)))'
-183 '            with storefront.db() as conn:'
-184 '                custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fetchall()'
-185 '            for pid, label in custom:'
-186 '                pid = str(pid)'
-187 '                if pid not in seen:'
-188 '                    seen.add(pid)'
-189 '                    items.append((pid, storefront.category_label(pid, cid) or label))'
-190 '            return items'
-191 ''
-192 '        for pid in storefront.VARIANTS:'
-193 '            pid = str(pid)'
-194 '            if pid not in seen:'
-195 '                seen.add(pid)'
-196 '                items.append((pid, storefront.name(pid, cid)))'
-197 '        with storefront.db() as conn:'
-198 '            custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY rowid").fetchall()'
-199 '        for pid, label in custom_products:'
-200 '            pid = str(pid)'
+181 20 seen.add(pid)
+182 20 items.append((str(pid), storefront.category_label(pid, cid) or product.get("name
+183 12 with storefront.db() as conn:
+184 16 custom = conn.execute("SELECT cid,name FROM admin_categories ORDER BY rowid").fe
+185 12 for pid, label in custom:
+186 16 pid = str(pid)
+187 16 if pid not in seen:
+188 20 seen.add(pid)
+189 20 items.append((pid, storefront.category_label(pid, cid) or label))
+190 12 return items
+191 1 
+192 8 for pid in storefront.VARIANTS:
+193 12 pid = str(pid)
+194 12 if pid not in seen:
+195 16 seen.add(pid)
+196 16 items.append((pid, storefront.name(pid, cid)))
+197 8 with storefront.db() as conn:
+198 12 custom_products = conn.execute("SELECT pid,name FROM admin_products ORDER BY row
+199 8 for pid, label in custom_products:
+200 12 pid = str(pid)
+201 12 if pid not in seen:
+202 16 seen.add(pid)
+203 16 items.append((pid, storefront.name(pid, cid) or label))
+204 8 for pid, product in storefront.G.get("PRODUCTS", {}).items():
+205 12 if pid in seen:
+206 16 continue
+207 12 try:
+208 16 children = storefront.products_in_category(pid)
+209 12 except Exception:
+210 16 children = [pid]
+211 12 if children == [pid]:
+212 16 seen.add(pid)
+213 16 items.append((str(pid), storefront.name(pid, cid) or product.get("name", pid)))
+214 8 return items
+215 1 
+Traceback (most recent call last):
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 6, in <module>
+    start=next(i for i,l in enumerate(lines) if 'for pid, variant in VARIANTS' in l)
+StopIteration
 .....                                                                    [100%]
-5 passed in 0.07s
+5 passed in 0.15s
 TESTS_OK
 Sorry: IndentationError: unindent does not match any outer indentation level (pandora_home.py, line 192)COMPILE_FAIL
- INSPECT.txt | 37 +++++++++++++++++++++----------------
- 1 file changed, 21 insertions(+), 16 deletions(-)
+ INSPECT.txt | 63 +++++++++++++++++++++++++++++++++++++++----------------------
+ 1 file changed, 40 insertions(+), 23 deletions(-)
