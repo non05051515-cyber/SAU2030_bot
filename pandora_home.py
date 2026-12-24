@@ -13,6 +13,8 @@ HOME_BUTTONS = (
     ("home_ownerbuttons", "\U0001f39b \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0623\u0632\u0631\u0627\u0631", "Edit buttons"),
     ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
     ("home_shop", "\U0001f6cd \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a", "Products"),
+    ("wallet_stars", "نجوم تيليجرام", "Telegram Stars"),
+    ("wallet_other", "طرق دفع أخرى", "Other payment methods"),
     ("home_ai_keys", "\u0645\u0641\u0627\u062a\u064a\u062d API", "AI Keys"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
@@ -71,6 +73,11 @@ def install(storefront):
             "🌐 Website: " + website + "\n\n"
             "Choose a service:"
         )
+        try:
+            _bal = storefront.wallet_balance(cid)
+        except Exception:
+            _bal = 0
+        text = storefront.tr(cid, f"المعرف: {cid}\nالرصيد الحالي: {_bal}\n\n", f"ID: {cid}\nCurrent balance: {_bal}\n\n") + text  # account card
         rows = [
             [home_button(storefront, cid, "home_website", url=storefront.miniapp_url(), style="primary")],
             [home_button(storefront, cid, "home_shop", "merchant:shop", style="primary"), home_button(storefront, cid, "home_wallet", "wallet")],
