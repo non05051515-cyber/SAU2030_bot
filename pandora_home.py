@@ -8,7 +8,7 @@ import secrets
 
 
 HOME_BUTTONS = (
-    ("home_website", "🌐 فتح الموقع", "Open Website"),
+    ("home_website", "🌐 الموقع الميني", "🌐 Mini Site"),
     ("home_settings", "\u2699\ufe0f \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a", "Settings"),
     ("home_ownerbuttons", "\U0001f39b \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0623\u0632\u0631\u0627\u0631", "Edit buttons"),
     ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
@@ -40,11 +40,11 @@ def home_button(storefront, cid, key, action=None, style=None, url=None):
     if not entry:
         return storefront.btn(key, action, storefront.ui_icon(key), style=style)
     _, ar, en = entry
-    label = storefront.ui_label(key, storefront.tr(cid, ar, en))     ; _clean = {"home_shop": "المتجر", "home_wallet": "شراء نقاط", "home_orders": "طلباتي", "home_profile": "حسابي", "home_ai_keys": "مفاتيح API", "home_referrals": "إحالة", "home_support": "الدعم", "home_language": "اللغة"}; label=_clean.get(key,label)      ; _clean.get(key, label)
+    label = storefront.ui_label(key, storefront.tr(cid, ar, en))     ; _clean = {"home_website": "🌐 الموقع الميني", "home_shop": "المتجر", "home_wallet": "شراء نقاط", "home_orders": "طلباتي", "home_profile": "حسابي", "home_ai_keys": "مفاتيح API", "home_referrals": "إحالة", "home_support": "الدعم", "home_language": "اللغة"}; label=_clean.get(key,label)      ; _clean.get(key, label)
     if key == "home_website":
-        website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+        website = "https://t.me/ChatAi2030_bot?profile".strip()
         if not website.startswith(("https://", "http://")):
-            website = "https://soqid.app"
+            website = "https://t.me/ChatAi2030_bot?profile"
         button = {"text": label, "url": website}
         icon = storefront.ui_icon(key)
         if icon:
@@ -58,9 +58,9 @@ def home_button(storefront, cid, key, action=None, style=None, url=None):
 def install(storefront):
     storefront._pandora_home_override = True
     def home(api, cid):
-        website = (os.getenv("STORE_URL") or "https://soqid.app").strip()
+        website = "https://t.me/ChatAi2030_bot?profile".strip()
         if not website.startswith(("https://", "http://")):
-            website = "https://soqid.app"
+            website = "https://t.me/ChatAi2030_bot?profile"
 
         text = storefront.tr(
             cid,
@@ -91,7 +91,7 @@ def install(storefront):
             [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="success")],
             [home_button(storefront, cid, "home_referrals", "referrals")],
             [home_button(storefront, cid, "home_reviews", "support"), home_button(storefront, cid, "home_warranty", "support"), home_button(storefront, cid, "home_support", "support", style="danger")],
-            [home_button(storefront, cid, "home_language", "settings:lang", style="primary"), home_button(storefront, cid, "home_website", url=storefront.miniapp_url(), style="primary")],
+            [home_button(storefront, cid, "home_language", "settings:lang", style="primary")], [home_button(storefront, cid, "home_website", url="https://t.me/ChatAi2030_bot?profile", style="primary")],
             [],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
