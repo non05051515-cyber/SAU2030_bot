@@ -267,8 +267,8 @@ def menu(cid=0):
         if icon:
             button['icon_custom_emoji_id'] = icon
         return button
-    rows = [[rbtn(tr(cid, '🚀 ابدأ', '🚀 Start'), 'ui_start'),
-             rbtn(tr(cid, '🛍 المنتجات', '🛍 Products'), 'ui_products'),
+    rows = [[rbtn(tr(cid, '🛍 المتجر', '🛍 Store'), 'ui_products'),
+             rbtn(tr(cid, '🧾 طلباتي', '🧾 My Orders'), 'ui_orders')],
              rbtn('⚡ SAU2030 SUPPORT', 'ui_volt')],
             [rbtn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'ui_account'),
              rbtn('🔗 API', 'ui_api'),
