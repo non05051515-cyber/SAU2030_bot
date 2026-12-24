@@ -325,7 +325,7 @@ BRAND_RULES = (
 
 def brand_icon(title):
     import animated_button_icons
-    name = title.casefold()
+    name = str(title).casefold()
     if "openai" in name and "codex" not in name:
         name = "chatgpt"
     for brand, domain, kind in BRAND_RULES:
