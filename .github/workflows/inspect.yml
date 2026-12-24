@@ -10,21 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {ref: soqid-ai-digital-rebuild}
-      - name: Dump
+      - name: Apply
         run: |
-          python3 - <<'PY' > INSPECT.txt
-          import ast,pathlib
-          def dump(file,names):
-              src=pathlib.Path(file).read_text(); tree=ast.parse(src)
-              print('FILE',file,len(src.splitlines()))
-              for n in tree.body:
-                  if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and (names is None or n.name in names):
-                      print(ast.get_source_segment(src,n)); print('---')
-                  if isinstance(n,ast.Assign) and names is None:
-                      print(ast.get_source_segment(src,n)[:2000])
-          dump('pandora_home.py',None)
-          dump('merchant_catalog.py',{'shop','section','install','display_row','search','search_results','handle','action','folders'})
-          dump('button_icons.py',None)
-          PY
+          python3 apply_layout.py > INSPECT.txt 2>&1 || true
+          grep -q button_layout.py Dockerfile || sed -i 's/button_icons.py/button_icons.py button_layout.py/' Dockerfile
+          python3 -m py_compile bot.py pandora_home.py merchant_catalog.py button_layout.py >> INSPECT.txt 2>&1 && echo COMPILE_OK >> INSPECT.txt || echo COMPILE_FAIL >> INSPECT.txt
+          git diff --stat >> INSPECT.txt
           git config user.name inspect; git config user.email inspect@local
-          git add INSPECT.txt; git commit -m 'Dump real functions' || true; git push origin HEAD:soqid-ai-digital-rebuild
+          git add -A; git commit -m 'Rearrange buttons: home, all-products, folders, red navigation' || true; git push origin HEAD:soqid-ai-digital-rebuild
