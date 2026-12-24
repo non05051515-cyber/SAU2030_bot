@@ -567,6 +567,7 @@ def section(api, cid, category, page=0):
     if page or (page + 1) * PAGE_SIZE < len(candidates):
         nav = []
     if page > 0: nav.append(bl.nav_btn(s, cid, "nav_prev", f"merchant:section:{category}:{page-1}"))
+    nav = []
     nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
     pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
     if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
