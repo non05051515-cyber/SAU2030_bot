@@ -80,7 +80,7 @@ def install(storefront):
             [home_button(storefront, cid, "home_supplier", "support")],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
-            rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary")])
+            rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary"), storefront.btn("🎛️ تعديل الأزرار", "ownerbuttons:menu", style="primary")])
         storefront.send(api, cid, text, storefront.kb(rows))
 
     def start(api, cid):
@@ -101,7 +101,7 @@ def install(storefront):
             [button("🎟 أكواد الخصم", "couponadmin:list")],
             [button("إعداد صفحة أكواد ChatGPT", "codeui:panel")],
             [button("🔗 إعداد رابط المورد", "admin:pandoralink")],
-            [button("🎛️ إدارة الأزرار", "ownerbuttons:menu"), button("🖼️ تغيير صورة الترحيب", "welcome:photo")], [button("✏️ تعديل اسم زر", "ownerbuttons:menu"), button("🎨 إضافة أيقونة للزر", "ownerbuttons:menu")], [button("📊 الإحصائيات", "admin:stats")],
+            [button("🎛️ تعديل الأزرار", "ownerbuttons:menu"), button("🖼️ تغيير صورة الترحيب", "welcome:photo")], [button("✏️ تعديل اسم زر", "ownerbuttons:menu"), button("🎨 إضافة أيقونة للزر", "ownerbuttons:menu")], [button("📊 الإحصائيات", "admin:stats")],
             [button("↩️ رجوع للمتجر", "home")],
         ]
         storefront.send(api, cid, "👑 <b>لوحة المالك</b>\nاختر الإجراء المطلوب:", storefront.kb(rows))
@@ -293,7 +293,7 @@ def _install_owner_button_editor(storefront):
                    (False if kind == "home" else not storefront.product_visible(item_id))))
         visibility_text = "✅ إظهار الزر في المتجر" if hidden else "🗑 حذف الزر كاملًا من المتجر"
         rows = [
-            [storefront.btn("✏️ تعديل الاسم + الأيقونة المتحركة", "ownerbuttons:edit:" + token)],
+            [storefront.btn("✏️ تعديل الاسم المتحركة", "ownerbuttons:edit:" + token)],
             [storefront.btn("🎞 تغيير الأيقونة فقط", "ownerbuttons:icon:" + token)],
         ]
         if kind != "home":
