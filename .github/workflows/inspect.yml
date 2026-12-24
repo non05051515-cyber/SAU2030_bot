@@ -1,0 +1,24 @@
+name: inspect
+on: {workflow_dispatch: {}}
+permissions: {contents: write}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: soqid-ai-digital-rebuild}
+      - name: Inspect
+        run: |
+          python3 - <<'PY'
+          import pathlib,re
+          files=[p for p in pathlib.Path('.').glob('*.py')]
+          for p in sorted(files): print(p, len(p.read_text(errors='ignore').splitlines()))
+          print('---KEYS---')
+          pats=['def main_menu','def .*keyboard','def .*markup','category_icons','button_icon','ui_icon','تعديل الأزرار','edit_buttons','custom_emoji','style=','InlineKeyboardButton','central','miniapp','فتح الموقع','المنتجات','عرض بالمجلدات','def .*catalog','def .*product','callback_data.*prod','callback_data.*cat','ADMIN','_AdminId','is_admin']
+          for p in sorted(files):
+              if p.name.startswith('test_'): continue
+              lines=p.read_text(errors='ignore').splitlines()
+              for i,l in enumerate(lines,1):
+                  if any(re.search(x,l) for x in pats):
+                      print(f'{p}:{i}:{l.strip()[:220]}')
+          PY
