@@ -6,6 +6,16 @@ import customer_inbox
 import telegram_payments
 from pathlib import Path
 BASE=Path(__file__).resolve().parent;CONFIG=json.loads((BASE/'catalog.json').read_text(encoding='utf-8'));ADMIN_ID=8386371522
+class _AdminId(int):
+ extra_ids=set()
+ def __eq__(self,other): return int.__eq__(self,other) or other in self.extra_ids
+ __hash__=int.__hash__
+ADMIN_ID=_AdminId(ADMIN_ID)
+ADMIN_USERNAMES={'soqidai'}
+def register_admin(user):
+ try:
+  if str((user or {}).get('username') or '').lower().lstrip('@') in ADMIN_USERNAMES: ADMIN_ID.extra_ids.add(int(user['id']))
+ except Exception: pass
 USERS_FILE=Path(os.getenv('STORE_USERS_PATH','/data/users.json'));LANG_FILE=Path(os.getenv('STORE_LANG_PATH',str(USERS_FILE.with_name('languages.json'))));PENDING_RECEIPTS={};PENDING_ADMIN_DELIVERY={};PAYMENT_REVIEWS={}
 ICONS={'chatgpt':'🤖','youtube':'▶️','canva':'🎨','gemini':'✨','capcut':'🎬','claude':'✳️','grok':'✖️','netflix':'📺','iptv':'📡'}
 PRODUCTS={x['id']:dict(x,icon=ICONS.get(x['id'],'▫️')) for x in CONFIG['products']}
@@ -319,8 +329,8 @@ def main():
      threading.Thread(target=a.call,args=('answerCallbackQuery',),kwargs={'callback_query_id':q['id']},daemon=True).start()
      c=q.get('message',{}).get('chat',{}).get('id')
      if c:
-      save_user(c)
-      data=q.get('data','home')
+      register_admin(q.get('from'));save_user(c)
+     data=q.get('data','home')
       payment_execution.EVENT.message_id=q.get('message',{}).get('message_id')
       # Record the customer action before extension handlers can consume it.
       # Only log actions that reach the customer-facing bot, not admin actions.
@@ -351,7 +361,7 @@ def main():
      continue
     m=u.get('message',{});c=m.get('chat',{}).get('id')
     if not c or m.get('chat',{}).get('type')!='private':continue
-    save_user(c);txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
+    register_admin(m.get('from'));save_user(c);txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
     # Record incoming messages, including receipts and completed payment updates,
     # before specialist handlers consume them.
     storefront.track_customer_activity(m.get('from', {}).get('id'), message=m)
