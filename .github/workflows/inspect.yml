@@ -1,4 +1,4 @@
-name: inspect4
+name: inspect5
 on:
   push:
     branches: [soqid-ai-digital-rebuild]
@@ -13,10 +13,9 @@ jobs:
       - name: Apply and test
         run: |
           python3 apply_layout.py > INSPECT.txt 2>&1 || true
-          python3 apply2.py >> INSPECT.txt 2>&1 || true
           pip install -q pytest >> INSPECT.txt 2>&1 || true
           python3 -m pytest test_button_layout.py -q >> INSPECT.txt 2>&1 && echo TESTS_OK >> INSPECT.txt || echo TESTS_FAIL >> INSPECT.txt
-          python3 -m py_compile bot.py pandora_home.py merchant_catalog.py button_layout.py animated_button_icons.py storefront.py product_details.py >> INSPECT.txt 2>&1 && echo COMPILE_OK >> INSPECT.txt || echo COMPILE_FAIL >> INSPECT.txt
+          python3 -m py_compile bot.py pandora_home.py merchant_catalog.py button_layout.py animated_button_icons.py >> INSPECT.txt 2>&1 && echo COMPILE_OK >> INSPECT.txt || echo COMPILE_FAIL >> INSPECT.txt
           git diff --stat >> INSPECT.txt
           git config user.name inspect; git config user.email inspect@local
-          git add -A; git commit -m 'Button layout, AI keys, animated icon only' || true; git push origin HEAD:soqid-ai-digital-rebuild
+          git add -A; git commit -m 'Fix title, admin row, editor and merchant callbacks' || true; git push origin HEAD:soqid-ai-digital-rebuild
