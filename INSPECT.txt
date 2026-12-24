@@ -1,0 +1,1307 @@
+animated_button_icons.py 186
+bot.py 572
+broadcast_admin.py 964
+button_icons.py 165
+catalog_language.py 75
+category_codes.py 126
+channel_catalog.py 325
+chatgpt_extension.py 308
+customer_inbox.py 94
+discounts.py 339
+email_codes.py 383
+group_notifications.py 169
+iptv_extension.py 285
+local_delivery.py 199
+loyalty.py 223
+merchant_catalog.py 1144
+notification_bot.py 1066
+order_inputs.py 211
+otp_bridge.py 40
+pandora_admin.py 158
+pandora_catalog_sync.py 185
+pandora_home.py 483
+pandora_stock_notifications.py 71
+payment_diagnostics.py 27
+payment_execution.py 520
+payment_methods.py 159
+payment_mode.py 39
+private_messages.py 94
+product_announcements.py 430
+product_details.py 301
+product_options.py 330
+product_order.py 184
+quantity.py 46
+required_group.py 42
+runner.py 277
+storefront.py 10070
+subscriptions.py 261
+sync_client.py 494
+telegram_payments.py 104
+telegram_product_admin.py 145
+telegram_stock_admin.py 116
+test_add_existing_category.py 38
+test_admin_icons.py 116
+test_admin_product_photo.py 55
+test_admin_wallet_credit.py 49
+test_ai_sections.py 44
+test_animated_button_icons.py 76
+test_bot.py 30
+test_button_names.py 87
+test_category_codes.py 109
+test_category_description.py 70
+test_category_prices.py 73
+test_channel_catalog.py 68
+test_customer_activity.py 91
+test_description_emoji.py 44
+test_discounts.py 275
+test_email_codes.py 148
+test_group_notifications.py 57
+test_info_icon_input.py 42
+test_local_delivery.py 65
+test_notification_bot.py 339
+test_order_inputs.py 96
+test_payment_execution.py 230
+test_payment_methods.py 43
+test_payment_mode.py 42
+test_price_edit.py 60
+test_product_announcements.py 282
+test_product_details.py 58
+test_product_info_html.py 45
+test_product_options.py 75
+test_runner.py 36
+test_stock_edit.py 55
+test_storefront.py 89
+test_subscriptions.py 154
+test_sync_client.py 282
+test_visibility.py 63
+test_welcome_editor.py 86
+test_youtube_admin.py 88
+welcome_editor.py 509
+whatsapp_alerts.py 63
+==MAINYML==
+name: Run SAU2030 Bot
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: تحميل المشروع
+        uses: actions/checkout@v4
+
+      - name: إعداد Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: تشغيل البوت
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: python bot.py
+
+==DOCKER==
+# Use Docker's official Python mirror to avoid Docker Hub pull-rate limits.
+FROM public.ecr.aws/docker/library/python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY test_discounts.py email_codes.py test_email_codes.py order_inputs.py test_order_inputs.py subscriptions.py test_subscriptions.py product_details.py product_order.py product_announcements.py pandora_admin.py test_payment_execution.py test_sync_client.py payment_execution.py payment_diagnostics.py pandora_catalog_sync.py pandora_stock_notifications.py telegram_payments.py customer_inbox.py required_group.py channel_catalog.py bot.py pandora_home.py catalog.json storefront.py product_options.py discounts.py payment_methods.py imported_catalog.json iptv_extension.py broadcast_admin.py chatgpt_extension.py welcome_editor.py local_delivery.py private_messages.py loyalty.py runner.py sync_client.py group_notifications.py test_group_notifications.py ./
+COPY scripts/ ./scripts/
+COPY merchant_catalog.py telegram_product_admin.py telegram_stock_admin.py test_runner.py notification_bot.py test_notification_bot.py payment_mode.py test_payment_mode.py ./
+COPY assets/ ./assets/
+COPY otp_bridge.py category_codes.py test_category_codes.py catalog_language.py button_icons.py test_admin_icons.py test_button_names.py ./
+COPY animated_button_icons.py test_animated_button_icons.py ./
+COPY otp_service/ ./otp_service/
+RUN python -m unittest -v test_discounts test_payment_execution test_sync_client test_subscriptions test_order_inputs test_email_codes test_category_codes test_notification_bot test_runner otp_service.test_server test_admin_icons test_animated_button_icons test_group_notifications
+CMD ["python", "runner.py"]
+
+==DEFS runner.py==
+14 MINI_APP_FILES = {
+21 SAFE_ACTIONS = {
+28 def _verify_init_data(raw):
+62 def _catalog_groups(bot, merchant_catalog):
+93 class _HealthHandler(BaseHTTPRequestHandler):
+255 def _start_health_server():
+==DEFS pandora_home.py==
+10 HOME_BUTTONS = (
+25 SHOP_PAGE_BUTTONS = (
+32 def home_button(storefront, cid, key, action, style=None):
+52 def install(storefront):
+118 def _install_owner_button_editor(storefront):
+==DEFS storefront.py==
+11 BROADCAST_PENDING = set()
+12 BROADCAST_BUTTON = {}  # admin cid -> optional inline button config for next broadcast
+23 BASE = Path(__file__).resolve().parent
+24 CATALOG = json.loads((BASE / 'imported_catalog.json').read_text(encoding='utf-8'))
+25 VARIANTS = {v['id']: v for v in CATALOG['variants']}
+26 RATE = Decimal(CATALOG['sar_per_usd'])
+27 MARKUP = Decimal(CATALOG['markup_usd'])
+28 DB_PATH = Path(os.getenv('STORE_STATE_PATH', '/data/storefront.sqlite3'))
+29 LEGACY_LANG_PATH = Path('/data/languages.json')
+30 USERS_PATH = Path(os.getenv('STORE_USERS_PATH', '/data/users.json'))
+31 LEGACY = {'chatgpt_email': 'pd_02', 'chatgpt_private': 'pd_04',
+34 SUPPORT = '@m7mmd2030_1'
+38 _DB_SCHEMA_READY = False
+40 _DB_SCHEMA_LOCK = threading.Lock()
+43 def db():
+151 def prefs(cid):
+168 def tr(cid, ar, en):
+172 def esc(value):
+177 def display_product_name(pid, cid=0, label=None):
+193 def product_list_button_text(pid, cid=0, label=None):
+213 def btn(text, action, icon=None, style=None):
+225 def kb(rows):
+229 def product_keyboard(cid, rows, route='p'):
+240 def send(api, cid, text, keyboard=None, entities=None):
+259 def nav(cid, parent='products'):
+263 def menu(cid=0):
+288 def register_referral(invitee, referrer):
+297 def referral_page(api, cid):
+308 def amount(pid, currency='SAR', source_price=None):
+338 def price(cid, pid, currency=None, source_price=None):
+346 def wallet_balance(cid):
+352 def wallet_credit(cid, value):
+362 def wallet_debit(cid, value):
+374 SAVED_ARABIC_DESCRIPTIONS = {
+419 def auto_translate(text, target='en'):
+445 def crypto_call(method, **data):
+463 def crypto_invoice(usd, description, payload):
+473 def crypto_paid(invoice_id):
+479 def now_saudi():
+483 def total_activity_count(conn):
+494 def log_activity(cid, action_name, pid):
+505 def add_order(cid, pid, method, status, usd=None, sar=None, quantity=None):
+516 def customer_link(cid):
+520 UI_ICON_LABELS = {
+537 def ui_icon(key):
+542 def ui_label(key, default):
+550 def admin_button_labels(api, cid):
+564 def begin_button_label(api, cid, key):
+577 def handle_button_label(api, message):
+606 def admin_names_menu(api, cid):
+615 def admin_category_name_menu(api, cid):
+632 def button_names_categories(api, cid):
+654 def reset_button_label(api, cid, key):
+667 def remove_button_icon(api, cid, key):
+678 def remove_name_icon(api, cid, pid):
+689 def apply_icon_overrides():
+700 def in_stock(pid):
+714 def admin_stock(api, cid, category_id=None):
+728 def stock_editor(api, cid, pid, value=None):
+749 def text_override(pid, field, lang, default):
+788 def product_description(pid, cid=0):
+808 def description_message_html(message, plain):
+863 def styled_product_description(pid, cid=0):
+874 def product_description_html(pid, cid=0):
+887 def info_display(pid):
+892 def product_stock(pid):
+907 def info_icon(pid,field,fallback):
+917 def info_block(pid,cid):
+924 def admin_info_menu(api,cid,category_id=None):
+940 def admin_info_editor(api,cid,pid):
+949 def admin_category_product_ids(category_id):
+966 def admin_text_menu(api, cid, field, category_id=None):
+991 def category_description_html(pid, cid, lang=None):
+1017 def category_label(pid, cid=0):
+1030 def category_heading(pid, cid, product_rows=None, lang=None):
+1038 def admin_category_description(api, cid, pid=None, lang=None, mode=None):
+1068 def handle_category_description(api, message):
+1115 def admin_text_editor(api, cid, field, pid, lang=None):
+1134 def generate_product_description(api,cid,pid):
+1144 def clean_forwarded_description(text):
+1166 def handle_auto_description(api,message):
+1193 def save_auto_description(api,cid,pid):
+1215 def handle_info_icon(api,message):
+1262 def handle_info_warranty(api,message):
+1275 def handle_admin_text(api, message):
+1417 def saved_product_photo(pid):
+1423 def admin_photo_menu(api, cid, category_id=None):
+1442 def admin_photo_editor(api, cid, pid, delete=False):
+1459 def handle_admin_photo(api, message):
+1489 def admin_promotions(api, cid, category_id=None):
+1503 def admin_promotion_editor(api, cid, pid):
+1516 def promotions_visible(pid):
+1523 def admin_prices(api, cid, category_id=None):
+1544 def price_editor(api, cid, pid, currency=None):
+1557 def handle_admin_price(api, message):
+1590 def admin_products_page(api, cid):
+1618 def admin_category_detail(api, cid, category_id):
+1640 def _contains_arabic(text):
+1644 def begin_add_direct_product(api, cid):
+1658 def begin_add_product(api, cid):
+1667 def add_to_category(api, cid, category_id=None):
+1690 def show_extended_category(api, cid, category_id):
+1710 def handle_admin_product(api, message):
+1883 def admin_product_detail(api, cid, pid):
+1918 def toggle_admin_product(api, cid, pid):
+1929 def delete_admin_product(api, cid, pid):
+1942 def admin_panel(api, cid):
+1973 def admin_product_ad_menu(api, cid, category_id=None):
+1989 def _utf16_len(value):
+1992 def product_ad_payload(pid, cid):
+2018 def product_ad_text(pid, cid):
+2024 def product_ad_preview(api,cid,pid):
+2032 def send_product_ad_all(api,cid,pid):
+2056 def supplier_api_row(pid):
+2071 def supplier_api_menu(api, cid, category_id=None):
+2093 def _supplier_json_request(url, api_key, method='GET', payload=None, extra_headers=None, timeout=20):
+2111 def supplier_delivery_text(items, cid):
+2120 def pandora_pricing_row(pid):
+2127 def pandora_quote_cost(pid, quantity=1):
+2203 def pandora_refresh_price(pid):
+2218 def pandora_set_margin(pid, margin):
+2236 def pandora_fulfill_order(api, internal_order_id):
+2241 def _resolve_capcut_supplier_pid(pid):
+2246 def fulfill_paid_order(api, order_id):
+2251 def supplier_test_connection(api, cid, pid):
+2290 def pandora_startup_probe():
+2331 def _pandora_bool(value, default=True):
+2341 def _pandora_stock_value(item):
+2356 def pandora_sync_product(pid):
+2413 def supplier_api_editor(api, cid, pid):
+2445 def _pandora_list(payload):
+2461 def _pandora_product_name(item):
+2467 def _pandora_category_name(item):
+2484 def _pandora_product_id(item):
+2490 def _pandora_variants(item):
+2513 def pandora_catalog_open(api, cid, pid, page=0):
+2549 def pandora_catalog_categories(api, cid):
+2572 def pandora_catalog_page(api, cid, category_index=0, page=0):
+2612 def pandora_catalog_product(api, cid, index):
+2643 def pandora_catalog_save(api, cid, pindex, vindex):
+2668 def admin_stats(api, cid):
+2692 def admin_orders(api, cid):
+2714 ACTIVITY_VIEW = {}
+2715 ACTIVITY_LABELS = {
+2723 def track_customer_activity(cid, value=None, message=None):
+2757 def activity_page(cid):
+2773 def activity_keyboard():
+2777 def admin_activity(api, cid):
+2788 def tick_customer_activity(api):
+2809 def home_text_icon(key, fallback):
+2815 def admin_home_text_icons(api, cid):
+2821 def admin_icons(api, cid):
+2836 TELEGRAM_BOTTOM_BUTTONS = (
+2850 def admin_telegram_bottom_buttons(api, cid):
+2861 MAIN_CUSTOMIZABLE_BUTTONS = (
+2874 def admin_main_button_customizer(api, cid):
+2886 def admin_icon_products(api, cid):
+2926 def admin_icon_categories(api, cid):
+2955 def admin_icon_buttons(api, cid):
+2965 def begin_icon_setup(api, cid, pid):
+3000 def handle_admin_icon(api, message):
+3040 def broadcast_product_alert(api, pid, kind='new'):
+3066 def broadcast_new_products(api):
+3104 def custom_category(category_id):
+3109 def custom_product(pid):
+3114 def name(pid, cid=0):
+3129 def reset_navigation_state(cid):
+3139 def compact_stock(value):
+3148 def compact_name(pid, cid=0):
+3282 def product_button_icon(pid, cid=0):
+3293 def start(api, cid):
+3301 def home(api, cid):
+3313 def products(api, cid):
+3349 def settings(api, cid, kind):
+3359 def card(api, cid, image_path, title, text, keyboard, pid=None):
+3389 def product_visible(pid):
+3400 def category_visible(pid):
+3409 def visibility_categories(api, cid):
+3419 def category_product_ids(category_id):
+3431 def visibility_products(api, cid, category_id):
+3442 def toggle_visibility(api, cid, pid):
+3455 def chatgpt_visibility_admin(api, cid):
+3469 def toggle_chatgpt_visibility(api, cid, pid):
+3478 def chatgpt_cards(api, cid, choices):
+3483 def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.png"):
+3536 def category(api, cid, pid):
+3612 def item(api, cid, pid):
+3657 def can_order(pid):
+3668 def back(pid):
+3673 def checkout_totals(cid, pid):
+3677 def summary(cid, pid):
+3689 def wallet(api, cid):
+3701 def wallet_amounts(api, cid):
+3716 def wallet_method(api, cid, value):
+3735 def wallet_transfer_begin(api, cid):
+3742 def wallet_manual_topup(api, cid, method_id, value):
+3760 def wallet_transfer_confirm(api, cid, recipient, amount_sar):
+3793 def wallet_crypto(api, cid, value):
+3809 def wallet_bybit(api, cid, value):
+3821 def wallet_bybit_details(api, cid, method, topup_id):
+3842 def check_wallet_crypto(api, cid, topup_id):
+3860 def payments(api, cid, pid):
+3874 def payment(api, cid, pid, method):
+3903 def pay_with_wallet(api, cid, pid):
+3920 def pay_with_crypto(api, cid, pid):
+3938 def check_crypto_order(api, cid, order_id):
+3943 def receipt_request(api, cid, pid, method):
+3956 def _broadcast_render_message(api, message):
+3983 def _broadcast_copy(api, user_id, admin_id, message, reply_markup=None):
+4007 def broadcast_button_action(api, cid, prefix, arg):
+4025 def handle_broadcast_button_setup(api, message):
+4056 def receipt(api, message):
+4246 def review_topup(api, actor, topup_id, approve):
+4265 def action(api, cid, value):
+4631 def install(namespace):
+4697 def custom_category(category_id):
+4702 def custom_product(pid):
+4707 def name(pid, cid=0):
+4722 def start(api, cid):
+4729 def home(api, cid):
+4748 def products(api, cid):
+4785 def settings(api, cid, kind):
+4795 def card(api, cid, image_path, title, text, keyboard, pid=None):
+4825 def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.png"):
+4878 def category(api, cid, pid):
+4948 def item(api, cid, pid):
+4989 def can_order(pid):
+5000 def back(pid):
+5005 def checkout_totals(cid, pid):
+5009 def summary(cid, pid):
+5021 def wallet(api, cid):
+5033 def wallet_amounts(api, cid):
+5048 def wallet_method(api, cid, value):
+5067 def wallet_crypto(api, cid, value):
+5083 def wallet_bybit(api, cid, value):
+5095 def wallet_bybit_details(api, cid, method, topup_id):
+5116 def check_wallet_crypto(api, cid, topup_id):
+5134 def payments(api, cid, pid):
+5146 def payment(api, cid, pid, method):
+5175 def pay_with_wallet(api, cid, pid):
+5192 def pay_with_crypto(api, cid, pid):
+5210 def check_crypto_order(api, cid, order_id):
+5215 def receipt_request(api, cid, pid, method):
+5228 def receipt(api, message):
+5408 def review_topup(api, actor, topup_id, approve):
+5427 def action(api, cid, value):
+5757 def install(namespace):
+5784 def saved_product_photo(pid):
+5790 def admin_photo_menu(api, cid, category_id=None):
+5809 def admin_photo_editor(api, cid, pid, delete=False):
+5826 def handle_admin_photo(api, message):
+5852 def admin_prices(api, cid, category_id=None):
+5873 def price_editor(api, cid, pid, currency=None):
+5886 def handle_admin_price(api, message):
+5919 def admin_products_page(api, cid):
+5947 def admin_category_detail(api, cid, category_id):
+5969 def begin_add_product(api, cid):
+5978 def add_to_category(api, cid, category_id=None):
+6001 def show_extended_category(api, cid, category_id):
+6021 def handle_admin_product(api, message):
+6164 def admin_product_detail(api, cid, pid):
+6196 def toggle_admin_product(api, cid, pid):
+6207 def delete_admin_product(api, cid, pid):
+6220 def admin_panel(api, cid):
+6251 def supplier_api_row(pid):
+6266 def supplier_api_menu(api, cid, category_id=None):
+6288 def _supplier_json_request(url, api_key, method='GET', payload=None, extra_headers=None, timeout=20):
+6306 def supplier_delivery_text(items, cid):
+6315 def pandora_pricing_row(pid):
+6322 def pandora_quote_cost(pid, quantity=1):
+6398 def pandora_refresh_price(pid):
+6413 def pandora_set_margin(pid, margin):
+6431 def pandora_fulfill_order(api, internal_order_id):
+6436 def fulfill_paid_order(api, order_id):
+6441 def supplier_test_connection(api, cid, pid):
+6480 def pandora_startup_probe():
+6521 def _pandora_bool(value, default=True):
+6531 def _pandora_stock_value(item):
+6546 def pandora_sync_product(pid):
+6603 def supplier_api_editor(api, cid, pid):
+6633 def _pandora_list(payload):
+6649 def _pandora_product_name(item):
+6655 def _pandora_category_name(item):
+6672 def _pandora_product_id(item):
+6678 def _pandora_variants(item):
+6701 def pandora_catalog_open(api, cid, pid, page=0):
+6737 def pandora_catalog_categories(api, cid):
+6760 def pandora_catalog_page(api, cid, category_index=0, page=0):
+6800 def pandora_catalog_product(api, cid, index):
+6831 def pandora_catalog_save(api, cid, pindex, vindex):
+6856 def admin_stats(api, cid):
+6880 def admin_orders(api, cid):
+6904 ACTIVITY_VIEW = {}
+6905 ACTIVITY_LABELS = {
+6926 def track_customer_activity(cid, value=None, message=None):
+7024 def activity_page(cid):
+7040 def activity_keyboard():
+7044 def admin_activity(api, cid):
+7055 def tick_customer_activity(api):
+7076 def admin_icons(api, cid):
+7088 def admin_icon_products(api, cid):
+7128 def admin_icon_categories(api, cid):
+7157 def admin_icon_buttons(api, cid):
+7167 def begin_icon_setup(api, cid, pid):
+7195 def handle_admin_icon(api, message):
+7235 def broadcast_product_alert(api, pid, kind='new'):
+7261 def broadcast_new_products(api):
+7299 def custom_category(category_id):
+7304 def custom_product(pid):
+7309 def name(pid, cid=0):
+7324 def reset_navigation_state(cid):
+7334 def compact_stock(value):
+7343 def compact_name(pid, cid=0):
+7477 def product_button_icon(pid, cid=0):
+7488 def start(api, cid):
+7496 def home(api, cid):
+7508 def products(api, cid):
+7545 def settings(api, cid, kind):
+7555 def card(api, cid, image_path, title, text, keyboard, pid=None):
+7585 def product_visible(pid):
+7596 def category_visible(pid):
+7605 def visibility_categories(api, cid):
+7615 def category_product_ids(category_id):
+7627 def visibility_products(api, cid, category_id):
+7638 def toggle_visibility(api, cid, pid):
+7651 def chatgpt_visibility_admin(api, cid):
+7665 def toggle_chatgpt_visibility(api, cid, pid):
+7674 def chatgpt_cards(api, cid, choices):
+7679 def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.png"):
+7732 def category(api, cid, pid):
+7808 def item(api, cid, pid):
+7852 def can_order(pid):
+7863 def back(pid):
+7868 def checkout_totals(cid, pid):
+7872 def summary(cid, pid):
+7884 def wallet(api, cid):
+7896 def wallet_amounts(api, cid):
+7911 def wallet_method(api, cid, value):
+7930 def wallet_transfer_begin(api, cid):
+7937 def wallet_manual_topup(api, cid, method_id, value):
+7955 def wallet_transfer_confirm(api, cid, recipient, amount_sar):
+7988 def wallet_crypto(api, cid, value):
+8004 def wallet_bybit(api, cid, value):
+8016 def wallet_bybit_details(api, cid, method, topup_id):
+8037 def check_wallet_crypto(api, cid, topup_id):
+8055 def payments(api, cid, pid):
+8069 def payment(api, cid, pid, method):
+8098 def pay_with_wallet(api, cid, pid):
+8115 def pay_with_crypto(api, cid, pid):
+8133 def check_crypto_order(api, cid, order_id):
+8138 def receipt_request(api, cid, pid, method):
+8151 def receipt(api, message):
+8341 def review_topup(api, actor, topup_id, approve):
+8360 def action(api, cid, value):
+8711 def install(namespace):
+8777 def custom_category(category_id):
+8782 def custom_product(pid):
+8787 def name(pid, cid=0):
+8817 def start(api, cid):
+8824 def home(api, cid):
+8837 def category_button_style(category_id):
+8876 def products(api, cid):
+8913 def settings(api, cid, kind):
+8923 def card(api, cid, image_path, title, text, keyboard, pid=None):
+8953 def grok_cards(api, cid, choices, show_heading=True, default_image="assets/grok.png"):
+9019 def category(api, cid, pid):
+9089 def item(api, cid, pid):
+9130 def can_order(pid):
+9141 def back(pid):
+9146 def checkout_totals(cid, pid):
+9150 def summary(cid, pid):
+9162 def wallet(api, cid):
+9174 def wallet_amounts(api, cid):
+9189 def wallet_method(api, cid, value):
+9208 def wallet_crypto(api, cid, value):
+9224 def wallet_bybit(api, cid, value):
+9236 def wallet_bybit_details(api, cid, method, topup_id):
+9257 def check_wallet_crypto(api, cid, topup_id):
+9275 def payments(api, cid, pid):
+9299 def prepare_receipt_confirmation(cid, pid, method, usd, sar):
+9309 def clear_receipt_confirmation(conn, cid):
+9314 def complete_confirmed_receipt(api, cid, pid, method, message_id):
+9341 def payment(api, cid, pid, method):
+9371 def pay_with_wallet(api, cid, pid):
+9388 def pay_with_crypto(api, cid, pid):
+9406 def check_crypto_order(api, cid, order_id):
+9411 def receipt_request(api, cid, pid, method):
+9432 def receipt(api, message):
+9621 def review_topup(api, actor, topup_id, approve):
+9640 def action(api, cid, value):
+9971 def install(namespace):
+10002 def start(api, cid):
+10038 def _external_rows(): return _pm.external_payment_buttons()
+10039 def _blocked_notice(api,cid):
+10041 def _send_coming_soon(api,cid):
+10053 def start(api,cid):
+10056 def wallet(api,cid):
+10061 def payments(api,cid,pid):
+==DEFS button_icons.py==
+10 PAGE_SIZE = 24
+13 def factory_name(node):
+23 def literal(node):
+29 def button_label(node):
+37 def button_routes(sources):
+56 def has_arabic(label):
+60 def icon_key(route):
+66 def install(store, namespace):
+==DEFS animated_button_icons.py==
+7 _LABEL_EMOJI = re.compile(
+18 def clean_label(label):
+26 CANDIDATES = {
+74 LABEL_ICONS = (
+123 ROUTE_ICONS = {
+130 ACTION_ICONS = {
+139 def select_animated(stickers):
+146 def icon_kind(button):
+158 def map_buttons(markup, transform):
+165 def decorate(markup, icons):
+180 def without_icons(markup):
+==DEFS bot.py==
+8 BASE=Path(__file__).resolve().parent;CONFIG=json.loads((BASE/'catalog.json').read_text(encoding='utf-8'));ADMIN_ID=8386371522
+9 class _AdminId(int):
+13 ADMIN_ID=_AdminId(ADMIN_ID)
+14 ADMIN_USERNAMES={'soqidai'}
+15 def register_admin(user):
+19 USERS_FILE=Path(os.getenv('STORE_USERS_PATH','/data/users.json'));LANG_FILE=Path(os.getenv('STORE_LANG_PATH',str(USERS_FILE.with_name('languages.json'))));PENDING_RECEIPTS={};PENDING_ADMIN_DELIVERY={}
+20 ICONS={'chatgpt':'🤖','youtube':'▶️','canva':'🎨','gemini':'✨','capcut':'🎬','claude':'✳️','grok':'✖️','netflix':'📺','iptv':'📡'}
+21 PRODUCTS={x['id']:dict(x,icon=ICONS.get(x['id'],'▫️')) for x in CONFIG['products']}
+23 CAPCUT={'capcut_6m':('CapCut Pro — حساب فردي لمدة 6 أشهر','CapCut Pro — Individual Account for 6 Months','46.88','حساب فردي لمدة 6 أشهر.\nضمان لمدة 3 أشهر.\nحساب مستقر للغاية.','Individual account for
+24 CLAUDE={'claude_pro':('إعادة شحن Claude Pro الرسمية لمدة شهر','Official Claude Pro Recharge — 1 Month'),'claude_api_500m':('Claude API — 500 مليون توكن — 6 أيام','Claude API — 500M Tokens — 6 Days'),'
+25 def jload(p,d):
+28 LANGS=jload(LANG_FILE,{})
+29 _USERS_CACHE=set(jload(USERS_FILE,[]))
+30 _USERS_LOCK=threading.Lock()
+31 def save_user(cid):
+38 def lang(cid):return LANGS.get(str(cid),'ar')
+39 def set_lang(cid,v):
+43 def tr(cid,a,e):return e if lang(cid)=='en' else a
+44 def btn(t,c):return {'text':t,'callback_data':c}
+45 class API:
+121 def send(a,c,t,k=None):
+125 def keyboard(c):
+127 def show_start(a,c):
+129 def show_language(a,c):send(a,c,'🌐 <b>Choose your language | اختر لغتك</b>',{'inline_keyboard':[[btn('🇸🇦 العربية','lang:ar'),btn('🇺🇸 English','lang:en')]]})
+130 def pname(c,pid):return EN.get(pid,(PRODUCTS.get(pid,{}).get('name',pid),''))[0] if lang(c)=='en' else PRODUCTS.get(pid,{}).get('name',pid)
+131 def show_products(a,c):
+141 def show_home(a,c):send(a,c,tr(c,'👋 أهلاً بك في <b>SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n💳 اشحن رصيدك ثم اشترِ المنتج وسيتم تنفيذ الطلب تلقائيًا عند توفره.\n
+142 def show_product(a,c,pid):
+152 def show_capcut(a,c,pid):
+156 def show_claude(a,c,pid):
+163 def order_name(c,pid):
+169 def back(pid):
+173 def pv(n):return os.getenv(n,'Not configured')
+174 def show_payment(a,c,pid):
+176 def show_bank(a,c,pid):send(a,c,tr(c,f"🏦 <b>التحويل البنكي — مصرف الراجحي</b>\n\nاسم الحساب: <b>{pv('PAYMENT_BANK_HOLDER')}</b>\nرقم الحساب:\n<code>{pv('PAYMENT_BANK_ACCOUNT')}</code>\n\nالآيبان:\n<co
+177 def show_bybit(a,c,pid):send(a,c,tr(c,'🪙 <b>USDT — Bybit</b>\n\nاختر طريقة إرسال USDT:','🪙 <b>USDT — Bybit</b>\n\nChoose how to send USDT:'),{'inline_keyboard':[[btn('🟡 Bybit Pay',f'bybitid:{pid}')],[
+178 def show_crypto(a,c,pid,kind):
+180 def receipt(a,c,pid,m):PENDING_RECEIPTS[c]={'product':pid,'method':m};send(a,c,tr(c,'📸 <b>إرسال إثبات الدفع</b>\n\nأرسل الآن صورة إثبات التحويل.','📸 <b>Send Payment Proof</b>\n\nSend a photo of your p
+181 def handle_receipt(a,m):
+191 def handle_admin_delivery(a,m):
+223 def action(a,c,x):
+246 MENU={'💎 الإحالات':'referrals','💎 Referrals':'referrals','🚀 ابدأ':'start','🚀 Start':'start','🛍 المنتجات':'products','🛍 Products':'products','💬 الدعم':'support','💬 Support':'support','👛 المحفظة':'walle
+247 def _run_embedded_capcut_sync():
+251 _RUNTIME_INITIALIZED = False
+252 def _initialize_runtime():
+263 def main():
+490 def warm_arabic_descriptions():
+514 def apply_requested_catalog_updates():
+534 def apply_chatgpt_stock_update():
+558 def action(a,c,x):
+566 def action(a,c,x):
+==HITS animated_button_icons.py 15==
+79:('back', ('↩', '⬅', 'رجوع', 'السابق', 'back', 'previous')),
+80:('next', ('➡', 'التالي', 'next')),
+82:('support', ('💬', 'الدعم', 'support')),
+83:('wallet', ('👛', 'المحفظة', 'محفظتي', 'حسابي', 'wallet', 'my account')),
+87:('payment', ('💳', '🏦', 'الدفع', 'شراء', 'buy ', 'payment', 'transfer', 'تحويل')),
+90:('referrals', ('💎', 'الإحالات', 'referral')),
+106:('document', ('🧾', '📋', 'طلباتي', 'الطلبات', 'orders', 'details', 'التفاصيل')),
+118:('settings', ('⚙', '🎛', 'الإعدادات', 'إعداد', 'settings', 'إدارة')),
+119:('shop', ('🛍', '🛒', 'المتجر', 'المنتجات', 'products', 'store', 'shop')),
+140:animated = {s['custom_emoji_id'] for s in stickers
+141:if s.get('custom_emoji_id') and (s.get('is_animated') or s.get('is_video'))}
+169:icon = button.get('icon_custom_emoji_id')
+174:result['icon_custom_emoji_id'] = icon
+182:if isinstance(button, dict) and 'icon_custom_emoji_id' in button:
+183:return {key: value for key, value in button.items() if key != 'icon_custom_emoji_id'}
+==HITS bot.py 20==
+9:class _AdminId(int):
+13:ADMIN_ID=_AdminId(ADMIN_ID)
+66:stickers = self.call('getCustomEmojiStickers', custom_emoji_ids=ids)
+126:en=lang(c)=='en';return {'keyboard':[[{'text':'🚀 Start' if en else '🚀 ابدأ'},{'text':'🛍 Products' if en else '🛍 المنتجات'},{'text':'💬 Support' if en else '💬 الدعم'}],[{'text':'👛 Wallet' if en else '👛 المحفظة'},{'text':'🔗 API'}],[{'text':'🛡 
+136:b=btn(pname(c,pid),f'product:{pid}');eid=p.get('custom_emoji_id')
+137:if CONFIG.get('custom_icons_enabled') and eid:b['icon_custom_emoji_id']=str(eid)
+140:rows.append([btn(tr(c,'🏠 الرئيسية','🏠 Home'),'home')]);send(a,c,tr(c,'🛍 <b>المنتجات</b>\n\nاختر الخدمة:','🛍 <b>Products</b>\n\nChoose a service:'),{'inline_keyboard':rows})
+141:def show_home(a,c):send(a,c,tr(c,'👋 أهلاً بك في <b>SAU2030 DIGITAL</b>\n\n🛍 متجر منتجات وخدمات الذكاء الاصطناعي والمنتجات الرقمية.\n💳 اشحن رصيدك ثم اشترِ المنتج وسيتم تنفيذ الطلب تلقائيًا عند توفره.\n📦 تابع طلباتك وتسليمك من زر «طلباتي».\n\
+146:rows=[[btn(f"{x[1] if lang(c)=='en' else x[0]} — {x[2]} SAR",f'capcut:{k}')] for k,x in CAPCUT.items()];rows.append([btn(tr(c,'↩️ العودة إلى المنتجات','↩️ Back to Products'),'products')]);return send(a,c,tr(c,'🎬 <b>CapCut Pro | كاب كات برو<
+148:rows=[[btn(x[1] if lang(c)=='en' else x[0],f'claude:{k}')] for k,x in CLAUDE.items()];rows.append([btn(tr(c,'↩️ العودة إلى المنتجات','↩️ Back to Products'),'products')]);return send(a,c,tr(c,'✳️ <b>Claude | كلود</b>\n\nاختر المنتج المطلوب 👇
+149:if pid=='chatgpt':return send(a,c,tr(c,'🤖 <b>ChatGPT Plus | شات جي بي تي بلس</b>\n\nاختر نوع الاشتراك المناسب لك.','🤖 <b>ChatGPT Plus</b>\n\nChoose your subscription type.'),{'inline_keyboard':[[btn(tr(c,'🔐 بلس شهر • حساب خاص','🔐 Plus 1 Mon
+151:send(a,c,f"{p['icon']} <b>{name}</b>\n💵 {tr(c,'السعر','Price')}: <b>{price}</b>\n\n💦 <b>{tr(c,'الوصف','Description')}:</b>\n{desc}",{'inline_keyboard':[[btn(tr(c,'🛒 شراء الآن','🛒 Buy Now'),f'buy:{pid}')],[btn(tr(c,'💬 الدعم الفني','💬 Support
+155:en=lang(c)=='en';send(a,c,f"🎬 <b>{x[1] if en else x[0]}</b>\n\n💵 {tr(c,'السعر','Price')}: <b>{x[2]} SAR</b>\n\n💦 <b>{tr(c,'الوصف','Description')}:</b>\n{x[4] if en else x[3]}",{'inline_keyboard':[[btn(tr(c,'🛒 شراء الآن','🛒 Buy Now'),f'buy:{
+162:send(a,c,f'✳️ <b>{title}</b>\n\n{body}',{'inline_keyboard':[[btn(tr(c,'🛒 طلب المنتج','🛒 Order Product'),f'buy:{pid}')],[btn(tr(c,'↩️ رجوع إلى Claude','↩️ Back to Claude'),'product:claude')]]})
+175:bank={'text':tr(c,'تحويل بنكي — الراجحي','Bank Transfer — Al Rajhi'),'callback_data':f'paybank:{pid}','icon_custom_emoji_id':'5452024291472196683'};by={'text':'USDT — Bybit','callback_data':f'paybybit:{pid}','icon_custom_emoji_id':'54723877
+236:elif x in ('chatgpt_private','chatgpt_email'):send(a,c,f"🤖 <b>{order_name(c,x)}</b>\n\n{tr(c,'اشتراك Plus لمدة شهر. التفعيل بعد إتمام الطلب.','Plus subscription for one month. Activation after completing the order.')}",{'inline_keyboard':[[
+242:elif x=='support':send(a,c,'Support:@m7mmd2030_1',keyboard(c))
+243:elif x=='wallet':send(a,c,tr(c,'👛 المحفظة غير مفعّلة حاليًا.','👛 Wallet is currently unavailable.'),keyboard(c))
+246:MENU={'💎 الإحالات':'referrals','💎 Referrals':'referrals','🚀 ابدأ':'start','🚀 Start':'start','🛍 المنتجات':'products','🛍 Products':'products','💬 الدعم':'support','💬 Support':'support','👛 المحفظة':'wallet','👛 Wallet':'wallet','🔗 API':'api','🛡 
+278:{'command':'wallet','description':'المحفظة | Wallet'}
+==HITS broadcast_admin.py 15==
+152:[sg['btn']('👋 تعديل رسالة الترحيب وصورتها', 'admin:welcome', sg['ui_icon']('ui_welcome'))],
+154:[sg['btn']('➕ إضافة رصيد لمحفظة عميل', 'admin:wallet_credit', style='success')],
+156:[sg['btn']('👁 عرض/إخفاء المنتجات', 'admin:visibility', style='primary')],
+162:[sg['btn']('إضافة بيانات تسليم المنتجات', 'localstockmenu', style='success')],
+173:[sg['btn']('↕️ ترتيب ظهور المنتجات', 'admin:product_order', style='primary')],
+174:[sg['btn']('📢 إعداد قناة إعلانات المنتجات', 'merchant:channel', style='success')],
+178:[sg['btn'](sg['ui_label']('ui_category_description', 'تعديل وصف القسم'), 'admin:categorydesc', sg['ui_icon']('ui_category_description'))],
+197:'button_text': '🛒 شراء الآن',
+231:button = sg['btn'](tpl.get('button_text') or '🛒 شراء الآن', 'item:' + pid,
+232:sg['ui_icon']('ui_broadcast_buy'), style='success')
+341:'➕ <b>إضافة رصيد لمحفظة عميل</b>\n\nأرسل رقم حساب العميل (Chat ID).',
+464:f'✅ تمت إضافة <b>{amount:.2f} ريال</b> إلى محفظة العميل <code>{customer}</code>.\n'
+497:f'✅ تمت إضافة <b>{amount:.2f} ريال</b> إلى محفظة العميل <code>{customer}</code>.\nرصيده الجديد: <b>{updated:.2f} ريال</b>{note}',
+558:return sg['send'](api, cid, '🖼️ أرسل الآن صورة الإعلان. ستظهر مع نفس النص وزر الشراء.',
+773:[sg['btn']('↩️ رجوع', 'admin:broadcast')]
+==HITS button_icons.py 6==
+87:icons = dict(conn.execute('SELECT pid,custom_emoji_id FROM category_icons'))
+111:navigation.append(store.btn('⬅️ السابق', f'iconroutes:{page - 1}'))
+113:navigation.append(store.btn('التالي ➡️', f'iconroutes:{page + 1}'))
+149:f'SELECT pid,custom_emoji_id FROM category_icons WHERE pid IN ({placeholders})',
+154:if icon and 'icon_custom_emoji_id' not in button:
+155:return dict(button, icon_custom_emoji_id=icon)
+==HITS catalog_language.py 2==
+9:'جميع المنتجات بضمان': 'All products include a warranty',
+10:'جميع المنتجات لمدة شهر': 'All products last one month',
+==HITS category_codes.py 6==
+38:result.insert(index, [s.btn(label, 'codepage:' + route[2:], s.ui_icon('ui_category_codes'))])
+60:button = s.btn(s.tr(cid, 'فتح بوت الأكواد', 'Open code bot'), 'unused', s.ui_icon('ui_category_codes'), style='primary')
+64:rows.append([s.btn(s.tr(cid, 'رجوع', 'Back'), 'product:' + pid)])
+72:s.send(api, cid, 'إعداد صفحة أكواد ChatGPT\nعدّل النص مع التنسيق والأيقونات المتحركة، أو اسم الزر أسفل المنتجات.', s.kb([
+77:[s.btn('رجوع', 'admin')]]))
+80:s.UI_ICON_LABELS['ui_category_codes'] = 'أيقونة زر أكواد ChatGPT تحت المنتجات'
+==HITS channel_catalog.py 10==
+72:s.send(api, cid, 'هذا المنتج غير متاح حاليًا. يمكنك تصفح المنتجات الأخرى.')
+108:'text': '🛒 شراء الآن',
+221:nav.append(s.btn('⬅️ السابق', f'channel:group_products:{page-1}'))
+223:nav.append(s.btn('التالي ➡️', f'channel:group_products:{page+1}'))
+236:[s.btn('↩️ رجوع', 'channel:group_products')]
+282:return s.send(api, cid, '🕒 تم حفظ المنتجات دون نشرها في القناة. يمكنك نشرها لاحقًا من لوحة الإدارة ← النشر في القناة.',
+293:(' تحقق من توفر المنتجات وصلاحيات النشر ثم أعد المحاولة للبقية.' if published < len(pending) else ''),
+301:if page: nav.append(s.btn('⬅️ السابق', f'channel:products:{page-1}'))
+302:if (page+1)*8 < len(ids): nav.append(s.btn('التالي ➡️', f'channel:products:{page+1}'))
+310:return s.send(api, cid, 'نشر هذا الإعلان في @VEXA2030؟', s.kb([[s.btn('✅ نشر في القناة', 'channel:send:' + pid)], [s.btn('↩️ رجوع', 'channel:list')]]))
+==HITS chatgpt_extension.py 17==
+154:if text in ("الرجوع للصفحة الرئيسية", "Back to home"):
+171:s.kb([[s.btn(s.tr(cid, "إنهاء المحادثة", "End conversation"), "chatgpt:end", s.ui_icon("ui_chatgpt_end"))],
+172:[s.btn(s.tr(cid, "الرجوع للصفحة الرئيسية", "Back to home"), "chatgpt:home", s.ui_icon("ui_chatgpt_home"))]]))
+203:s.btn(s.tr(cid, "الرجوع للصفحة الرئيسية", "Back to home"), "chatgpt:home", s.ui_icon("ui_chatgpt_home"))]]))
+236:rows = [[s.btn(s.tr(cid,'المنتجات','Products'),'products',s.ui_icon('ui_products'),style='primary'), s.btn(s.tr(cid,'شحن الرصيد','Top up'),'wallet:topup',s.ui_icon('ui_topup'),style='success')],
+237:[s.btn(s.tr(cid,'طلباتي','My orders'),'myorders',s.ui_icon('ui_account')), s.btn(s.tr(cid,'الإعدادات','Settings'),'settings:main',s.ui_icon('ui_settings'))],
+238:[s.btn(s.tr(cid,'تواصل مع الدعم','Contact support'),'support',s.ui_icon('ui_support'),style='danger'), s.btn(s.tr(cid,'إبلاغ عن مشكلة','Report issue'),'support',s.ui_icon('ui_report'))],
+239:[s.btn(s.tr(cid, 'تحت الصيانة (التحدث مع Ai)', 'Under maintenance (Chat with AI)'), 'chatgpt:maintenance', s.ui_icon('ui_chatgpt'), style='success')]]
+241:rows.append([s.btn('لوحة الطلبات', 'admin', s.ui_icon('ui_admin'), style='danger')])
+246:[s.btn(s.tr(cid, 'اللغة', 'Language'), 'settings:lang', s.ui_icon('ui_language'))],
+247:[s.btn(s.tr(cid, 'كود الخصم', 'Discount code'), 'coupon:*', s.ui_icon('ui_coupon')),
+248:s.btn(s.tr(cid, 'الإحالات', 'Referrals'), 'referrals', s.ui_icon('ui_referrals'))],
+249:[s.btn(s.tr(cid, 'رجوع', 'Back'), 'home')]
+251:s.send(api, cid, s.tr(cid, '<b>الإعدادات</b>\\nاختر الخيار المطلوب:', '<b>Settings</b>\\nChoose an option:').replace('\\n', '\n'), s.kb(rows))
+265:lines = [s.tr(cid, '<b>طلباتي الأخيرة</b>', '<b>My recent orders</b>')]
+274:s.send(api, cid, message, s.kb([[s.btn(s.tr(cid, 'رجوع', 'Back'), 'home')]]))
+307:"الرجوع للصفحة الرئيسية": "chatgpt:home", "Back to home": "chatgpt:home"})
+==HITS customer_inbox.py 2==
+43:send(a,'📥 <b>آخر العملاء الذين أرسلوا رسائل</b>' if items else 'لا توجد رسائل جديدة مسجلة بعد.',rows+[[button('↩️ رجوع','inbox:menu')]])
+91:STATE.pop(ADMIN,None);send(a,'✅ تم إرسال الرسالة إلى <code>'+str(target)+'</code>.',[[button('رسالة أخرى للعميل','inbox:reply:'+str(target))],[button('📥 الوارد','inbox:list')],[button('↩️ رجوع','inbox:menu')]])
+==HITS discounts.py 11==
+49:rows = [] if variable else [[s.btn('كل المنتجات', 'couponadmin:all'), s.btn('منتجات محددة', 'couponadmin:select')], [s.btn('خصم مختلف لكل منتج', 'couponadmin:variable')]]
+60:if page: nav.append(s.btn('السابق', 'couponadmin:page:' + str(page-1)))
+61:if (page+1)*15 < len(ids): nav.append(s.btn('التالي', 'couponadmin:page:' + str(page+1)))
+65:prompt = 'اختر منتجًا واكتب مبلغ خصمه بالريال، ثم كرر لبقية المنتجات. اضغط المنتج المحدد لتعديل خصمه أو إزالته، ثم احفظ الكود.' if variable else 'اختر نطاق كود الخصم: جميع المنتجات، أو حدد منتجًا واحدًا أو أكثر ثم اضغط حفظ.'
+73:s.send(api, cid, 'حدد منتجًا واحدًا على الأقل من المنتجات الموجودة قبل الحفظ.')
+85:rows = [[s.btn('رجوع للمنتجات', 'couponadmin:backproducts')],
+100:label = 'كل المنتجات' if scope == 'all' else str(len(selected)) + ' منتجات محددة'
+142:[s.btn('↩️ رجوع للأكواد', 'couponadmin:list')]])
+143:s.send(api, cid, f'🎟 <b>الكود {s.esc(code)}</b>\nالنطاق: {"منتجات محددة" if row[2] == "selected" else "كل المنتجات"}\nعدد المنتجات المحددة: {count}\nيمكنك إضافة منتجات جديدة أو تعديل خصم منتج موجود، وستبقى خصومات المنتجات الحالية محفوظة.', 
+224:rows = [[s.btn('رجوع للمنتجات', 'couponadmin:backproducts')]]
+335:s.send(api, cid, s.tr(cid, '✅ تم حفظ كود الخصم وسيطبق على المنتجات المشمولة به عند الشراء.', '✅ Discount code saved. It applies to eligible products at checkout.'))
+==HITS email_codes.py 6==
+70:s.ui_icon('ui_email_code'),style='success')
+78:'When the login code screen appears, request help only when ready. Enter any code promptly as it may expire quickly. Support will review your request to protect the account.')
+283:[s.btn('حالة ربط Gmail','emailcodestatus')],[s.btn('رجوع','infopick:'+pid)]]
+284:s.send(api,cid,'<b>'+s.esc(s.name(pid,cid))+'</b>\n\nالحالة: '+('مفعّل' if enabled(s,pid) else 'معطّل')+'\nتفعيل هذا المنتج فقط؛ باقي المنتجات لا تتغير. جميع المنتجات المحددة تستخدم بريد Gmail المشترك. طلبات المساعدة تُرسل للإدارة للمراجعة 
+319:return s.send(api,cid,s.tr(cid,'افتح بوت الأكواد من الزر التالي، ثم اضغط طلب الكود.','Open the code bot below, then request your code.'),s.kb([[current]]))
+363:delivered=s.send(api,customer[0],s.tr(customer[0],'تم تجهيز طلب الكود. افتح بوت الأكواد من الزر التالي.','Your code request is ready. Open the code bot below.'),s.kb([[current]]))
+==HITS iptv_extension.py 12==
+34:row = conn.execute('SELECT custom_emoji_id FROM category_icons WHERE pid=?', (key,)).fetchone()
+94:[s.btn(s.tr(cid, '↩️ رجوع', '↩️ Back'), 'product:iptv')]
+111:rows.append([s.btn('↩️ رجوع للأقسام', 'admin:icons')])
+124:[s.btn('📦 أسماء المنتجات', 'iconmenu:products', style='primary')],
+155:emoji = next((e.get('custom_emoji_id') for e in entities if e.get('type') == 'custom_emoji' and e.get('custom_emoji_id')), None)
+161:conn.execute('INSERT OR REPLACE INTO category_icons VALUES (?,?)', (key, str(emoji)))
+194:s.kb([[s.btn(s.tr(cid, '↩️ رجوع لطرق التفعيل', '↩️ Back to Activation Methods'), 'iptvactivation')]]))
+204:'5️⃣ عبّئ البيانات كالتالي:\n'
+221:s.kb([[s.btn(s.tr(cid, '↩️ رجوع لطرق التفعيل', '↩️ Back to Activation Methods'), 'iptvactivation')]]))
+237:[s.btn(s.tr(cid, '↩️ رجوع لطرق التفعيل', '↩️ Back to Activation Methods'), 'iptvactivation')]
+262:[s.btn(s.tr(cid, '↩️ رجوع لطرق التفعيل', '↩️ Back to Activation Methods'), 'iptvactivation')]
+267:s.kb([[s.btn(s.tr(cid, '↩️ رجوع لطرق التفعيل', '↩️ Back to Activation Methods'), 'iptvactivation')]]))
+==HITS local_delivery.py 2==
+178:s.send(api,cid,'<b>إضافة بيانات تسليم المنتجات</b>\nاختر القسم ثم المنتج. تُرسل البيانات بعد تأكيد الدفع فقط.',s.kb(rows+[[s.btn('لوحة الإدارة','admin')]]))
+181:s.send(api,cid,'اختر المنتج لإضافة إيميل وكلمة مرور ورقم الملف:',s.kb(rows+[[s.btn('رجوع','localstockmenu')]]))
+==HITS loyalty.py 3==
+76:store.kb([[store.btn('↩️ رجوع', 'admin:points')]]))
+84:buttons.append([store.btn('↩️ رجوع', 'admin:points')])
+94:return store.send(api, cid, '⚠️ الطلب غير موجود.', store.kb([[store.btn('↩️ رجوع', 'admin:points')]]))
+==HITS merchant_catalog.py 55==
+107:description_ar = "منتج تجريبي. أضف المخزون الفعلي والوصف النهائي من لوحة المالك قبل تفعيل البيع."
+198:[s.btn(s.tr(cid, "🧾 طلباتي", "🧾 My orders"), "myorders"),
+199:s.btn(s.tr(cid, "💬 الدعم", "💬 Support"), "support")],
+333:return (s.ui_icon(key) or s.G.get("PRODUCTS", {}).get(key, {}).get("custom_emoji_id")
+359:return s.send(api, cid, text, s.kb([[s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), back)]]))
+365:s.UI_ICON_LABELS.setdefault("ui_shop_search", "🔍 ابحث عن المنتجات / Search products")
+366:s.UI_ICON_LABELS.setdefault("ui_shop_available", "✅ المتوفر / Available")
+367:s.UI_ICON_LABELS.setdefault("shop_all_products", "🛍️ جميع المنتجات / All products")
+369:[s.btn(s.ui_label("ui_shop_search", s.tr(cid, "🔍 ابحث عن المنتجات", "🔍 Search products")),
+370:"merchant:search", s.ui_icon("ui_shop_search"))],
+371:[s.btn(s.ui_label("ui_shop_available", s.tr(cid, "✅ المتوفر", "✅ Available")),
+372:"merchant:available", s.ui_icon("ui_shop_available"))],
+385:s.ui_icon(category), style="primary"))
+398:s.ui_icon(category) or s.ui_icon(str(category).lower()) or brand_icon(category) or s.product_button_icon(category, cid),
+408:nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"shopmore:{page - 1}"))
+410:nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"shopmore:{page + 1}"))
+417:s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products"))
+419:s.ui_icon("shop_all_products"))])
+420:rows.append([s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), "home", style="primary")])
+439:[s.btn("↩️ لوحة المالك", "admin")],
+441:return s.send(api, cid, "🛍 <b>إعداد رسالة جميع المنتجات والأقسام</b>\nعدّل النص الظاهر أعلى الأقسام، وأدرج الإيموجي المتحركة المخصصة داخل الرسالة نفسها لتظهر بجانبها، أو تحكم بظهور أزرار الأقسام.", s.kb(rows))
+451:rows.append([s.btn("↩️ رجوع لإعدادات الرسالة", "merchant:shopsettings")])
+458:if entity.get("type") == "custom_emoji" and entity.get("custom_emoji_id")]
+478:emoji_id = str(entity["custom_emoji_id"])
+571:[s.btn("رجوع", "merchant:describe")]]))
+599:item_icon = s.product_button_icon(pid, cid) or brand_icon(title) or (s.ui_icon(pid) if category == "all_products" else s.ui_icon(category))
+605:nav.append(s.btn(s.tr(cid, "السابق", "Previous"), f"merchant:section:{category}:{page - 1}"))
+607:nav.append(s.btn(s.tr(cid, "التالي", "Next"), f"merchant:section:{category}:{page + 1}"))
+609:rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop"),
+612:title = s.tr(cid, "✅ المنتجات المتوفرة", "✅ Available products") if category == "available" else (s.tr(cid, "🛍️ جميع المنتجات", "🛍️ All products") if category == "all_products" else category_name(cid, category))
+622:s.ui_icon(category), style="primary")])
+624:"✨ <b>المنتجات المميزة</b> — اختر القسم لعرض المنتجات والوصف والصورة.",
+626:all_label = s.ui_label("shop_all_products", s.tr(cid, "🛍️ المنتجات", "🛍️ Products"))
+627:rows.append([s.btn(all_label, "merchant:section:all_products", s.ui_icon("shop_all_products"))])
+655:"• المنتجات التي مخزونها صفر لا يمكن شراؤها.\n"
+656:"• بعد إضافة مخزون الحسابات أو المفاتيح من لوحة المالك، يرسل البوت بيانات المنتج تلقائيًا بعد الدفع.\n"
+657:"• لشحن الرصيد اختر زر الشحن، ولأي استفسار تواصل مع الدعم.",
+665:s.btn(s.tr(cid, "💬 الدعم", "💬 Support"), "support")],
+679:text = ("📣 <b>قناة إعلانات المنتجات</b>\n\n" +
+681:text += "\nإذا فعّلت قناة، يعلن البوت فيها عن المنتجات الجديدة والتعبئة. لازم يكون البوت مشرفًا بصلاحية النشر."
+809:return s.send(api, cid, "اختر منتجًا لتجهيز وصف مقترح. راجعه قبل الحفظ.", s.kb(rows + [[s.btn("رجوع", "admin")]]))
+853:return s.send(api, cid, "تم حفظ المنتجات.")
+855:return s.send(api, cid, "إعلانات المنتجات تُرسل تلقائيًا للقناة المضافة عند توفر المخزون.")
+892:rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+896:rows.append([s.btn(s.tr(cid, "↩️ المنتجات", "↩️ Products"), "merchant:shop")])
+966:"لوحة إدارة أوتوديسك 3000 دعوة (3 سنوات)\nالتنسيق: البريد الإلكتروني (gmail)|gmailPassword|autodeskPassword\nقم بتسجيل الدخول إلى Gmail ثم قم بتسجيل الدخول إلى Autodesk\nالخطوة 1: قم بتسجيل الدخول إلى حساب أوتوديسك الخاص بك\nقم بتسجيل الدخو
+990:"📌 حساب GPT Plus (PIX) — الشروط\n\n⏱ دعم تسجيل الدخول: 10 دقائق فقط\n\n📹 يجب أن يبدأ تسجيل الشاشة قبل أول تسجيل دخول وأن يعرض عملية تسجيل الدخول الكاملة + أي خطأ في OTP/2FA/كلمة المرور.\n\n❌ لا يوجد تسجيل = لا يوجد دعم/استبدال\n❌ قد لا يتم 
+1006:"💎 الوصف:\n🔥Vibi.Pro\nvibi.pro هي أداة لتوليد الصوت عبر الإنترنت تعمل بالذكاء الاصطناعي وهي شريك رسمي لـ ElevenLabs وMiniMax.\n\n💎 التزام VIBI تجاهك\n✅ نماذج الذكاء الاصطناعي الرسمية - الوصول المباشر إلى النماذج الصوتية من ElevenLabs وMiniM
+1038:"التنسيق: البريد الإلكتروني | كلمة المرور\n\n🤖 ميزات الذكاء الاصطناعي: دردشة Grok، الصوت، Imagine (توليد الصور)، Build، دعم Grok API، والمزيد...\n🔒 خصوصية 100%: حساب خاص؛ تظل جميع مطالباتك وبياناتك آمنة.\n⚡ التسليم: تفعيل سريع؛ يتضمن ضمان ا
+1050:"احصل على اشتراك Hotspot Shield Premium لمدة سارية 7 أيام.\n\nالمزايا والفوائد الرئيسية:\n\n✅ مدة الاشتراك: 7 أيام.\n\n✅ حساب واحد – مستخدم واحد: يتم توفير كل حساب لعميل واحد فقط، مما يضمن وصولاً فردياً دون مشاركة.\n\n✅ استخدام خاص: يُخصص ح
+1070:"⚡ 4000 رصيد شهرياً\n⚡ المدة: 12 شهراً\n⚡ كود القسيمة الرسمي\n🛡 ضمان كامل\n⚡ على حسابك\n\n⚠️ يرجى ملاحظة أنه يجب استبدال الكود خلال 7 أيام من تاريخ الشراء. قد تنتهي صلاحية الأكواد غير المستخدمة خلال هذه الفترة وقد لا تكون مؤهلة بعد ذلك للدع
+1074:"Microsoft Office 365 Plus – اشتراك لمدة شهر + 11 شهر (هدية).\n\nما هو مدرج:\n• مايكروسوفت وورد\n• مايكروسوفت اكسل\n• مايكروسوفت باور بوينت\n• مايكروسوفت ون نوت\n• نماذج مايكروسوفت\n\nتفاصيل المنتج:\n• مدة الاشتراك: شهر + 11 شهر (هدية)\n• ا
+1082:"احصل على NordVPN Premium مع صلاحية اشتراك لمدة 30 يوماً (شهر واحد).\n\nالمزايا والفوائد الرئيسية:\n\n✅ مدة الاشتراك: 30 يوماً (شهر واحد).\n\n✅ حساب واحد – مستخدم واحد: يُقدَّم كل حساب لعميل واحد فقط. لا يُسمح بالمشاركة مع مستخدمين آخرين.\n
+1102:"⏳ المدة: 180 يومًا\n\nحسابات خاصة كاملة \n\n بعد تلقي تفاصيل حسابك، يمكنك البدء في مشاهدة Amazon Prime Video فورًا على جهازك المفضل.\n\nالقواعد الهامة والضمان:\nلا تقم بتغيير كلمة مرور الحساب قبل مرور 24 ساعة.\n\nلا تحاول استئجار أو شراء أ
+1126:"Canva Edu ضمان كامل\n\nالنوع: يعتمد على الدعوة (مطلوب البريد الإلكتروني)\n\n 📧 للشراء، سيُطلب منك تقديم عنوان بريدك الإلكتروني. سيقوم المسؤول بدعوتك يدويًا."
+==HITS notification_bot.py 14==
+197:"stock-buy": "شراء الآن في إعلان المخزون",
+263:entity["custom_emoji_id"] for entity in message.get("entities", [])
+264:if entity.get("type") == "custom_emoji" and entity.get("custom_emoji_id")
+273:"text": label, "icon_custom_emoji_id": icon_id,
+277:accepted = any(button.get("icon_custom_emoji_id") == icon_id for row in buttons for button in row)
+379:edit = {**mini_admin_button(cid, False), "text": "✏️ تعديل المنتجات وإعدادات المتجر"}
+441:"stock-buy": ("🛒", "شراء الآن", "Buy now"),
+449:button("🖼️ صورة الترحيب", callback_data="manage:photo")],
+488:instruction = "رد بصورة الترحيب كصورة. أرسل /reset لإزالة الصورة."
+515:"الدعم": "Support",
+611:return button(label, icon_custom_emoji_id=icons[key], **options)
+663:if error.code != 400 or not any("icon_custom_emoji_id" in item for row in markup["inline_keyboard"] for item in row):
+785:f"✅ الكمية المتوفرة حاليًا: {data['stock']}\n💵 السعر: {amount}"
+803:row[0] = {**fallback, "text": current_label("stock-buy", language), "icon_custom_emoji_id": icon}
+==HITS otp_bridge.py 1==
+35:result=store.btn(store.tr(cid,'الحصول على كود الدخول','Get login code'),'unused',store.ui_icon('ui_email_code'),style='success')
+==HITS pandora_home.py 36==
+12:("home_shop", "🛍️ المنتجات / Shop", "🛍️ Shop / Products"),
+13:("home_wallet", "💰 المحفظة", "💰 Wallet"),
+14:("home_orders", "📦 طلباتي", "📦 Orders"),
+16:("home_referrals", "🌟 الإحالات", "🌟 Refer & Earn"),
+18:("home_support", "💬 الدعم", "💬 Support"),
+21:("home_owner", "👑 لوحة المالك", "👑 Owner panel"),
+26:("shop_all_products", "🛍️ المنتجات", "🛍️ Products"),
+35:return storefront.btn(key, action, storefront.ui_icon(key), style=style)
+43:icon = storefront.ui_icon(key)
+45:button["icon_custom_emoji_id"] = icon
+49:return storefront.btn(label, action, storefront.ui_icon(key), style=style)
+66:"💬 Support: " + storefront.SUPPORT + "\n"
+83:rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary"), storefront.btn("🎛️ تعديل الأزرار", "ownerbuttons:menu", style="primary")])
+98:[button("📝 إعداد رسالة جميع المنتجات والأقسام", "merchant:shopsettings")],
+104:[button("🎛️ تعديل الأزرار", "ownerbuttons:menu"), button("🖼️ تغيير صورة الترحيب", "welcome:photo")], [button("✏️ تعديل اسم زر", "ownerbuttons:menu"), button("🎨 إضافة أيقونة للزر", "ownerbuttons:menu")], [button("📊 الإحصائيات", "admin:stats"
+105:[button("↩️ رجوع للمتجر", "home")],
+107:storefront.send(api, cid, "👑 <b>لوحة المالك</b>\nاختر الإجراء المطلوب:", storefront.kb(rows))
+128:conn.execute("""CREATE TABLE IF NOT EXISTS category_icons(
+129:pid TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)""")
+210:[storefront.btn("📦 المنتجات", "ownerbuttons:list:products:0")],
+213:[storefront.btn("🛍 زر صفحة المنتجات", "ownerbuttons:list:shop:0")],
+214:[storefront.btn("↩️ لوحة المالك", "admin")],
+217:"🎨 <b>تعديل اسم الزر والأيقونة المتحركة</b>\n\nاختر المنتجات أو الأقسام أو أزرار الصفحات:",
+238:str(label)[:60], "ownerbuttons:item:" + token, storefront.ui_icon(item_id))])
+239:title = {"products": "المنتجات", "categories": "الأقسام",
+240:"home": "أزرار الصفحة الرئيسية", "shop": "زر صفحة المنتجات"}[kind]
+244:nav.append(storefront.btn("⬅️ السابق", f"ownerbuttons:list:{kind}:{page-1}"))
+246:nav.append(storefront.btn("التالي ➡️", f"ownerbuttons:list:{kind}:{page+1}"))
+303:[storefront.btn("↩️ رجوع للقائمة", "ownerbuttons:back:" + token)],
+311:conn.execute("INSERT OR REPLACE INTO category_icons(pid,custom_emoji_id) VALUES (?,?)",
+314:storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = str(emoji_id)
+320:if e.get("type") == "custom_emoji" and e.get("custom_emoji_id")), None)
+335:return str(custom["custom_emoji_id"]), (text[:left] + text[right:]).strip()
+344:"أو إرسال الاسم ثم الأيقونة في الرسالة التالية.\n\nأرسل /cancel للإلغاء.")
+446:conn.execute("DELETE FROM category_icons WHERE pid=?", (canonical,))
+449:storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = ""
+==HITS pandora_stock_notifications.py 5==
+9:c.execute("CREATE TABLE IF NOT EXISTS pandora_notification_icons(key TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)")
+10:r=c.execute("SELECT custom_emoji_id FROM pandora_notification_icons WHERE key=?",(key,)).fetchone()
+23:c.execute("CREATE TABLE IF NOT EXISTS pandora_notification_icons(key TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)")
+29:eid=str(e.get('custom_emoji_id') or '')
+38:c.execute("INSERT OR REPLACE INTO pandora_notification_icons(key,custom_emoji_id) VALUES (?,?)",(key,eid))
+==HITS payment_execution.py 8==
+346:return s.send(api,cid,'افتح صفحة الدفع واضغط زر المحفظة لإتمام الطلب.')
+364:return s.send(api,cid,'رصيد المحفظة غير كافٍ.')
+390:s.send(api,cid,'✅ تم الدفع من المحفظة. رقم الطلب: '+oid)
+392:s.send(api,s.G['ADMIN_ID'],'🛒 طلب محفظة مدفوع #'+oid)
+397:return s.send(api,cid,'افتح صفحة الدفع واضغط زر المحفظة لإتمام الطلب.')
+412:return s.send(api,cid,'رصيد المحفظة غير كافٍ.')
+421:s.send(api,cid,'✅ تم الدفع من المحفظة. رقم الطلب: '+oid)
+423:s.send(api,s.G['ADMIN_ID'],'🛒 طلب محفظة مدفوع #'+oid)
+==HITS payment_methods.py 1==
+129:icon = next((str(e.get('custom_emoji_id')) for e in entities if e.get('type') == 'custom_emoji' and e.get('custom_emoji_id')), None)
+==HITS product_announcements.py 30==
+10:'stock': ('📦', 'المخزون'), 'price': ('💵', 'السعر'), 'buy': ('🛒', 'زر الشراء'),
+22:c.execute('CREATE TABLE IF NOT EXISTS pandora_notification_icons (key TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)')
+46:defaults = {'buy_ar': 'شراء من البوت', 'buy_en': 'Buy in the bot',
+60:icons = dict(c.execute('SELECT key,custom_emoji_id FROM pandora_notification_icons'))
+74:lines += [('stock', ('Available now: ' if en else 'الكمية المتوفرة حاليًا: ') + (str(quantity) if quantity is not None else ('Available' if en else 'متوفر'))),
+86:entities.append({'type': 'custom_emoji', 'offset': offset, 'length': units(emoji), 'custom_emoji_id': eid})
+94:buy_button['icon_custom_emoji_id'] = buy_icon
+101:stop_button['icon_custom_emoji_id'] = stop_icon
+118:s.kb([[s.btn('🎨 الأيقونات المتحركة', 'ad:icons')], [s.btn('↩️ رجوع', 'ad:home')]]))
+126:[s.btn('🎨 لون زر الشراء', 'ad:button_color')],
+143:emoji_id = product.get('custom_emoji_id')
+145:button['icon_custom_emoji_id'] = str(emoji_id)
+152:text = namespace['tr'](cid, '🛍 <b>المنتجات</b>\n\nاختر الخدمة:', '🛍 <b>Products</b>\n\nChoose a service:')
+163:[s.btn(s.tr(cid, '↩️ رجوع للمنتجات', '↩️ Back to products'), 'products')]]))
+179:s.kb([[s.btn(s.tr(cid, '↩️ المنتجات', '↩️ Products'), 'products')]]))
+215:if page: nav.append(s.btn('⬅️ السابق', f'ad:products:{page-1}'))
+216:if len(ids) > page*8+8: nav.append(s.btn('التالي ➡️', f'ad:products:{page+1}'))
+218:rows.append([s.btn('↩️ رجوع', 'ad:home')])
+234:[s.btn('↩️ رجوع للمعاينة', 'ad:preview')],
+239:[s.btn('↩️ رجوع للمعاينة', 'ad:preview')]]))
+246:[s.btn('↩️ رجوع', 'ad:preview' if data.get('pid') else 'ad:home')]]))
+257:rows.append([s.btn('↩️ رجوع للمعاينة', 'ad:preview')])
+258:return s.send(api, cid, '🎨 اختر لون زر الشراء. سيظهر اللون نفسه في معاينة الإعلان.', s.kb(rows))
+266:[s.btn('↩️ رجوع للمعاينة', 'ad:preview')]]))
+286:rows.append([s.btn('↩️ معاينة الإعلان' if data.get('pid') else '↩️ رجوع', 'ad:preview' if data.get('pid') else 'ad:home')])
+290:return s.send(api, cid, 'أرسل أيقونة متحركة واحدة أو معرفها الرقمي. اكتب 0 لاستخدام الأيقونة العادية. لقطة الشاشة لا تحتوي على معرف الأيقونة.', s.kb([[s.btn('↩️ رجوع', 'ad:icons')]]))
+311:return s.send(api, cid, '✅ تم نشر الإعلان مع زر الشراء.' if result else '❌ تعذر تأكيد النشر. راجع القناة أو المجموعة قبل المحاولة مجددًا، وتحقق من صلاحيات النشر والأيقونات.', s.kb([[s.btn('↩️ إعلان منتج', 'ad:home')]]))
+320:s.kb([[s.btn(s.tr(cid, '↩️ المنتجات', '↩️ Products'), 'products')]]))
+350:s.kb([[s.btn(s.tr(cid, '↩️ متابعة المنتجات', '↩️ Continue browsing'), 'products')]]))
+413:found = [str(e.get('custom_emoji_id', '')) for e in entities if e.get('type') == 'custom_emoji']
+==HITS product_details.py 7==
+35:if re.match(r'^[^\w]*?(?:السعر|المخزون|الكمية(?: المتوفرة)?|رصيدك|Price|Stock|Quantity|Balance)\s*:', plain, re.I):
+67:icon = c.execute('SELECT custom_emoji_id,fallback_emoji FROM product_info_icons WHERE pid=? AND field=?',
+115:c.execute('INSERT OR REPLACE INTO product_info_icons(pid,field,custom_emoji_id,fallback_emoji) VALUES (?,?,?,?)',
+130:s.kb([[s.btn('رجوع لإعدادات المنتج', 'infopick:'+data['pid'])]]))
+148:line('stock', s.tr(cid, 'الكمية المتوفرة', 'Available quantity'), s.esc(s.product_stock(pid)), '📦')
+171:rows += [[s.btn('معاينة المنتج', 'options:'+pid)], [s.btn('رجوع', 'admin:info')]]
+185:[s.btn('رجوع', 'infopick:'+pid)]]
+==HITS product_options.py 11==
+53:return s.send(api,cid,f'الكمية المتوفرة حاليًا: {min(limit(s,pid),10000)}. اختر كمية لا تتجاوز المخزون الفعلي.',
+54:s.kb([[s.btn('↩️ رجوع للمنتج','options:'+pid)]]))
+62:icon = s.ui_icon(key)
+64:icon = s.ui_icon('ui_quantity')
+87:rows.append([button(s,'🛒 شراء الآن','buy:'+pid,'ui_buy_now','success')])
+95:rows.append([button(s,'↩️ رجوع','product:'+parent if parent else 'products','ui_back','danger')])
+98:balance_icon_id = s.ui_icon('ui_wallet_balance')
+134:s.send(api,cid,'📦 <b>تعديل توفر المنتج</b>\nاختر القسم أو أحد المنتجات المضافة:',
+175:s.UI_ICON_LABELS.update({'ui_buy_now':'أيقونة شراء الآن'})
+286:return s.send(api,cid,'📃 <b>ملاحظات التسليم</b>\n\n'+(text or 'تواصل مع الدعم لمعرفة تفاصيل التسليم.'),
+287:s.kb([[s.btn('💬 الدعم','support')],[s.btn('↩️ رجوع','options:'+arg)]]))
+==HITS product_order.py 2==
+82:[store.btn('🛍 ترتيب المنتجات المباشرة', 'product_order:list:direct')],
+172:store.send(api, cid, '✅ تم ترتيب العنصر. هل تريد نشر المنتجات الجديدة في القناة الآن أم لاحقًا؟',
+==HITS quantity.py 2==
+13:[{"text": "📦 شراء كل المتاح", "callback_data": f"qtyall:{product_id}"}],
+15:[{"text": "↩️ رجوع", "callback_data": back_callback}],
+==HITS required_group.py 1==
+31:prompt(api, cid, "⚠️ تعذر التحقق حاليًا. حاول مجددًا بعد قليل، أو تواصل مع الدعم.")
+==HITS storefront.py 398==
+63:conn.execute('CREATE TABLE IF NOT EXISTS category_icons (pid TEXT PRIMARY KEY, custom_emoji_id TEXT NOT NULL)')
+138:conn.execute('CREATE TABLE IF NOT EXISTS product_info_icons (pid TEXT NOT NULL, field TEXT NOT NULL, custom_emoji_id TEXT NOT NULL, PRIMARY KEY(pid,field))')
+219:result['icon_custom_emoji_id'] = str(icon)
+236:ui_icon('ui_currency'), style='primary')]])
+260:return [btn(tr(cid, '↩️ رجوع', '↩️ Back'), parent)]
+266:icon = ui_icon(icon_key)
+268:button['icon_custom_emoji_id'] = icon
+271:rbtn(tr(cid, '🛍 المنتجات', '🛍 Products'), 'ui_products'),
+273:[rbtn(tr(cid, '👛 المحفظة', '👛 Wallet'), 'ui_account'),
+278:[rbtn(tr(cid, '💎 الإحالات', '💎 Referrals'), 'ui_referrals')]]
+304:text=f'💎 <b>نظام الإحالات</b>\n\n━━━━━━━━━━━━━━\n📊 <b>إحصائياتك</b>\n━━━━━━━━━━━━━━\n\n👥 الزيارات: {visits}\n⏳ معلق: {pending}\n✅ نشط: {active}\n❌ غادر: 0\n\n━━━━━━━━━━━━━━\n💰 <b>أرباحك</b>\n━━━━━━━━━━━━━━\n\n🎯 من الإحالات: ${rp:.2f}\n🛍 من 
+305:send(api,cid,text,kb([[btn('↩️ رجوع','home')]]))
+342:return tr(cid, 'يُحدد عبر الدعم', 'Contact support for price')
+379:"✂️ Capcut Pro 1 Month FW\n💵 Price: $1.39\n📦 Stock: 43 items\n\n💦 Description:\n-Full 30 days private Pro Team account .\n-Maximum 2 devices , with full warranty .\n-Stable Account full 30 days (no 7days renew ).\n-Login to mobile App first
+380:"Description:\nMicrosoft Office 365 Plus – 1 Month + 11 Months (GIFT) Subscription\n\nWhat's Included:\n• Microsoft Word\n• Microsoft Excel\n• Microsoft PowerPoint\n• Microsoft OneNote\n• Microsoft Forms\n\nProduct Details:\n• Subscription 
+386:"🏷️ Product Description\n🚀Telegram official premium subscription 12 month \n😮Just send your teligram username \n🔵No need login \n🎈Quick delivery automatic\n\n🧩 Customer information required after purchase:\n• Send your Teligram Username": "
+387:"🏷️ Product Description\n🚀Telegram official premium subscription 6 month \n😮Just send your teligram username \n🔵No need login \n🎈Quick delivery automatic\n\n🧩 Customer information required after purchase:\n• Send your Teligram Username": "🏷
+388:"💦 Description:\nOne Year Official Coupon Code\n4000 Monthly Credit\nNo Warranty After Coupon Activation\nOn Your Account\nPlease note that the code must be redeemed within 7 days of purchase. Codes that are not used within this period may 
+522:'ui_start': '🚀 ابدأ / START', 'ui_products': '🛍 اسم زر حسابات AI / المنتجات', 'ui_topup': '💰 شحن الرصيد',
+523:'ui_referrals': '💎 الإحالات', 'ui_account': '📦 طلباتي', 'ui_settings': 'الإعدادات', 'ui_coupon': 'كود الخصم', 'ui_support': '⚡ SAU2030 SUPPORT',
+527:'ui_wallet_balance': '💰 أيقونة رصيد المحفظة',
+529:'ui_admin': '🧾 لوحة الطلبات', 'ui_back': '↩️ رجوع', 'ui_home': '🏠 الرئيسية',
+531:'ui_broadcast_buy': 'زر شراء مباشرة في الإعلان',
+532:'ui_chatgpt': 'التحدث مع ChatGPT', 'ui_chatgpt_end': 'إنهاء المحادثة', 'ui_chatgpt_home': 'الرجوع للصفحة الرئيسية',
+533:'pay_wallet': 'المحفظة', 'pay_cryptopay': 'Crypto Pay', 'pay_bybit': 'USDT — Bybit',
+537:def ui_icon(key):
+539:row = conn.execute('SELECT custom_emoji_id FROM category_icons WHERE pid=?', (key,)).fetchone()
+560:kb([[btn('📁 أسماء الأقسام', 'buttonnames:categories'), btn('📦 أسماء المنتجات', 'admin:editname')]] +
+595:conn.execute('DELETE FROM category_icons WHERE pid=?', (row[0],))
+597:conn.execute('INSERT INTO category_icons VALUES (?,?)', (row[0], ''))
+659:conn.execute('DELETE FROM category_icons WHERE pid=?', (key,))
+661:conn.execute('INSERT INTO category_icons VALUES (?,?)', (key, ''))
+671:conn.execute('DELETE FROM category_icons WHERE pid=?', (key,))
+673:conn.execute('INSERT INTO category_icons VALUES (?,?)', (key, ''))
+682:conn.execute('INSERT OR REPLACE INTO category_icons VALUES (?,?)', (pid, ''))
+684:G['PRODUCTS'][pid]['custom_emoji_id'] = ''
+691:rows = conn.execute('SELECT pid,custom_emoji_id FROM category_icons').fetchall()
+694:G['PRODUCTS'][pid]['custom_emoji_id'] = emoji_id
+835:elif kind == 'custom_emoji' and str(entity.get('custom_emoji_id', '')).isdecimal():
+836:pair = ('<tg-emoji emoji-id="' + str(entity['custom_emoji_id']) + '">', '</tg-emoji>')
+910:row=conn.execute('SELECT custom_emoji_id,fallback_emoji FROM product_info_icons WHERE pid=? AND field=?',('__global__',field)).fetchone()
+912:row=conn.execute('SELECT custom_emoji_id,fallback_emoji FROM product_info_icons WHERE pid=? AND field=?',(LEGACY.get(pid,pid),field)).fetchone()
+932:[btn('💵 أيقونة السعر — لجميع المنتجات','infoicon:price:__global__',style='success')],
+933:[btn('📦 أيقونة الكمية — لجميع المنتجات','infoicon:stock:__global__',style='success')],
+1046:return send(api, cid, '✏️ اختر القسم لتعديل الوصف الذي يظهر فوق المنتجات:', kb(rows + [[btn('↩️ لوحة الإدارة', 'admin')]]))
+1221:emoji=next((e.get('custom_emoji_id') for e in entities if e.get('type')=='custom_emoji' and e.get('custom_emoji_id')),None)
+1233:conn.execute('INSERT OR REPLACE INTO product_info_icons(pid,field,custom_emoji_id,fallback_emoji) VALUES (?,?,?,?)',(pid,field,'',normal))
+1242:stickers=api.call('getCustomEmojiStickers',custom_emoji_ids=[str(emoji)]) or []
+1248:conn.execute('INSERT OR REPLACE INTO product_info_icons(pid,field,custom_emoji_id,fallback_emoji) VALUES (?,?,?,?)',(pid,field,str(emoji),fallback))
+1255:send(api,cid,'✅ <b>تم حفظ أيقونة '+field_label+' بنجاح</b>\n\nستظهر الأيقونة الجديدة بجانب '+field_label+' في جميع المنتجات.',
+1256:kb([[btn('↩️ بيانات المنتج الظاهرة','admin:info',style='success')],[btn('🛍 معاينة المنتجات','products')]]))
+1259:kb([[btn('↩️ إعدادات المنتج','infopick:'+pid,style='success')],[btn('🛍 معاينة المنتجات','products')]]))
+1408:rows.append([btn('↩️ أوصاف المنتجات', 'admin:editdesc')])
+1455:return send(api, cid, '✅ تم حذف صورة المنتج. سيظهر دون صورة عند فتحه مجددًا.', kb([[btn('🖼️ إضافة صورة', 'photopick:' + pid)], [btn('↩️ رجوع', parent)]]))
+1456:send(api, cid, '<b>' + esc(name(pid, cid)) + '</b>\n\nأرسل الصورة هنا كصورة في تيليجرام لإضافتها أو استبدال الصورة الحالية.', kb([[btn('🗑 حذف الصورة', 'photodel:' + pid, style='danger')], [btn('↩️ رجوع', parent)]]))
+1484:send(api, cid, '✅ تم حفظ صورة المنتج.', kb([[btn('👁 معاينة المنتج', ('item:' if pid in VARIANTS or cp else 'product:') + pid)], [btn('↩️ رجوع للمنتجات', parent)], [btn('🖼️ منتج آخر', 'photocat:' + category_id)], [btn('لوحة الإدارة', 'admin'
+1585:send(api, cid, '✅ تم حفظ سعر ' + esc(name(pid, cid)) + '\n💵 <b>' + price(cid, pid, 'USD') + '</b>\n\nافتح قائمة المنتجات من جديد لرؤية السعر الجديد.', kb([[btn('تعديل منتج آخر', 'admin:prices')], [btn('لوحة الإدارة', 'admin')]]))
+1637:send(api, cid, '📁 <b>' + esc(title) + '</b>\n\nكل المنتجات داخل القسم:', kb(buttons + extra + [[btn('↩️ منتجاتي', 'admin:myproducts')]]))
+1704:ui_icon(pid), style='danger' if not in_stock(pid) else None)]
+1731:prompt = '2️⃣ كم <b>عدد المنتجات</b> التي تريد إضافتها داخل قسم <b>' + esc(payload['category_name']) + '</b>؟\nمثال: <code>4</code>'
+1783:prompt = '📦 كم <b>الكمية المتوفرة</b> من هذا المنتج؟\nمثال: <code>10</code>'
+1806:lines += ['', 'أرسل <b>نعم</b> لحفظ القسم والمنتجات أو <b>لا</b> للإلغاء.']
+1836:conn.execute('DELETE FROM category_icons WHERE pid=?', (pid,))
+1872:send(api, cid, '✅ تم حفظ المنتجات وظهرت في المتجر.\\n\\n📣 هل تريد نشرها في القناة الآن أم لاحقًا؟',
+1969:[btn(ui_label('ui_category_description', 'تعديل وصف القسم'), 'admin:categorydesc', ui_icon('ui_category_description'))],
+1970:[btn('الرئيسية', 'home', ui_icon('ui_home'))]]))
+2009:entities.append({'type':'custom_emoji','offset':off,'length':_utf16_len(symbol),'custom_emoji_id':str(emoji_id)})
+2010:custom_entity('✨', ui_icon(pid))
+2012:stock_row=conn.execute('SELECT custom_emoji_id FROM product_info_icons WHERE pid=? AND field=?',('__global__','stock')).fetchone()
+2013:price_row=conn.execute('SELECT custom_emoji_id FROM product_info_icons WHERE pid=? AND field=?',('__global__','price')).fetchone()
+2275:send(api, cid, '✅ اتصال Pandora ناجح والمفتاح يملك صلاحية قراءة المنتجات.\n📦 تم الوصول إلى الكتالوج بنجاح.')
+2440:[btn('↩️ المنتجات', 'admin:supplierapi')], [btn('↩️ لوحة الإدارة', 'admin')]]
+2533:return send(api, cid, '⚠️ لم أستطع قراءة منتجات Pandora. تأكد أن المفتاح يملك صلاحية <code>catalog:read</code>.', kb([[btn('↩️ رجوع', 'supplierpick:' + pid)]]))
+2546:send(api, cid, msg, kb([[btn('↩️ رجوع', 'supplierpick:' + pid)]]))
+2568:rows.append([btn('↩️ رجوع', 'supplierpick:' + state.get('pid',''))])
+2569:send(api, cid, '🔎 <b>أقسام Pandora</b>\n\nاختر القسم، وسيظهر عدد المنتجات الموجودة داخله:', kb(rows))
+2601:nav.append(btn('⬅️ السابق', 'pandoracat:' + str(category_index) + ':' + str(page-1)))
+2603:nav.append(btn('التالي ➡️', 'pandoracat:' + str(category_index) + ':' + str(page+1)))
+2609:'📦 عدد المنتجات: <b>' + str(len(indices)) + '</b>\n\nاختر المنتج المطابق لمنتج VEXA:', kb(rows))
+2717:'home': 'فتح الرئيسية', 'products': 'عرض المنتجات', 'buy': 'بدء الطلب',
+2718:'wallet': 'فتح المحفظة', 'support': 'فتح الدعم', 'receipt': 'إرسال صورة',
+2810:icon_id = ui_icon('home_' + key)
+2818:rows=[[btn(label,'seticon:home_'+key,ui_icon('home_'+key))] for key,label in items]
+2819:send(api,cid,'🏠 <b>أيقونات معلومات الصفحة الرئيسية</b>\n\nاختر الأيقونة التي تريد تغييرها:',kb(rows+[[btn('↩️ رجوع','admin:icons')]]))
+2827:[btn('📦 أسماء وأيقونات المنتجات', 'iconmenu:products', style='primary')],
+2838:('ui_products', '🛍 المنتجات'),
+2840:('ui_account', '👛 المحفظة'),
+2845:('ui_referrals', '💎 الإحالات'),
+2855:rows.append([btn(ui_label(key, default), 'seticon:' + key, ui_icon(key))])
+2858:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+2863:('ui_products', '🛍 المنتجات'),
+2865:('pay_wallet', '👛 المحفظة'),
+2870:('ui_referrals', '💎 الإحالات'),
+2880:rows.append([btn(label, 'seticon:' + key, ui_icon(key))])
+2883:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+2897:buttons.append(btn(name(pid, cid), 'seticon:' + pid, ui_icon(pid)))
+2906:buttons.append(btn(name(pid, cid) or product_name, 'seticon:' + pid, ui_icon(pid)))
+2919:'seticon:' + pid, ui_icon(pid) or product.get('custom_emoji_id')))
+2922:send(api, cid, '📦 <b>أسماء المنتجات</b>\n\nاختر المنتج الذي تريد وضع أيقونة متحركة بجانب اسمه:',
+2923:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+2932:'seticon:' + pid, ui_icon(pid) or product.get('custom_emoji_id')))
+2942:buttons.append(btn(category_name, 'seticon:' + category_id, ui_icon(category_id)))
+2949:buttons.append(btn(label, 'seticon:' + category_id, ui_icon(category_id)))
+2952:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+2958:buttons = [btn(label, 'seticon:' + key, ui_icon(key)) for key, label in UI_ICON_LABELS.items()]
+2960:buttons.append(btn(row[1], 'seticon:pay_custom_' + str(row[0]), ui_icon('pay_custom_' + str(row[0]))))
+2963:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+3009:emoji = next((entity.get('custom_emoji_id') for entity in entities
+3010:if entity.get('type') == 'custom_emoji' and entity.get('custom_emoji_id')), None)
+3017:conn.execute('INSERT OR REPLACE INTO category_icons VALUES (?,?)', (pid, str(emoji)))
+3020:G['PRODUCTS'][pid]['custom_emoji_id'] = str(emoji)
+3035:kb([[btn('➕ إضافة أيقونة أخرى', 'admin:icons')], [btn('🛍 معاينة المنتجات', 'products')]]))
+3290:return ui_icon(pid)
+3307:rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='primary')], [btn(tr(cid,'الإحالات','Referrals'),'referrals',ui_icon('
+3308:rows.append([btn(tr(cid, '📢 مجتمع SAU2030 DIGITAL', '📢 SAU2030 DIGITAL Community'), 'community', ui_icon('ui_community'), style='primary')])
+3310:rows.append([btn('لوحة الطلبات', 'admin', ui_icon('ui_admin'), style='primary')])
+3314:buttons = [btn(category_label(pid, cid), 'product:' + pid, ui_icon(pid) or p.get('custom_emoji_id'), style=category_button_style(pid)) for pid, p in G['PRODUCTS'].items() if category_visible(pid)]
+3318:buttons += [btn(name(category_id, cid), 'product:' + category_id, ui_icon(category_id), style=category_button_style(category_id)) for category_id, category_name in custom_categories if category_visible(category_id)]
+3345:rows += [[btn(tr(cid, 'الرئيسية', 'Home'), 'home', ui_icon('ui_home'))]]
+3346:send(api, cid, tr(cid, '🛍 <b>المنتجات</b>\nاختر الخدمة:', '🛍 <b>Products</b>\nChoose a service:'), product_keyboard(cid, rows))
+3416:send(api, cid, '👁 <b>إظهار وإخفاء المنتجات</b>\n\nاختر القسم:', kb(rows + [[btn('↩️ لوحة الإدارة', 'admin')]]))
+3501:rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+3533:btn(tr(cid, 'الرئيسية', 'Home'), 'home', ui_icon('ui_home'))]]))
+3600:rows.append([btn(label, 'item:' + v['id'], p.get('custom_emoji_id') if variant_icon is None else variant_icon, style='danger' if sold_out else 'success')])
+3642:text += '\n\n' + esc(tr(cid, 'أسعار الكميات — تواصل مع الدعم:', 'Bulk prices — contact support:'))
+3651:order_label = tr(cid, '🛒 شراء الآن • ', '🛒 Buy now • ') + price(cid, pid)
+3691:balance_icon = ui_icon('ui_wallet_balance')
+3693:text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
+3695:rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+3696:btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+3697:[btn(tr(cid, 'الرجوع للقائمة', 'Back to Menu'), 'home', ui_icon('ui_wallet_back'), style='primary')]]
+3712:rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+3726:[btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+3727:[btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+3730:rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+3731:rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet:topup', style='primary')])
+3757:[btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+3776:return send(api, cid, tr(cid, 'رصيدك غير كافٍ لإتمام التحويل.', 'Your balance is insufficient for this transfer.'), kb([[btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')]]))
+3786:send(api, cid, tr(cid, 'تم تحويل الرصيد بنجاح.', 'Balance transferred successfully.') + f'\n<b>{amount:.2f} SAR / {usd:.2f} USD</b>', kb([[btn(tr(cid, 'الرجوع للمحفظة', 'Back to Wallet'), 'wallet', style='primary')]]))
+3815:kb([[btn('Bybit Pay', 'topupsend:bybitid:' + topup_id, ui_icon('pay_bybitid'), style='success')],
+3816:[btn('USDT • TRON (TRC20)', 'topupsend:trc20:' + topup_id, ui_icon('pay_trc20'), style='success')],
+3817:[btn('USDT • BSC (BEP20)', 'topupsend:bep20:' + topup_id, ui_icon('pay_bep20'), style='success')],
+3818:[btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+3856:send(api, cid, tr(cid, '✅ تم شحن المحفظة بنجاح.', '✅ Wallet topped up successfully.'))
+3862:send(api, cid, tr(cid, 'الطلب غير متاح لهذا الخيار حاليًا. تواصل مع الدعم: ', 'Ordering is unavailable for this option. Contact support: ') + SUPPORT, kb([nav(cid, back(pid))]))
+3867:[btn(tr(cid, 'المحفظة', 'Wallet'), 'paywallet:' + pid, ui_icon('pay_wallet'))],
+3868:[btn('Crypto Pay', 'paycrypto:' + pid, ui_icon('pay_cryptopay'))],
+3869:[btn('USDT — Bybit', 'paybybit:' + pid, ui_icon('pay_bybit'))],
+3882:kb([[btn('Bybit Pay', 'bybitid:' + pid, ui_icon('pay_bybitid'))], [btn('USDT • TRON (TRC20)', 'trc20:' + pid, ui_icon('pay_trc20'))], [btn('USDT • BSC (BEP20)', 'bep20:' + pid, ui_icon('pay_bep20'))], nav(cid, 'buy:' + pid)]))
+3890:text += tr(cid, 'أكد مبلغ USDT والرسوم مع الدعم قبل الإرسال. استخدم الطريقة والشبكة المحددة فقط.', 'Confirm the USDT amount and fees with support before sending. Use only the specified method and network.')
+3899:text += '\n\n' + tr(cid, 'بيانات الدفع غير مكتملة. تواصل مع الدعم: ', 'Payment details are incomplete. Contact support: ') + SUPPORT
+3909:send(api, cid, tr(cid, 'رصيد المحفظة غير كافٍ.', 'Insufficient wallet balance.') +
+3911:kb([[btn(tr(cid, '➕ شحن المحفظة', '➕ Top up wallet'), 'wallet:topup')], nav(cid, 'buy:' + pid)]))
+3914:send(api, G['ADMIN_ID'], f'🛒 <b>طلب مدفوع من المحفظة #{order_id}</b>\n\n' + esc(name(pid, cid)) + f'\nالكمية: {product_options.snapshot(sys.modules[__name__], "order", order_id)}\nالسعر المدفوع: {paid_usd} USD\nالعميل: <code>{cid}</code>')
+3917:send(api, cid, tr(cid, '✅ تم الدفع من المحفظة وإرسال الطلب للإدارة.', '✅ Paid from your wallet and the order was sent to administration.') + f'\n\n{tr(cid, "الرصيد المتبقي", "Remaining balance")}: {remaining:.2f} SAR', menu(cid))
+3964:custom_ids = list(dict.fromkeys(str(e.get('custom_emoji_id')) for e in entities
+3965:if e.get('type') == 'custom_emoji' and e.get('custom_emoji_id')))
+3969:stickers = api.call('getCustomEmojiStickers', custom_emoji_ids=custom_ids) or []
+3970:valid = {str(s.get('custom_emoji_id')) for s in stickers if s.get('custom_emoji_id')}
+3976:emoji_id = str(e.get('custom_emoji_id') or '')
+4212:sent = send(api, G['ADMIN_ID'], f'👛 <b>طلب شحن محفظة</b>\n\nالمبلغ: {esc(topup_sar)} SAR\nالطريقة: {esc(topup_method)}\nالعميل: {esc(username)}\nID: <code>{cid}</code>',
+4220:send(api, cid, tr(cid, '✅ وصل إثبات شحن المحفظة للإدارة للمراجعة.', '✅ Wallet top-up receipt sent for review.'), menu(cid))
+4258:send(api, cid, f'✅ تم اعتماد شحن المحفظة بمبلغ {esc(value)} SAR.\nالرصيد الحالي: {balance:.2f} SAR', menu(cid))
+4259:send(api, actor, f'✅ تم شحن محفظة العميل <code>{cid}</code> بمبلغ {esc(value)} SAR.')
+4261:send(api, cid, tr(cid, '❌ لم تتم الموافقة على إثبات شحن المحفظة. تواصل مع الدعم.', '❌ Your wallet top-up receipt was not approved. Contact support.'), menu(cid))
+4262:send(api, actor, '❌ تم رفض طلب شحن المحفظة.')
+4620:send(api, cid, tr(cid, '📢 <b>مجتمع SAU2030 DIGITAL</b>\n\n🟢 المنتجات والاشتراكات المتوفرة\n🎁 أكواد الخصم والعروض\n🆕 المنتجات الجديدة\n🔔 تنبيهات التوفر\n\n🚀 انضم إلى مجموعتنا الرسمية!', '📢 <b>SAU2030 DIGITAL Community</b>\n\n🟢 Available prod
+4622:send(api, cid, 'Support:' + SUPPORT, menu(cid))
+4647:menu_actions.update({'🚀 ابدأ': 'start', '🚀 Start': 'start', '🛍 المنتجات': 'products',
+4649:'👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
+4655:menu_actions.update({'ابدأ 🚀': 'start', 'المنتجات 🛍': 'products', 'الدعم 💬': 'support',
+4656:'المحفظة 👛': 'wallet', 'الضمان 🛡': 'warranty',
+4657:'Start 🚀': 'start', 'Products 🛍': 'products', 'Support 💬': 'support'})
+4726:kb([[btn('🚀 START | ابدأ', 'enter_store', ui_icon('ui_start'), style='primary')], [btn('🌐 العربية / English', 'settings:lang', ui_icon('ui_language'), style='primary')]]))
+4737:[btn(tr(cid,'🛍️ المتجر','🛍️ Shop'),'products'), btn(tr(cid,'💰 المحفظة','💰 Wallet'),'wallet:topup',style='success')],
+4738:[btn(tr(cid,'📦 طلباتي','📦 Orders'),'wallet:orders'), btn(tr(cid,'👤 حسابي','👤 Profile'),'wallet')],
+4740:[btn(tr(cid,'💬 الدعم','💬 Support'),'support')],
+4745:rows.append([btn('⚙️ لوحة المالك', 'admin', style='primary')])
+4749:buttons = [btn(category_label(pid, cid), 'product:' + pid, ui_icon(pid) or p.get('custom_emoji_id'), style=category_button_style(pid)) for pid, p in G['PRODUCTS'].items() if category_visible(pid)]
+4753:buttons += [btn(name(category_id, cid), 'product:' + category_id, ui_icon(category_id), style=category_button_style(category_id)) for category_id, category_name in custom_categories if category_visible(category_id)]
+4781:rows.append([btn(label, 'options:' + pid, ui_icon(pid), style='success' if is_available else 'danger')])
+4782:rows += [[btn(tr(cid, 'الرئيسية', 'Home'), 'home', ui_icon('ui_home'))]]
+4783:send(api, cid, tr(cid, '🛍 <b>المنتجات</b>\nاختر الخدمة:', '🛍 <b>Products</b>\nChoose a service:'), product_keyboard(cid, rows))
+4791:text = '💱 أسعار المنتجات ثابتة بالدولار USD\nيظهر التحويل للريال السعودي عند الدفع فقط.'
+4843:rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+4875:btn(tr(cid, 'الرئيسية', 'Home'), 'home', ui_icon('ui_home'))]]))
+4936:'item:' + v['id'], p.get('custom_emoji_id') if product_button_icon(v['id'], cid) is None else product_button_icon(v['id'], cid), style='danger' if sold_out else 'success')])
+4977:text += '\n\n' + esc(tr(cid, 'أسعار الكميات — تواصل مع الدعم:', 'Bulk prices — contact support:'))
+5023:balance_icon = ui_icon('ui_wallet_balance')
+5025:text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
+5027:rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+5028:btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+5029:[btn(tr(cid, 'الرجوع للقائمة', 'Back to Menu'), 'home', ui_icon('ui_wallet_back'), style='primary')]]
+5044:rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+5058:[btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+5059:[btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+5062:rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+5063:rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet:topup', style='primary')])
+5089:kb([[btn('Bybit Pay', 'topupsend:bybitid:' + topup_id, ui_icon('pay_bybitid'), style='success')],
+5090:[btn('USDT • TRON (TRC20)', 'topupsend:trc20:' + topup_id, ui_icon('pay_trc20'), style='success')],
+5091:[btn('USDT • BSC (BEP20)', 'topupsend:bep20:' + topup_id, ui_icon('pay_bep20'), style='success')],
+5092:[btn(tr(cid, 'رجوع', 'Back'), f'topup:{value}', style='primary')]]))
+5130:send(api, cid, tr(cid, '✅ تم شحن المحفظة بنجاح.', '✅ Wallet topped up successfully.'))
+5136:send(api, cid, tr(cid, 'الطلب غير متاح لهذا الخيار حاليًا. تواصل مع الدعم: ', 'Ordering is unavailable for this option. Contact support: ') + SUPPORT, kb([nav(cid, back(pid))]))
+5141:[btn(tr(cid, 'المحفظة', 'Wallet'), 'paywallet:' + pid, ui_icon('pay_wallet'))],
+5142:[btn('Crypto Pay', 'paycrypto:' + pid, ui_icon('pay_cryptopay'))],
+5143:[btn('USDT — Bybit', 'paybybit:' + pid, ui_icon('pay_bybit'))]] + payment_methods.rows(sys.modules[__name__], pid) + [nav(cid, back(pid))]))
+5154:kb([[btn('Bybit Pay', 'bybitid:' + pid, ui_icon('pay_bybitid'))], [btn('USDT • TRON (TRC20)', 'trc20:' + pid, ui_icon('pay_trc20'))], [btn('USDT • BSC (BEP20)', 'bep20:' + pid, ui_icon('pay_bep20'))], nav(cid, 'buy:' + pid)]))
+5162:text += tr(cid, 'أكد مبلغ USDT والرسوم مع الدعم قبل الإرسال. استخدم الطريقة والشبكة المحددة فقط.', 'Confirm the USDT amount and fees with support before sending. Use only the specified method and network.')
+5171:text += '\n\n' + tr(cid, 'بيانات الدفع غير مكتملة. تواصل مع الدعم: ', 'Payment details are incomplete. Contact support: ') + SUPPORT
+5181:send(api, cid, tr(cid, 'رصيد المحفظة غير كافٍ.', 'Insufficient wallet balance.') +
+5183:kb([[btn(tr(cid, '➕ شحن المحفظة', '➕ Top up wallet'), 'wallet:topup')], nav(cid, 'buy:' + pid)]))
+5186:send(api, G['ADMIN_ID'], f'🛒 <b>طلب مدفوع من المحفظة #{order_id}</b>\n\n' + esc(name(pid, cid)) + f'\nالكمية: {product_options.snapshot(sys.modules[__name__], "order", order_id)}\nالسعر المدفوع: {paid_usd} USD\nالعميل: <code>{cid}</code>')
+5189:send(api, cid, tr(cid, '✅ تم الدفع من المحفظة وإرسال الطلب للإدارة.', '✅ Paid from your wallet and the order was sent to administration.') + f'\n\n{tr(cid, "الرصيد المتبقي", "Remaining balance")}: {remaining:.2f} SAR', menu(cid))
+5374:sent = send(api, G['ADMIN_ID'], f'👛 <b>طلب شحن محفظة</b>\n\nالمبلغ: {esc(topup_sar)} SAR\nالطريقة: {esc(topup_method)}\nالعميل: {esc(username)}\nID: <code>{cid}</code>',
+5382:send(api, cid, tr(cid, '✅ وصل إثبات شحن المحفظة للإدارة للمراجعة.', '✅ Wallet top-up receipt sent for review.'), menu(cid))
+5420:send(api, cid, f'✅ تم اعتماد شحن المحفظة بمبلغ {esc(value)} SAR.\nالرصيد الحالي: {balance:.2f} SAR', menu(cid))
+5421:send(api, actor, f'✅ تم شحن محفظة العميل <code>{cid}</code> بمبلغ {esc(value)} SAR.')
+5423:send(api, cid, tr(cid, '❌ لم تتم الموافقة على إثبات شحن المحفظة. تواصل مع الدعم.', '❌ Your wallet top-up receipt was not approved. Contact support.'), menu(cid))
+5424:send(api, actor, '❌ تم رفض طلب شحن المحفظة.')
+5538:target_text = 'لجميع المنتجات' if pid == '__global__' else 'لهذا المنتج'
+5748:send(api, cid, 'Support:' + SUPPORT, menu(cid))
+5771:menu_actions.update({'🚀 ابدأ': 'start', '🚀 Start': 'start', '🛍 المنتجات': 'products',
+5773:'👛 المحفظة': 'wallet', '👛 Wallet': 'wallet', '🔗 API': 'api',
+5779:menu_actions.update({'ابدأ 🚀': 'start', 'المنتجات 🛍': 'products', 'الدعم 💬': 'support',
+5780:'المحفظة 👛': 'wallet', 'الضمان 🛡': 'warranty',
+5781:'Start 🚀': 'start', 'Products 🛍': 'products', 'Support 💬': 'support'})
+5822:return send(api, cid, '✅ تم حذف صورة المنتج. سيظهر دون صورة عند فتحه مجددًا.', kb([[btn('🖼️ إضافة صورة', 'photopick:' + pid)], [btn('↩️ رجوع', parent)]]))
+5823:send(api, cid, '<b>' + esc(name(pid, cid)) + '</b>\n\nأرسل الصورة هنا كصورة في تيليجرام لإضافتها أو استبدال الصورة الحالية.', kb([[btn('🗑 حذف الصورة', 'photodel:' + pid, style='danger')], [btn('↩️ رجوع', parent)]]))
+5848:send(api, cid, '✅ تم حفظ صورة المنتج.', kb([[btn('👁 معاينة المنتج', ('item:' if row[0] in VARIANTS or custom_product(row[0]) else 'product:') + row[0])], [btn('↩️ رجوع للمنتج', parent)], [btn('🖼️ منتج آخر', 'admin:photos')], [btn('لوحة الإد
+5914:send(api, cid, '✅ تم حفظ سعر ' + esc(name(pid, cid)) + '\n💵 <b>' + price(cid, pid, 'USD') + '</b>\n\nافتح قائمة المنتجات من جديد لرؤية السعر الجديد.', kb([[btn('تعديل منتج آخر', 'admin:prices')], [btn('لوحة الإدارة', 'admin')]]))
+5966:send(api, cid, '📁 <b>' + esc(title) + '</b>\n\nكل المنتجات داخل القسم:', kb(buttons + extra + [[btn('↩️ منتجاتي', 'admin:myproducts')]]))
+6015:ui_icon(pid), style='danger' if not in_stock(pid) else None)]
+6042:prompt = '2️⃣ كم <b>عدد المنتجات</b> التي تريد إضافتها داخل قسم <b>' + esc(payload['category_name']) + '</b>؟\nمثال: <code>4</code>'
+6078:prompt = '📦 كم <b>الكمية المتوفرة</b> من هذا المنتج؟\nمثال: <code>10</code>'
+6098:lines += ['', 'أرسل <b>نعم</b> لحفظ القسم والمنتجات أو <b>لا</b> للإلغاء.']
+6127:conn.execute('DELETE FROM category_icons WHERE pid=?', (pid,))
+6153:send(api, cid, '✅ تم حفظ المنتجات وظهرت في المتجر.\\n\\n📣 هل تريد نشرها في القناة الآن أم لاحقًا؟',
+6239:[btn('✏️ تعديل الأزرار', 'admin:buttonlabels', style='primary')],
+6247:[btn(ui_label('ui_category_description', 'تعديل وصف القسم'), 'admin:categorydesc', ui_icon('ui_category_description'))],
+6248:[btn('الرئيسية', 'home', ui_icon('ui_home'))]]))
+6465:send(api, cid, '✅ اتصال Pandora ناجح والمفتاح يملك صلاحية قراءة المنتجات.\n📦 تم الوصول إلى الكتالوج بنجاح.')
+6628:[btn('↩️ المنتجات', 'admin:supplierapi')], [btn('↩️ لوحة الإدارة', 'admin')]]
+6721:return send(api, cid, '⚠️ لم أستطع قراءة منتجات Pandora. تأكد أن المفتاح يملك صلاحية <code>catalog:read</code>.', kb([[btn('↩️ رجوع', 'supplierpick:' + pid)]]))
+6734:send(api, cid, msg, kb([[btn('↩️ رجوع', 'supplierpick:' + pid)]]))
+6756:rows.append([btn('↩️ رجوع', 'supplierpick:' + state.get('pid',''))])
+6757:send(api, cid, '🔎 <b>أقسام Pandora</b>\n\nاختر القسم، وسيظهر عدد المنتجات الموجودة داخله:', kb(rows))
+6789:nav.append(btn('⬅️ السابق', 'pandoracat:' + str(category_index) + ':' + str(page-1)))
+6791:nav.append(btn('التالي ➡️', 'pandoracat:' + str(category_index) + ':' + str(page+1)))
+6797:'📦 عدد المنتجات: <b>' + str(len(indices)) + '</b>\n\nاختر المنتج المطابق لمنتج VEXA:', kb(rows))
+6907:'home': 'فتح الرئيسية', 'products': 'عرض المنتجات', 'buy': 'بدء الطلب',
+6908:'wallet': 'فتح المحفظة', 'support': 'فتح الدعم', 'receipt': 'إرسال صورة',
+6910:'options': 'عرض خيارات المنتج', 'payment_wallet': 'اختيار الدفع من المحفظة',
+6914:'wallet_topup': 'بدء شحن المحفظة', 'wallet_transfer': 'بدء تحويل رصيد',
+6918:'payment_check': 'التحقق من الدفع', 'topup_check': 'التحقق من شحن المحفظة',
+6920:'currency': 'فتح إعداد العملة', 'referrals': 'فتح الإحالات',
+6921:'warranty': 'فتح الضمان', 'support_message': 'التواصل مع الدعم',
+7080:kb([[btn('📦 أسماء المنتجات', 'iconmenu:products', style='primary')],
+7099:buttons.append(btn(name(pid, cid), 'seticon:' + pid, ui_icon(pid)))
+7108:buttons.append(btn(name(pid, cid) or product_name, 'seticon:' + pid, ui_icon(pid)))
+7121:'seticon:' + pid, ui_icon(pid) or product.get('custom_emoji_id')))
+7124:send(api, cid, '📦 <b>أسماء المنتجات</b>\n\nاختر المنتج الذي تريد وضع أيقونة متحركة بجانب اسمه:',
+7125:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+7134:'seticon:' + pid, ui_icon(pid) or product.get('custom_emoji_id')))
+7144:buttons.append(btn(category_name, 'seticon:' + category_id, ui_icon(category_id)))
+7151:buttons.append(btn(label, 'seticon:' + category_id, ui_icon(category_id)))
+7154:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+7160:buttons = [btn(label, 'seticon:' + key, ui_icon(key)) for key, label in UI_ICON_LABELS.items()]
+7162:buttons.append(btn(row[1], 'seticon:pay_custom_' + str(row[0]), ui_icon('pay_custom_' + str(row[0]))))
+7165:kb(rows + [[btn('↩️ رجوع', 'admin:icons')]]))
+7204:emoji = next((entity.get('custom_emoji_id') for entity in entities
+7205:if entity.get('type') == 'custom_emoji' and entity.get('custom_emoji_id')), None)
+7212:conn.execute('INSERT OR REPLACE INTO category_icons VALUES (?,?)', (pid, str(emoji)))
+7215:G['PRODUCTS'][pid]['custom_emoji_id'] = str(emoji)
+7230:kb([[btn('➕ إضافة أيقونة أخرى', 'admin:icons')], [btn('🛍 معاينة المنتجات', 'products')]]))
+7485:return ui_icon(pid)
+7502:rows = [[btn(tr(cid,'المنتجات','Products'),'products',ui_icon('ui_products'),style='primary'), btn(tr(cid,'شحن الرصيد','Top up'),'wallet:topup',ui_icon('ui_topup'),style='primary')], [btn(tr(cid,'الإحالات','Referrals'),'referrals',ui_icon('
+7503:rows.append([btn(tr(cid, '📢 مجتمع SAU2030 DIGITAL', '📢 SAU2030 DIGITAL Community'), 'community', ui_icon('ui_community'), style='primary')])
+7505:rows.append([btn('لوحة الطلبات', 'admin', ui_icon('ui_admin'), style='primary')])
+7509:buttons = [btn(category_label(pid, cid), 'product:' + pid, ui_icon(pid) or p.get('custom_emoji_id'), style=category_button_style(pid)) for pid, p in G['PRODUCTS'].items() if category_visible(pid)]
+7513:buttons += [btn(name(category_id, cid), 'product:' + category_id, ui_icon(category_id), style=category_button_style(category_id)) for category_id, category_name in custom_categories if category_visible(category_id)]
+7541:rows.append([btn(label, 'options:' + pid, ui_icon(pid), style='success' if is_available else 'danger')])
+7542:rows += [[btn(tr(cid, 'الرئيسية', 'Home'), 'home', ui_icon('ui_home'))]]
+7543:send(api, cid, tr(cid, '🛍 <b>المنتجات</b>\nاختر الخدمة:', '🛍 <b>Products</b>\nChoose a service:'), product_keyboard(cid, rows))
+7551:text = '💱 أسعار المنتجات ثابتة بالدولار USD\nيظهر التحويل للريال السعودي عند الدفع فقط.'
+7612:send(api, cid, '👁 <b>إظهار وإخفاء المنتجات</b>\n\nاختر القسم:', kb(rows + [[btn('↩️ لوحة الإدارة', 'admin')]]))
+7697:rows = [[btn(tr(cid, '🛒 شراء الآن', '🛒 Buy now'), 'buy:' + pid, style='success'), details]] if available else [[btn(tr(cid, '🔴 غير متوفر', '🔴 Unavailable'), 'item:' + pid, style='danger')]]
+7729:btn(tr(cid, 'الرئيسية', 'Home'), 'home', ui_icon('ui_home'))]]))
+7796:rows.append([btn(label, 'item:' + v['id'], p.get('custom_emoji_id') if variant_icon is None else variant_icon, style='danger' if sold_out else 'success')])
+7837:text += '\n\n' + esc(tr(cid, 'أسعار الكميات — تواصل مع الدعم:', 'Bulk prices — contact support:'))
+7846:order_label = tr(cid, '🛒 شراء الآن • ', '🛒 Buy now • ') + price(cid, pid)
+7886:balance_icon = ui_icon('ui_wallet_balance')
+7888:text = tr(cid, '<b>محفظة SAU2030</b>\n\n', '<b>SAU2030 Wallet</b>\n\n')
+7890:rows = [[btn(tr(cid, 'إضافة رصيد', 'Add funds'), 'wallet:topup', ui_icon('ui_wallet_add'), style='success'),
+7891:btn(tr(cid, 'تحويل', 'Transfer'), 'wallet:transfer', ui_icon('ui_wallet_transfer'), style='primary')],
+7892:[btn(tr(cid, 'الرجوع للقائمة', 'Back to Menu'), 'home', ui_icon('ui_wallet_back'), style='primary')]]
+7907:rows.append([btn(tr(cid, 'رجوع', 'Back'), 'wallet', style='primary')])
+7921:[btn('Crypto Pay', f'topupcrypto:{value}', ui_icon('pay_cryptopay'), style='success')],
+7922:[btn('Bybit / USDT', f'topupbybit:{value}', ui_icon('pay_bybit'), style='success')]
+7925:rows.append([btn(method[1], f'topupmanual:{method[0]}:{value}', ui_icon('pay_custom_' + str(method[0])), style='success')])
+==HITS subscriptions.py 5==
+76:[s.btn('رجوع','subadmin')]]
+125:if page_number:nav.append(s.btn(s.tr(cid,'السابق','Previous'),'subs:'+str(page_number-1)))
+126:if len(rows)>6:nav.append(s.btn(s.tr(cid,'التالي','Next'),'subs:'+str(page_number+1)))
+143:return s.send(api,cid,s.tr(cid,'يوجد طلب تجديد لهذا الاشتراك. راجع طلباتك أو تواصل مع الدعم.',
+146:return s.send(api,cid,s.tr(cid,'تغيّرت إعدادات هذه الباقة. تواصل مع الدعم للتجديد بنفس المدة.',
+==HITS sync_client.py 7==
+244:lines = [store.tr(cid, "<b>طلباتي الأخيرة</b>", "<b>My recent orders</b>")]
+254:[store.btn(store.tr(cid, "رجوع", "Back"), "home")]
+304:), store.kb([[store.btn(store.tr(cid, "رجوع", "Back"), "wallet", style="primary")]]))
+328:[store.btn(store.tr(cid, "الرجوع للمحفظة", "Back to Wallet"), "wallet", style="primary")]
+377:cid, "✅ تم شحن المحفظة بنجاح.", "✅ Wallet topped up successfully."
+414:store.send(api, cid, f"✅ تم اعتماد شحن المحفظة بمبلغ {store.esc(amount_sar)} SAR.\n"
+416:store.send(api, actor, f"✅ تم شحن محفظة العميل <code>{cid}</code> "
+==HITS telegram_payments.py 2==
+42:s.send(api,cid,'🎁 <b>الدفع بهدايا تيليجرام</b>\n\n'+s.summary(cid,pid)+'\n\nأرسل الهدية إلى حساب الدعم <b>@m7mmd2030_1</b> بعد الاتفاق على نوع الهدية وقيمتها معه.\nرقم الطلب: <code>'+ref+'</code>\n\n⚠️ الهدية لا تُعتبر مدفوعة تلقائيًا؛ سيُر
+72:s.send(api,row[0],'❌ لم يتم تأكيد وصول الهدية. تواصل مع الدعم واذكر رقم الطلب <code>'+ref+'</code>.')
+==HITS telegram_product_admin.py 2==
+70:return bot.send_menu(cid, "تمت إضافة المنتج ✅\nأضف بيانات التسليم ليصبح متاحًا للشراء.", [
+76:bot.send_menu(cid, "عندك منتج قيد الإضافة. رد على الرسالة التالية أو اضغط إلغاء.",
+==HITS telegram_stock_admin.py 2==
+30:f"المتوفر الآن {result['product_count']}. الإعلان في طابور الإرسال.", [back])
+41:return bot.send_menu(cid, "تعذر تحميل المنتجات. حاول مرة ثانية.", [back])
+==HITS welcome_editor.py 48==
+14:'ui_welcome_photo': '🖼️ تغيير صورة الترحيب',
+15:'ui_welcome_remove': 'حذف صورة الترحيب',
+23:'ui_products': ('🛍️ المنتجات', '🛍️ Products'),
+25:'ui_main_wallet': ('💳 المحفظة', '💳 Wallet'),
+26:'ui_account': ('👛 المحفظة', '👛 Wallet'),
+31:'ui_referrals': ('💎 الإحالات', '💎 Referrals'),
+32:'ui_main_referrals': ('💎 الإحالات', '💎 Referrals'),
+33:'ui_main_support': ('🆘 الدعم', '🆘 Support'),
+34:'ui_main_settings': ('⚙️ الإعدادات', '⚙️ Settings'),
+36:'ui_main_owner': ('⚙️ لوحة المالك', '⚙️ Owner Panel'),
+42:'ui_shop_search': ('🔍 ابحث عن المنتجات', '🔍 Search products'),
+43:'ui_shop_available': ('✅ المتوفر', '✅ Available'),
+44:'shop_all_products': ('🛍️ جميع المنتجات', '🛍️ All products'),
+68:return s.btn(s.ui_label(key, LABELS[key]), action, s.ui_icon(key))
+74:return s.btn(s.ui_label(key, default), action, s.ui_icon(key), style=style)
+81:icon = s.ui_icon(key)
+83:button['icon_custom_emoji_id'] = icon
+116:title = ('🧭 <b>القائمة الرئيسية A</b> — ابحث عن الزر أو اختره من القائمة.'
+118:'🛍️ <b>صفحة المنتجات والأقسام</b> — ابحث عن الزر أو اختره من القائمة.')
+122:rows.append([s.btn('↩️ رجوع لإدارة الأسماء والأيقونات', 'admin:buttonlabels')])
+133:[s.btn('↩️ رجوع للقائمة', 'buttonmenu:' + kind)]]))
+169:[s.btn('↩️ رجوع', 'buttonmenu:' + kind)]]))
+172:rows.append([s.btn('↩️ رجوع', 'buttonmenu:' + kind)])
+185:[home_web_app_button(cid, 'ui_open_store', '🌐 فتح الموقع', '🌐 Open Mini App', 'https://soqid-store.vercel.app')],
+186:[home_button(cid, 'ui_products', '🛍️ المنتجات', '🛍️ Products', 'merchant:shop', style='primary'),
+187:home_button(cid, 'ui_main_wallet', '💳 المحفظة', '💳 Wallet', 'wallet')],
+188:[home_button(cid, 'ui_main_referrals', '🌟 الإحالات', '🌟 Referrals', 'referrals'),
+189:home_button(cid, 'ui_main_support', '🆘 الدعم', '🆘 Support', 'support', style='danger')],
+190:[home_button(cid, 'ui_main_settings', '⚙️ الإعدادات', '⚙️ Settings', 'settings:lang')],
+196:rows.append([home_button(cid, 'ui_main_owner', '⚙️ لوحة المالك', '⚙️ Owner Panel', 'admin', style='primary')])
+197:rows.append([home_button(cid, 'ui_welcome_photo', '🖼️ تغيير صورة الترحيب', '🖼️ Change welcome image', 'welcome:photo', style='primary')])
+282:[s.btn(s.tr(cid, '💬 الدعم وطلبات الجملة', '💬 Support & bulk orders'), 'support', style='primary')],
+283:[s.btn(s.tr(cid, 'الإحالات', 'Referrals'), 'referrals'),
+302:pages.append(s.btn(s.tr(cid, 'السابق', 'Previous'), f'wholesale:{section}:{page - 1}'))
+304:pages.append(s.btn(s.tr(cid, 'التالي', 'Next'), f'wholesale:{section}:{page + 1}'))
+368:s.send(api, cid, '✅ تم حفظ الرسالة الترحيبية.' if row[0] == 'welcome_text' else '✅ تم حفظ صورة الترحيب.')
+409:icon = s.ui_icon(key)
+411:button['icon_custom_emoji_id'] = icon
+421:icon = s.ui_icon('ui_admin')
+423:button['icon_custom_emoji_id'] = icon
+433:s.kb([[s.btn('🧭 القائمة الرئيسية A', 'buttonmenu:mainA')],
+434:[s.btn('🛍️ صفحة المنتجات والأقسام', 'buttonmenu:shopA')]]))
+465:'📜 <b>سياسة SOQID AI</b>\n\nتوضح هذه السياسة آلية الشراء والدعم للمنتجات الرقمية. تختلف المواصفات ومدة الضمان بحسب صفحة كل منتج.\n\n<b>1. قبل الشراء</b>\nيرجى مراجعة وصف المنتج والسعر والمدة وطريقة التسليم والتوفر والضمان قبل الدفع.\n\n<b>2
+466:'📜 <b>SOQID AI Policy</b>\n\nThis policy explains how purchases and support work for digital products. Product features and warranty periods vary; check each product page for details.\n\n<b>1. Before purchasing</b>\nPlease review the produc
+470:'🎬 <b>شرح استخدام متجر SOQID</b>\n\n<b>1. الدخول إلى المتجر</b>\nافتح المتجر من بوت SOQID داخل تيليجرام؛ لا تحتاج إلى إنشاء حساب أو إدخال بريد إلكتروني. سيتعرّف المتجر على حسابك تلقائيًا لتتمكن من الشراء ومتابعة طلباتك. يمكنك فتح soqid.app 
+471:'🎬 <b>SOQID Store Guide</b>\n\n<b>1. Opening the store</b>\nOpen the store from the SOQID bot in Telegram. No account or email registration is needed. The store recognizes your Telegram account automatically, so you can shop and track your 
+485:s.send(api, cid, '✅ تم حذف صورة الترحيب.')
+493:prompt = 'أرسل صورة الترحيب الآن.' if photo else 'أرسل نص الترحيب الجديد ' + ('بالعربية' if lang == 'ar' else 'بالإنجليزية') + ' (حتى 1500 حرف).'
+==CATALOG==
+<class 'dict'> ['bot_username', 'support_username', 'custom_icons_enabled', 'products']
+{'bot_username': 'SAU2030_bot', 'support_username': '', 'custom_icons_enabled': True, 'products': [{'id': 'chatgpt', 'name': 'ChatGPT', 'description': 'مساعد ذكاء اصطناعي للمحادثة والكتابة والمساعدة في المهام.', 'color': '#10a37f', 'custom_emoji_id': '5310259124817134249'}, {'id': 'youtube', 'name': 'YouTube', 'product': 'YouTube Premium لمدة شهر', 'description': 'استمتع بمشاهدة YouTube بدون إعلانات، وتشغيل الفيديوهات في الخلفية، وإمكانية تنزيل المحتوى للمشاهدة بلا إنترنت، بالإضافة إلى مزايا YouTube Music Premium.', 'price': 15, 'currency': 'ر.س', 'color': '#ff0033', 'custom_emoji_id': '5330032308139343696'}, {'id': 'canva', 'name': 'Canva', 'description': 'أداة لإنشاء التصاميم والمحتوى المرئي.', 'color': '#00c4cc', 'custom_emoji_id': '5796214303329620386'}, {'id': 'gemini', 'name': 'Gemini', 'description': 'مساعد ذكاء اصطناعي للمحادثة والكتابة وتحليل المحتوى.', 'color': '#4285f4', 'custom_emoji_id': '5312057964494874871'}, {'id': 'capcut', 'name': 'CapCut', 'description': 'أداة لتحرير الفيديو وإعداد المقاطع.', 'color': '#d5d8e5', 'custom_emoji_id': '5364339557712020484'}, {'id': 'claude', 'name': 'Claude', 'description': 'اختر منتج Claude المناسب لك.', 'color': '#d97757', 'custom_emoji_id': '6174520215376763867'}, {'id': 'grok', 'name': 'Grok', 'description': 'مساعد ذكاء اصطناعي للمحادثة والإجابة عن الأسئلة.', 'color': '#809dff', 'custom_emoji_id': '5319288443153445517'}, {'id': 'netflix', 'name': 'NETFLIX', 'product': 'NETFLIX', 'description': 'اشتراك Netflix لمشاهدة الأفلام والمسلسلات والمحتوى الترفيهي.', 'color': '#E50914', 'custom_emoji_id': '5366477429223209600'}, {'id': 'iptv', 'name': 'IPTV', 'description': 'اشتراكات IPTV للمشاهدة عبر الأجهزة المدعومة.', 'color': '#6c63ff', 'custom_emoji_id': '5963214606166925280'}]}
