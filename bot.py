@@ -265,6 +265,35 @@ def _initialize_runtime():
  threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
  _RUNTIME_INITIALIZED = True
 
+def sync_store_menu(api, chat_id=None):
+ scope = {'chat_id': int(chat_id)} if chat_id else {}
+ label = 'private' if scope else 'default'
+ desired = welcome_editor.chat_menu_button()
+ def matches(current):
+  return (current.get('type') == 'web_app' and current.get('text') == desired['text']
+          and current.get('web_app',{}).get('url') == desired['web_app']['url'])
+ current = api.call('getChatMenuButton', **scope) or {}
+ if matches(current):
+  print('Mini App menu verified:',label,True,flush=True)
+  return True
+ changed = api.call('setChatMenuButton',menu_button=desired,**scope)
+ current = api.call('getChatMenuButton',**scope) or {}
+ if changed and not matches(current):
+  # Telegram may still return the preceding menu immediately after a write.
+  time.sleep(3)
+  current = api.call('getChatMenuButton',**scope) or {}
+ ok = matches(current)
+ print('Mini App menu verified:', label, ok, 'type:', current.get('type'),
+       'set:', bool(changed), 'url matched:', current.get('web_app',{}).get('url') == desired['web_app']['url'], flush=True)
+ return ok
+
+
+def configure_store_menus(api):
+ sync_store_menu(api)
+ if ADMIN_ID:
+  sync_store_menu(api, ADMIN_ID)
+
+
 def main():
  _initialize_runtime()
  if os.getenv('STOREFRONT_MODE') == 'notifications':
@@ -286,12 +315,8 @@ def main():
  if ADMIN_ID:
   # Keep the owner and customer menus aligned across restarts.
   a.call('setMyCommands',commands=commands,scope={'type':'chat','chat_id':ADMIN_ID})
-  a.call('setChatMenuButton',chat_id=ADMIN_ID,menu_button=welcome_editor.chat_menu_button())
- menu = welcome_editor.chat_menu_button()
- a.call('setChatMenuButton',menu_button=menu)
- current_menu = a.call('getChatMenuButton') or {}
- print('Mini App menu verified:',current_menu.get('type') == 'web_app' and
-       current_menu.get('web_app',{}).get('url') == menu['web_app']['url'],flush=True)
+ import threading
+ threading.Thread(target=configure_store_menus,args=(a,),name='store-menu',daemon=True).start()
  if 'broadcast_new_products' in globals():broadcast_new_products(a)
  # Keep maintenance/broadcast work off the message polling path.
  # One worker preserves the original ordering and prevents overlapping ticks.
@@ -390,6 +415,9 @@ def main():
      else:required_group.prompt(a,c)
      continue
     if txt.startswith('/start'):
+     # Repair legacy per-chat commands for the owner without delaying the welcome.
+     if c==ADMIN_ID:
+      threading.Thread(target=sync_store_menu,args=(a,c),daemon=True).start()
      # /start always escapes any stuck admin/input state and shows welcome.
      try:
       with storefront.db() as state_db:state_db.execute('DELETE FROM admin_state WHERE cid=?',(c,))

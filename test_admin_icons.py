@@ -156,6 +156,22 @@ class AdminIconTests(unittest.TestCase):
         self.bot.action(self.api, self.admin, 'store:guide')
         self.assertEqual(self.api.buttons()[0]['web_app'], site['web_app'])
 
+    def test_menu_sync_updates_legacy_menu_and_verifies_without_rewriting(self):
+        import welcome_editor
+        from unittest.mock import Mock
+        expected = welcome_editor.chat_menu_button()
+        for cid in (None, self.admin):
+            scope = {'chat_id': int(cid)} if cid else {}
+            api = Mock()
+            api.call.side_effect = [{'type': 'commands'}, True, {'type': 'commands'}, expected]
+            with patch.object(self.bot.time, 'sleep'):
+                self.assertTrue(self.bot.sync_store_menu(api, cid))
+            self.assertEqual(api.call.call_args_list[1].kwargs, dict(scope, menu_button=expected))
+            api = Mock()
+            api.call.return_value = expected
+            self.assertTrue(self.bot.sync_store_menu(api, cid))
+            api.call.assert_called_once_with('getChatMenuButton', **scope)
+
     def test_channel_settings_buttons_are_listed_and_decorated(self):
         import merchant_catalog
 
