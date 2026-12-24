@@ -1,11 +1,10 @@
-bottom nav 572
-bottom nav 610
-bottom nav 859
-bottom nav 863
+safe back 2
+safe back 3
+safe back 4
 Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 14, in <module>
-    m.write_text(mt); ast.parse(mt); print('merchant parse ok')
-                      ~~~~~~~~~^^^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 13, in <module>
+    mt=''.join(out); m.write_text(mt); ast.parse(mt); print('merchant parse ok')
+                                       ~~~~~~~~~^^^^
   File "/usr/lib/python3.14/ast.py", line 46, in parse
     return compile(source, filename, mode, flags,
                    _feature_version=feature_version, optimize=optimize)
@@ -13,9 +12,9 @@ Traceback (most recent call last):
     s.btn(s.tr(cid, "🔄 تحديث", "🔄 Refresh"), f"merchant:section:{category}:{page}", style="primary")])
 IndentationError: unexpected indent
 .....                                                                    [100%]
-5 passed in 0.15s
+5 passed in 0.81s
 TESTS_OK
 Sorry: IndentationError: unexpected indent (merchant_catalog.py, line 575)COMPILE_FAIL
- INSPECT.txt         | 625 ++--------------------------------------------------
- merchant_catalog.py |  18 +-
- 2 files changed, 29 insertions(+), 614 deletions(-)
+ INSPECT.txt         | 18 +++++++-----------
+ merchant_catalog.py | 12 ++++++------
+ 2 files changed, 13 insertions(+), 17 deletions(-)

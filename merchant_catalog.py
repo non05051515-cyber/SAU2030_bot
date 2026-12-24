@@ -609,9 +609,9 @@ def bestsellers(api, cid):
     if not rows:
         text += "\n\n" + s.tr(cid, "سيظهر الترتيب بعد اكتمال أول طلبات البيع.",
                                 "Products will appear here after the first completed sales.")
-    _back = "home" if category in ("all_products", "available") else "merchant:folders"
+    _back = "merchant:shop"
     rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
-    rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
+    rows.append([bl.nav_btn(s, cid, "nav_refresh", "merchant:shop")])
     return s.send(api, cid, text, s.kb(rows))
 
 
@@ -860,15 +860,15 @@ def install(namespace):
         rows.extend(display_row(i) for i, (name, _) in enumerate(MINI_PRODUCTS)
                     if query.casefold() in name.casefold())
         if not rows:
-            _back = "home" if category in ("all_products", "available") else "merchant:folders"
+            _back = "merchant:shop"
             rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
-            rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
+            rows.append([bl.nav_btn(s, cid, "nav_refresh", "merchant:shop")])
             return s.send(api, cid,
                 s.tr(cid, "لم أجد منتجًا بهذا الاسم. جرّب كلمة أخرى.", "No matching products. Try another search term."),
                 s.kb(rows))
-        _back = "home" if category in ("all_products", "available") else "merchant:folders"
+        _back = "merchant:shop"
         rows.append([bl.nav_btn(s, cid, "nav_back", _back), bl.nav_btn(s, cid, "nav_main", "home")])
-        rows.append([bl.nav_btn(s, cid, "nav_refresh", f"merchant:section:{category}:{page}")])
+        rows.append([bl.nav_btn(s, cid, "nav_refresh", "merchant:shop")])
         return s.send(api, cid,
             s.tr(cid, f"🔍 نتائج البحث عن: <b>{s.esc(query)}</b>", f"🔍 Search results for: <b>{s.esc(query)}</b>"),
             s.kb(rows))
