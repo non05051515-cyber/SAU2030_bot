@@ -506,6 +506,23 @@ def description_preview(api, cid, pid):
               [s.btn("رجوع", "merchant:describe")]]))
 
 
+def aikeys(api, cid, mid=None):
+    ar = s.lang(cid) == "ar"
+    keys = ("claude", "codex", "capcut", "key", "api")
+    rows = []
+    for p in central_products():
+        hay = f"{p.get('id','')} {p.get('name_ar','')} {p.get('name_en','')} {p.get('category','')}".lower()
+        if not any(k in hay for k in keys): continue
+        title = product_label(p, s.lang(cid))
+        label = s.ui_label(p["id"], title)
+        prefix = "\u0645\u0641\u062a\u0627\u062d " if ar else "Key: "
+        if "key" not in label.lower() and prefix.strip() not in label: label = prefix + label
+        rows.append([bl.product_btn(s, cid, p["id"], label, f"merchant:product:{p['id']}", icon=brand_icon(p))])
+    rows.append([bl.nav_btn(s, cid, "nav_back", "home"), bl.nav_btn(s, cid, "nav_main", "home")])
+    text = "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI" if ar else "AI Keys"
+    return s.edit_or_send(api, cid, mid, text, rows)
+
+
 def folders(api, cid, mid=None):
     ar = s.lang(cid) == "ar"
     groups = {}

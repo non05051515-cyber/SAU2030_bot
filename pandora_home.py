@@ -9,10 +9,11 @@ import secrets
 
 HOME_BUTTONS = (
     ("home_website", "🌐 فتح الموقع", "Open Website"),
-    ("home_settings", "Settings", "Settings"),
-    ("home_ownerbuttons", "Edit buttons", "Edit buttons"),
-    ("home_welcome", "Welcome image", "Welcome image"),
-    ("home_shop", "Products", "Products"),
+    ("home_settings", "\u2699\ufe0f \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a", "Settings"),
+    ("home_ownerbuttons", "\U0001f39b \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0623\u0632\u0631\u0627\u0631", "Edit buttons"),
+    ("home_welcome", "\U0001f5bc \u062a\u063a\u064a\u064a\u0631 \u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628", "Welcome image"),
+    ("home_shop", "\U0001f6cd \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a", "Products"),
+    ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI", "AI Keys"),
     ("home_ai_keys", "\U0001f511 \u0645\u0641\u0627\u062a\u064a\u062d AI", "AI Keys"),
     ("home_wallet", "💰 المحفظة", "💰 Wallet"),
     ("home_orders", "📦 طلباتي", "📦 Orders"),
@@ -72,14 +73,14 @@ def install(storefront):
             "Choose a service:"
         )
         rows = [
-            [home_button("home_website", url=storefront.miniapp_url(), style="primary")],
-            [home_button("home_shop", "merchant:shop", style="primary"), home_button("home_wallet", "wallet")],
+            [home_button(storefront, cid, "home_website", url=storefront.miniapp_url(), style="primary")],
+            [home_button(storefront, cid, "home_shop", "merchant:shop", style="primary"), home_button(storefront, cid, "home_wallet", "wallet")],
             [home_button(storefront, cid, "home_ai_keys", "merchant:aikeys", style="primary")],
-            [home_button("home_referrals", "referrals"), home_button("home_orders", "myorders")],
-            [home_button("home_support", "support", style="danger")],
-            [home_button("home_settings", "settings:lang"), home_button("home_language", "settings:lang")],
-            [home_button("home_profile", "profile"), home_button("home_api", "api")],
-            [home_button("home_supplier", "support")],
+            [home_button(storefront, cid, "home_referrals", "referrals"), home_button(storefront, cid, "home_orders", "myorders")],
+            [home_button(storefront, cid, "home_support", "support", style="danger")],
+            [home_button(storefront, cid, "home_settings", "settings:lang"), home_button(storefront, cid, "home_language", "settings:lang")],
+            [home_button(storefront, cid, "home_profile", "profile"), home_button(storefront, cid, "home_api", "api")],
+            [home_button(storefront, cid, "home_supplier", "support")],
         ]
         if cid == storefront.G.get("ADMIN_ID"):
             rows.append([home_button(storefront, cid, "home_owner", "admin"), storefront.btn("🖼️ تغيير صورة الترحيب", "welcome:photo", style="primary"), storefront.btn("🎛️ تعديل الأزرار", "ownerbuttons:menu", style="primary")])
@@ -214,6 +215,7 @@ def _install_owner_button_editor(storefront):
             [storefront.btn("🏠 أزرار الصفحة الرئيسية", "ownerbuttons:list:home:0")],
             [storefront.btn("🛍 زر صفحة المنتجات", "ownerbuttons:list:shop:0")],
             [storefront.btn("↩️ لوحة المالك", "admin")],
+            [storefront.btn("Navigation", "ownerbuttons:list:navigation:0", style="primary"), storefront.btn("Sections", "ownerbuttons:list:sections:0", style="primary")],
         ]
         storefront.send(api, cid,
             "🎨 <b>تعديل اسم الزر والأيقونة المتحركة</b>\n\nاختر المنتجات أو الأقسام أو أزرار الصفحات:",
@@ -311,7 +313,7 @@ def _install_owner_button_editor(storefront):
             [storefront.btn("✏️ تعديل الاسم المتحركة", "ownerbuttons:edit:" + token)],
             [storefront.btn("🎞 تغيير الأيقونة فقط", "ownerbuttons:icon:" + token)],
         ]
-        if kind != "home":
+        if kind not in ("home", "navigation", "sections"):
             rows.append([storefront.btn(visibility_text, "ownerbuttons:hide:" + token)])
         rows += [
             [storefront.btn("🧹 مسح الاسم والأيقونة المخصصة", "ownerbuttons:reset:" + token)],

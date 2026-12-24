@@ -1,71 +1,39 @@
-Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 11, in <module>
-    repre('pandora_home.py',r'^(.*"'+k+r'", )"[^"]*"',r'\g<1>"'+v+'"','label '+k,re.M)
-    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply_layout.py", line 5, in repre
-    t=R(p); t2,n=re.subn(pat,new,t,count=1,flags=flags); print(('OK ' if n else 'MISS ')+p+' '+name)
-                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/re/__init__.py", line 238, in subn
-    return _compile(pattern, flags).subn(repl, string, count)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/re/__init__.py", line 377, in _compile_template
-    return _sre.template(pattern, _parser.parse_template(repl, pattern))
-                                  ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/re/_parser.py", line 1061, in parse_template
-    raise s.error('bad escape %s' % this, len(this)) from None
-re.PatternError: bad escape \u at position 6
-MISS animated_button_icons.py strip fallback
-animated test lines ["            {'text': 'إبلاغ عن مشكلة', 'callback_data': 'support', 'style': 'danger'},", "            {'text': 'تواصل مع الدعم', 'callback_data': 'support'},", "            {'text': '🛒 المنتجات', 'callback_data': 'products', 'icon_custom_emoji_id': '12345'},", "            {'text': 'عرض جديد', 'url': 'https://example.com'},", "        self.assertEqual(decorated['inline_keyboard'][0][2]['text'], 'المنتجات')", "            self.assertEqual({k: v for k, v in before.items() if k not in ('text', 'icon_custom_emoji_id')},", "                             {k: v for k, v in after.items() if k not in ('text', 'icon_custom_emoji_id')})", '    def test_reply_buttons_keep_the_text_used_to_dispatch_actions(self):', "        original = {'keyboard': [['👛 Wallet', {'text': '🌐 اللغة / Language'}]], 'resize_keyboard': True}", "            {'text': 'Wallet', 'icon_custom_emoji_id': '10'},", "            {'text': 'اللغة / Language', 'icon_custom_emoji_id': '20'},", "            {'text': '🇸🇦 العربية', 'callback_data': 'lang:ar'},", "            {'text': 'Plan 👩🏽\u200d💻 | 49.99 ﷼ | 📦 10', 'callback_data': 'item:plan'},", "            {'text': '🛒 ×2️⃣', 'callback_data': 'chooseqty:plan:2'},", "        self.assertEqual([button['text'] for button in buttons],", "        markup = {'inline_keyboard': [[{'text': 'Pay', 'pay': True, 'style': 'primary'}]]}", "                         {'text': 'Pay', 'pay': True, 'style': 'primary', 'icon_custom_emoji_id': '10'})"]
+OK pandora_home.py label home_settings
+OK pandora_home.py label home_ownerbuttons
+OK pandora_home.py label home_welcome
+OK pandora_home.py label home_shop
+OK pandora_home.py home rows fix
+MISS pandora_home.py admin row fix
+MISS pandora_home.py title dict
+OK pandora_home.py menu groups
+MISS pandora_home.py button_items
+OK pandora_home.py detail hide
+done
+OK animated_button_icons.py strip fallback
+['    result = dict(button, text=clean_label(button["text"]) or button["text"], icon_custom_emoji_id=icon_id)', "            result['icon_custom_emoji_id'] = icon", '        return result']
 OK pandora_home.py ai keys key
 OK pandora_home.py ai keys row
-Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply2.py", line 18, in <module>
-     repre('merchant_catalog.py',r'(def folders\()','''def aikeys(api, cid, mid=None):
-     ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        ar = s.lang(cid) == "ar"
-        ^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<14 lines>...
-    
-    
-    \\1''','aikeys fn')
-    ^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/apply2.py", line 5, in repre
-    t=R(p); t2,n=re.subn(pat,new,t,count=1,flags=flags); print(('OK ' if n else 'MISS ')+p+' '+name)
-                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/re/__init__.py", line 238, in subn
-    return _compile(pattern, flags).subn(repl, string, count)
-           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/re/__init__.py", line 377, in _compile_template
-    return _sre.template(pattern, _parser.parse_template(repl, pattern))
-                                  ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.14/re/_parser.py", line 1061, in parse_template
-    raise s.error('bad escape %s' % this, len(this)) from None
-re.PatternError: bad escape \u at position 432 (line 10, column 19)
+OK merchant_catalog.py aikeys fn
+MISS merchant_catalog.py aikeys callback
+done2
+...F                                                                     [100%]
+=================================== FAILURES ===================================
+______________________________ test_source_layout ______________________________
 
-==================================== ERRORS ====================================
-________________ ERROR collecting test_animated_button_icons.py ________________
-test_animated_button_icons.py:5: in <module>
-    import bot
-bot.py:426: in <module>
-    install(globals())
-storefront.py:9978: in install
-    apply_icon_overrides()
-storefront.py:690: in apply_icon_overrides
-    with db() as conn:
-         ^^^^
-storefront.py:45: in db
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-/usr/lib/python3.14/pathlib/__init__.py:1012: in mkdir
-    os.mkdir(self, mode)
-E   PermissionError: [Errno 13] Permission denied: '/data'
-------------------------------- Captured stdout --------------------------------
-Pandora probe: missing PANDORA_API_KEY
+    def test_source_layout():
+        mc=open("merchant_catalog.py").read(); ph=open("pandora_home.py").read()
+        assert 'section(api, cid, None, "all_products", page)' in mc
+>       assert "merchant:folders" in mc and "nav_folders" in mc and "{page+1}/{pages}" in mc
+E       assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+
+test_button_layout.py:36: AssertionError
 =========================== short test summary info ============================
-ERROR test_animated_button_icons.py - PermissionError: [Errno 13] Permission denied: '/data'
-!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
-1 error in 0.43s
+FAILED test_button_layout.py::test_source_layout - assert ('merchant:folders' in '"""Merchant catalogue and owner-configured product announcements."""\nimport re\nfrom decimal import Decimal, ROUND_H...نسيق: البريد الإلكتروني | كلمة المرور \\n\\nالوصول إلى البريد الإلكتروني: \\nhttps://sengare.art/check-inbox"\n ]\n]\n')
+1 failed, 3 passed in 0.04s
 TESTS_FAIL
-Sorry: IndentationError: unexpected indent (pandora_home.py, line 243)COMPILE_FAIL
- INSPECT.txt     | 96 ++++++++++++++++++++++++++++++++++++++-------------------
- pandora_home.py |  2 ++
- 2 files changed, 67 insertions(+), 31 deletions(-)
+Sorry: IndentationError: unexpected indent (pandora_home.py, line 245)COMPILE_FAIL
+ INSPECT.txt              | 95 +++++++++++++++---------------------------------
+ animated_button_icons.py |  2 +-
+ merchant_catalog.py      | 17 +++++++++
+ pandora_home.py          | 26 +++++++------
+ 4 files changed, 61 insertions(+), 79 deletions(-)
