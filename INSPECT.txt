@@ -1,65 +1,39 @@
-wallet keys added
-wallet_screen added
-home card 76
-pandora parse ok
-Shahid availability change pending: matching products = []
-Owner catalog update verified: custom_chatgpt_plus_applepay ('ai_accounts', '4.00', 0)
-Arabic descriptions warmup: 0 translated; 0 unavailable
-Product image failed: AttributeError
-
-eWarning: unclosed database in <sqlite3.Connection object at 0x7f7f7ce58d60>
-  conn.execute('CREATE TABLE IF NOT EXISTS crypto_orders (id TEXT PRIMARY KEY, cid INTEGER NOT NULL, pid TEXT NOT NULL, amount_usd TEXT NOT NULL, external_id TEXT, status TEXT NOT NULL)')
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ERROR
-
-======================================================================
-ERROR: test_live_brand_catalog_lists_five_brands_and_zero_stock (test_category_codes.CodePage.test_live_brand_catalog_lists_five_brands_and_zero_stock)
-----------------------------------------------------------------------
+pages at use 570
+merchant ok
+wallet_screen present False
+pandora ok
 Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_category_codes.py", line 22, in test_live_brand_catalog_lists_five_brands_and_zero_stock
-    self.bot.action(self.api,7,'merchant:section:chatgpt')
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 570, in action
-    return _previous_action_stars(a,c,x)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 563, in action
-    return _previous_action(a,c,x)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 798, in action
-    return section(api, cid, parts[2], page)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 569, in section
-    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
-                                 ^^^^^
-NameError: name 'pages' is not defined. Did you mean: 'page'?
-
-======================================================================
-ERROR: test_start_has_store_actions_and_owner_only_dashboard (test_category_codes.CodePage.test_start_has_store_actions_and_owner_only_dashboard)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_category_codes.py", line 43, in test_start_has_store_actions_and_owner_only_dashboard
-    self.bot.action(self.api,7,'merchant:shop')
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 570, in action
-    return _previous_action_stars(a,c,x)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 563, in action
-    return _previous_action(a,c,x)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 788, in action
-    return shop(api, cid)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 364, in shop
-    return section(api, cid, "all_products", page)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/merchant_catalog.py", line 569, in section
-    nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
-                                 ^^^^^
-NameError: name 'pages' is not defined. Did you mean: 'page'?
-
-----------------------------------------------------------------------
-Ran 7 tests in 1.614s
-
-FAILED (errors=2)
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.14/unittest/__main__.py", line 18, in <module>
+    main(module=None)
+    ~~~~^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/main.py", line 103, in __init__
+    self.parseArgs(argv)
+    ~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/unittest/main.py", line 142, in parseArgs
+    self.createTests()
+    ~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/unittest/main.py", line 153, in createTests
+    self.test = self.testLoader.loadTestsFromNames(self.testNames,
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+                                                   self.module)
+                                                   ^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/loader.py", line 207, in loadTestsFromNames
+    suites = [self.loadTestsFromName(name, module) for name in names]
+              ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_ai_sections.py", line 35, in <module>
+    assert 'merchant:section:ai_accounts' in welcome
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
 
 UNITTEST_RC 1
 .....                                                                    [100%]
 5 passed in 0.04s
 TESTS_OK
 COMPILE_OK
- INSPECT.txt     | 642 ++++++--------------------------------------------------
- pandora_home.py |   7 +
- 2 files changed, 66 insertions(+), 583 deletions(-)
+ INSPECT.txt         | 87 ++++++++++++++++++-----------------------------------
+ merchant_catalog.py |  1 +
+ 2 files changed, 30 insertions(+), 58 deletions(-)

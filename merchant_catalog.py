@@ -567,6 +567,7 @@ def section(api, cid, category, page=0):
         nav = []
     if page > 0: nav.append(bl.nav_btn(s, cid, "nav_prev", f"merchant:section:{category}:{page-1}"))
     nav.append(s.btn(f"{page+1}/{pages}", "noop", style="primary"))
+    pages = max(1, (len(candidates) + PAGE_SIZE - 1) // PAGE_SIZE)
     if page + 1 < pages: nav.append(bl.nav_btn(s, cid, "nav_next", f"merchant:section:{category}:{page+1}"))
     rows.append(nav)
     _back = "home" if category in ("all_products", "available") else "merchant:folders"
