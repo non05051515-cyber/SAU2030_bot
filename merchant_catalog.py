@@ -513,7 +513,7 @@ def aikeys(api, cid):
 
 
 def folders(api, cid):
-    ar = s.lang(cid) == "ar"
+    ar = getattr(s, 'lang', lambda c: 'ar')(cid) == "ar"
     data = catalog(); ai = ai_catalog(); groups = display_groups()
     rows = []
     for key in list(MINI_SECTION_ORDER) + [k for k in ("api_keys", "ai_accounts") if k not in MINI_SECTION_ORDER]:
