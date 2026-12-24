@@ -1,7 +1,44 @@
-pages at use 570
-merchant ok
-wallet_screen present False
-pandora ok
+# Use Docker's official Python mirror to avoid Docker Hub pull-rate limits.
+FROM public.ecr.aws/docker/library/python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY test_discounts.py email_codes.py test_email_codes.py order_inputs.py test_order_inputs.py subscriptions.py test_subscriptions.py product_details.py product_order.py product_announcements.py pandora_admin.py test_payment_execution.py test_sync_client.py payment_execution.py payment_diagnostics.py pandora_catalog_sync.py pandora_stock_notifications.py telegram_payments.py customer_inbox.py required_group.py channel_catalog.py bot.py pandora_home.py catalog.json storefront.py product_options.py discounts.py payment_methods.py imported_catalog.json iptv_extension.py broadcast_admin.py chatgpt_extension.py welcome_editor.py local_delivery.py private_messages.py loyalty.py runner.py sync_client.py group_notifications.py test_group_notifications.py ./
+COPY scripts/ ./scripts/
+COPY merchant_catalog.py telegram_product_admin.py telegram_stock_admin.py test_runner.py notification_bot.py test_notification_bot.py payment_mode.py test_payment_mode.py ./
+COPY assets/ ./assets/
+COPY otp_bridge.py category_codes.py test_category_codes.py catalog_language.py button_icons.py button_layout.py test_admin_icons.py test_button_names.py ./
+COPY animated_button_icons.py button_layout.py test_animated_button_icons.py ./
+COPY otp_service/ ./otp_service/
+RUN python -m unittest -v test_discounts test_payment_execution test_sync_client test_subscriptions test_order_inputs test_email_codes test_category_codes test_notification_bot test_runner otp_service.test_server test_admin_icons test_animated_button_icons test_group_notifications
+CMD ["python", "runner.py"]
+
+38 def home_button(storefront, cid, key, action=None, style=None, url=None):
+58 def install(storefront):
+60 def home(api, cid):
+95 def start(api, cid):
+99 def owner_panel(api, cid):
+121 storefront.G["show_home"] = home
+122 storefront.G["show_start"] = start
+127 def _install_owner_button_editor(storefront):
+129 def ensure_tables():
+140 def owner_only(cid):
+171 def button_items(kind, cid):
+224 def show_menu(api, cid):
+238 def show_list(api, cid, kind, page=0):
+270 def target(cid, token):
+277 def item_label(cid, kind, item_id):
+294 def category_hidden(item_id):
+302 def shop_hidden(item_id):
+310 def show_detail(api, cid, token, item=None):
+333 def set_icon(pid, emoji_id):
+339 storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = str(emoji_id)
+342 def emoji_entity(message):
+362 def show_edit_prompt(api, cid, token, kind, item_id, stage="label"):
+375 def finish_edit(api, cid, token, text):
+382 def owner_button_message(api, message):
+437 def owner_button_action(api, cid, value):
+474 storefront.G["PRODUCTS"][canonical]["custom_emoji_id"] = ""
+DOCKER TESTS ['test_discounts', 'test_payment_execution', 'test_sync_client', 'test_subscriptions', 'test_order_inputs', 'test_email_codes', 'test_category_codes', 'test_notification_bot', 'test_runner', 'test_server', 'test_admin_icons', 'test_animated_button_icons', 'test_group_notifications']
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
@@ -24,16 +61,29 @@ Traceback (most recent call last):
               ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
   File "/usr/lib/python3.14/unittest/loader.py", line 137, in loadTestsFromName
     module = __import__(module_name)
-  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_ai_sections.py", line 35, in <module>
-    assert 'merchant:section:ai_accounts' in welcome
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/test_animated_button_icons.py", line 5, in <module>
+    import bot
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/bot.py", line 426, in <module>
+    install(globals())
+    ~~~~~~~^^^^^^^^^^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/storefront.py", line 9978, in install
+    apply_icon_overrides()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/storefront.py", line 690, in apply_icon_overrides
+    with db() as conn:
+         ~~^^
+  File "/home/runner/work/SAU2030_bot/SAU2030_bot/storefront.py", line 45, in db
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 1012, in mkdir
+    os.mkdir(self, mode)
+    ~~~~~~~~^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/data'
 
 UNITTEST_RC 1
 .....                                                                    [100%]
-5 passed in 0.04s
+5 passed in 0.03s
 TESTS_OK
 COMPILE_OK
- INSPECT.txt         | 87 ++++++++++++++++++-----------------------------------
- merchant_catalog.py |  1 +
- 2 files changed, 30 insertions(+), 58 deletions(-)
+ INSPECT.txt | 72 ++++++++++++++++++++++++++++++++++++++++++++++++++-----------
+ 1 file changed, 60 insertions(+), 12 deletions(-)
