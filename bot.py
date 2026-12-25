@@ -3,6 +3,7 @@ import json,os,time,urllib.request,threading,http.client
 import required_group
 import animated_button_icons
 import owner_buttons
+import owner_dashboard
 import customer_inbox
 import telegram_payments
 from pathlib import Path
@@ -338,6 +339,7 @@ def main():
  threading.Thread(target=_run_embedded_capcut_sync,daemon=True).start()
  import payment_diagnostics
  payment_diagnostics.report(storefront)
+ print('Owner dashboard ready, wallet mode:',_pm.payment_mode(),flush=True)
  print('VEXA callback handler:', action.__module__ + '.' + action.__qualname__, flush=True)
  offset=0;print('Bot running...',flush=True)
  last_poll_log=0
@@ -368,6 +370,8 @@ def main():
       # Record the customer action before extension handlers can consume it.
       # Only log actions that reach the customer-facing bot, not admin actions.
       if c==ADMIN_ID or required_group.approved(c):
+       if c > 0 and c == q.get('from', {}).get('id'):
+        owner_dashboard.observe(storefront,c,data)
        storefront.track_customer_activity(q.get('from', {}).get('id'), value=data)
       if customer_inbox.action(a,c,data):continue
       if telegram_payments.action(a,c,data):continue
@@ -397,6 +401,7 @@ def main():
     register_admin(m.get('from'));save_user(c, m.get('from'));txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
     # Record incoming messages, including receipts and completed payment updates,
     # before specialist handlers consume them.
+    owner_dashboard.observe(storefront,c,command or MENU.get(owner_buttons.original_reply(txt),''),True)
     storefront.track_customer_activity(m.get('from', {}).get('id'), message=m)
     if telegram_payments.paid(a,m):continue
     # A payment receipt photo takes precedence over stale product-input prompts.
@@ -404,6 +409,7 @@ def main():
      with storefront.db() as receipt_db:
       awaiting_receipt=receipt_db.execute('SELECT 1 FROM receipts WHERE cid=?',(c,)).fetchone()
      if awaiting_receipt and storefront.receipt(a,m):continue
+    if owner_dashboard.message(storefront,a,m):continue
     if owner_buttons.message(storefront,a,m):continue
     txt=owner_buttons.original_reply(txt)
     if not txt.startswith('/start') and 'handle_order_input' in globals() and handle_order_input(a,m):continue
@@ -597,6 +603,7 @@ _initialize_runtime()
 # Older Telegram messages and reply keyboards can still target the retired panel.
 storefront.admin_panel = storefront.home
 owner_buttons.install(storefront)
+storefront.wallet_method = lambda api,cid,value: owner_dashboard.choices(storefront,api,cid,value)
 
 _previous_action = action
 def action(a,c,x):
@@ -610,6 +617,7 @@ _previous_action_stars=action
 def action(a,c,x):
     if x == 'admin': return storefront.home(a,c)
     if _pm.blocked_callback(x): return storefront._blocked_notice(a,c)
+    if owner_dashboard.handle(storefront,a,c,x): return
     return _previous_action_stars(a,c,x)
 handle_action=action
 

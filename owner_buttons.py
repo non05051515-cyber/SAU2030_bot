@@ -30,7 +30,8 @@ def install(s):
 def controls(s, cid):
     if not cid or cid != s.G.get('ADMIN_ID'):
         return []
-    return [[dict(s.btn('🎛️ تعديل التحكم', 'ob:menu', style='primary'), _edit_key='owner_controls')]]
+    return [[dict(s.btn('📊 لوحة التحكم', 'dash:home', style='primary'), _edit_key='owner_dashboard')],
+            [dict(s.btn('🎛️ تعديل التحكم', 'ob:menu', style='primary'), _edit_key='owner_controls')]]
 
 
 def display_name(key, default):
@@ -414,6 +415,8 @@ def action(s, api, cid, data):
         return False
     if not cid or cid != s.G.get('ADMIN_ID'):
         return True
+    import owner_dashboard
+    owner_dashboard.clear(s,cid)
     if data == 'ob:desc' or data.startswith('ob:desc:'):
         description_action(s, api, cid, data)
         return True

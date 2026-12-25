@@ -280,3 +280,92 @@ class AdminIconTests(unittest.TestCase):
         click('ob:menu')
         click(cancelled)
         self.assertEqual(self.store.product_description(third,7),before)
+
+    def test_owner_dashboard_counts_and_access(self):
+        import owner_dashboard as dash
+        import owner_buttons
+        admin,guest = int(self.admin),int(self.admin)+1
+        self.assertFalse(owner_buttons.controls(self.store, guest))
+        self.assertIn('dash:home', str(owner_buttons.controls(self.store, admin)))
+        for val in ['dash:home','dash:wallet','dash:new','dash:hide:crypto','dash:visits:0']:
+            self.bot.action(self.api,guest,val)
+        self.assertEqual(self.api.calls, [])
+        with patch.object(self.store,'now_saudi',return_value='2026-12-24 23:59'):
+            dash.observe(self.store, guest+1, 'merchant:shop')
+        with patch.object(self.store,'now_saudi',return_value='2026-12-25 00:01'):
+            for action in ('/start','item:one','miniinfo:11:other:0','wallet'):
+                dash.observe(self.store,guest,action)
+            dash.observe(self.store,admin,'home')
+            self.bot.action(self.api,admin,'dash:home')
+            body = self.api.calls[-1][1]['text']
+            self.assertIn('زوار اليوم  <b>1</b>',body)
+            self.assertIn('آخر ٧ أيام  <b>2</b>',body)
+            self.assertIn('تفاعلات اليوم  <b>4</b>',body)
+            self.assertIn('مشاهدات المنتجات  <b>2</b>',body)
+            self.assertIn('tg://user?id='+str(guest), body)
+            self.assertNotIn('tg://user?id='+str(admin),body)
+            self.assertIn('المحفظة',body)
+
+    def test_wallet_dashboard_add_hide_restore_and_receipt(self):
+        import owner_dashboard as dash
+        import payment_methods as pm
+        import os
+        self.enterContext(patch.dict(os.environ, PAYMENT_MODE='current'))
+        s = self.store
+        admin,guest = int(self.admin),int(self.admin)+1
+        def press(route,who=admin):
+            self.bot.action(self.api,who,route)
+            return [b.get('callback_data') for b in self.api.buttons()]
+        def submit(text):
+            return dash.message(s,self.api,{'chat':{'id':admin},'text':text})
+        self.assertIn('dash:new',press('dash:wallet'))
+        press('dash:new')
+        self.assertTrue(submit('ناقص'))
+        self.assertTrue(submit('تحويل تجريبي\nمستفيد\nTEST-001'))
+        save = self.api.buttons()[0]['callback_data']
+        self.assertNotIn('topupowner:1:20.00',press('topup:20',guest))
+        self.assertIn('dash:remove:w1',press(save))
+        self.assertFalse(pm.methods(s, True))
+        self.assertIn('topupowner:1:20.00',press('topup:20',guest))
+        receipt = press('topupowner:1:20.00',guest)[0]
+        self.assertIn('TEST-001',self.api.calls[-1][1]['text'])
+        self.assertIn('dash:hide:w1',press('dash:remove:w1'))
+        self.assertIn('dash:show:w1',press('dash:hide:w1'))
+        self.assertNotIn('topupowner:1:20.00',press('topupowner:1:20.00',guest))
+        self.assertNotIn('TEST-001',self.api.calls[-1][1]['text'])
+        self.bot.action(self.api,guest,receipt)
+        with s.db() as db:
+            self.assertEqual(db.execute('SELECT cid,status FROM wallet_topups').fetchall(),[(guest,'receipt_pending')])
+            self.assertEqual(db.execute('SELECT count(*) FROM wallets').fetchone()[0],0)
+        self.assertIn('dash:remove:w1',press('dash:show:w1'))
+        press('dash:hide:crypto')
+        self.assertNotIn('topupcrypto:20.00',press('topupcrypto:20.00',guest))
+        self.assertIn('topupbybit:20.00',press('topup:20',guest))
+        self.assertIn('topupowner:1:20.00',press('topup:20',guest))
+        with s.db() as db:
+            db.execute("INSERT INTO payment_methods(name,holder,account) VALUES ('test','name','id')")
+        press('dash:hide:m1')
+        self.assertNotIn('topupmanual:1:20.00',press('topup:20',guest))
+        self.assertTrue(pm.valid(s,'custom_1'))
+        press('dash:new')
+        submit('طريقة ملغاة\nاسم\nTEST-002')
+        old=self.api.buttons()[0]['callback_data']
+        press('dash:wallet')
+        self.bot.action(self.api,admin,old)
+        self.assertNotIn('w2',dash.methods(s)[0])
+
+    def test_dashboard_recent_and_stars_only(self):
+        import os
+        import owner_dashboard as dash
+        uid = int(self.admin)
+        self.store.log_activity(uid+1,'item','hidden-id')
+        self.bot.action(self.api,uid,'dash:recent')
+        body=self.api.calls[-1][1]['text']
+        self.assertIn(str(uid+1),body)
+        self.assertNotIn('hidden-id',body)
+        with patch.dict(os.environ, PAYMENT_MODE='stars_only'):
+            self.bot.action(self.api,uid,'dash:new')
+            self.assertNotIn('dash:new',str(self.api.buttons()))
+            self.assertFalse(dash.message(self.store,self.api,{'chat':{'id':uid},'text':'الطريقة'}))
+            self.bot.action(self.api,uid+1,'topupowner:1:20')
+            self.assertNotIn('topupreceipt:',str(self.api.calls[-1]))
