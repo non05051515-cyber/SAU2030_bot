@@ -1,5 +1,6 @@
 """Merchant catalogue and owner-configured product announcements."""
 import re
+from itertools import zip_longest
 from decimal import Decimal, ROUND_HALF_UP
 
 import product_announcements
@@ -360,14 +361,16 @@ def display_details(api, cid, value):
     back = "merchant:shop"
     if len(parts) == 4 and re.fullmatch(r"[0-9]{1,4}", parts[3]):
         category, page = parts[2:]
-        if category in (*CATEGORY_NAMES, *AI_SECTIONS, "all_products", "other", "results"):
+        if category in (*FOLDER_KEYS, "all_products", "results") or category in {f"results~{key}" for key in FOLDER_KEYS}:
             back = f"merchant:section:{category}:{page}"
         elif category == "direct":
             back = "shopmore:" + page
     return s.send(api, cid, text, s.kb([[s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), back)]]))
 
 
-def shop(api, cid, page=0):
+def shop(api, cid, page=None):
+    if page is None:
+        return folders(api, cid)
     return section(api, cid, "all_products", page)
 
 
@@ -517,21 +520,50 @@ def aikeys(api, cid):
 
 
 
-def folders(api, cid):
-    data, ai, groups = catalog(), ai_catalog(), display_groups()
-    cats = []
-    for key in dict.fromkeys([*MINI_SECTION_ORDER, *AI_SECTIONS]):
-        source = 'direct' if key == 'other' else key
-        live = ai.get(key, data.get(key, []))
-        extra = groups.get(source, [])
-        if not shop_section_visible(key) or not (live or extra):
+FOLDER_KEYS = tuple(key for key in MINI_SECTION_ORDER if key in CATEGORY_NAMES or key == 'other') + tuple(AI_SECTIONS)
+ALL_PAGE = 'merchant:section:all_products:0'
+
+
+def folder_items():
+    # Use the same membership for the picker, category pages and scoped filters.
+    live = {**catalog(), **ai_catalog()}
+    previews = display_groups()
+    groups = {}
+    for key in FOLDER_KEYS:
+        if not shop_section_visible(key):
             continue
+        ids = live.get(key, []) + previews.get('direct' if key == 'other' else key, [])
+        if ids:
+            groups[key] = ids
+    return groups
+
+
+def mixed_items(groups):
+    # Assign overlapping brand / AI entries once, before interleaving and paging.
+    seen = set()
+    columns = []
+    for items in groups.values():
+        column = []
+        for pid in items:
+            if pid not in seen:
+                seen.add(pid)
+                column.append(pid)
+        if column:
+            columns.append(column)
+    return [pid for row in zip_longest(*columns) for pid in row if pid is not None]
+
+
+def folders(api, cid):
+    with s.db() as db:
+        db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
+    cats = []
+    for key in folder_items():
         default = category_name(cid, key) if key != 'other' else s.tr(cid, 'منتجات أخرى', 'Other products')
         label = s.ui_label('section:' + key, default)
         icon = s.ui_icon('section:' + key) or brand_icon(default)
         cats.append(s.btn(label, f'merchant:section:{key}:0', icon))
     rows = [cats[i:i+2] for i in range(0, len(cats), 2)]
-    rows.append([s.btn(s.tr(cid, 'كل المنتجات', 'All products'), 'merchant:shop', style='primary')])
+    rows.append([s.btn(s.tr(cid, 'كل المنتجات', 'All products'), ALL_PAGE, style='primary')])
     rows.append([bl.nav_btn(s, cid, 'nav_main', 'home')])
     return s.send(api, cid, s.tr(cid, '<b>المجلدات</b>', '<b>Folders</b>'), s.kb(rows))
 
@@ -569,36 +601,42 @@ def _filter_products(cid, candidates, text):
 def section(api, cid, category, page=0):
     with s.db() as db:
         db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
-    if category in ('all_products', 'available', 'results'):
-        candidates = all_visible_product_ids()
-        if category == 'available':
-            candidates = [pid for pid in candidates if stock(pid) > 0 and s.can_order(pid)]
-            heading = s.tr(cid, '✅ المتوفر', '✅ Available')
-        else:
-            # These are catalogue previews with no reliable stock. Never include
-            # preview-only products in the in-stock filter.
-            candidates.extend(range(len(MINI_PRODUCTS)))
-            heading = s.tr(cid, '🛒 كل المنتجات', '🛒 All products')
-            if category == 'results':
-                query = _search_query(cid)
-                if not query:
-                    return shop(api, cid)
-                candidates = _filter_products(cid, candidates, query)
-                heading = s.tr(cid, '🔍 نتائج البحث عن ', '🔍 Results for ') + query
-    elif category in (*CATEGORY_NAMES, *AI_SECTIONS, 'other') and shop_section_visible(category):
-        live = ai_catalog() if category in AI_SECTIONS else catalog()
-        source = 'direct' if category == 'other' else category
-        candidates = list(live.get(category, [])) + display_groups().get(source, [])
-        heading = owner_buttons.display_name('section:' + category, category_name(cid, source))
-    else:
+    groups = folder_items()
+    mode, sep, scope = category.partition('~')
+    if not sep and category in groups:
+        scope = category
+        mode = 'folder'
+    elif mode not in ('all_products', 'available', 'results') or (
+            sep and (scope not in groups or mode == 'all_products')):
         return folders(api, cid)
+    candidates = groups[scope] if scope else mixed_items(groups)
+    if scope:
+        title = category_name(cid, 'direct' if scope == 'other' else scope)
+        title = owner_buttons.display_name('section:' + scope, s.ui_label('section:' + scope, title))
+    if mode == 'available':
+        candidates = [pid for pid in candidates if not isinstance(pid, int) and stock(pid) > 0 and s.can_order(pid)]
+        heading = s.tr(cid, '✅ المتوفر', '✅ Available')
+    elif mode == 'results':
+        query = _search_query(cid)
+        if not query:
+            return folders(api, cid)
+        candidates = _filter_products(cid, candidates, query)
+        heading = s.tr(cid, '🔍 نتائج البحث عن ', '🔍 Results for ') + query
+    elif mode == 'folder':
+        heading = title
+    else:
+        heading = s.tr(cid, '🛒 كل المنتجات', '🛒 All products')
+    if scope and mode != 'folder':
+        heading = title + ' · ' + heading
 
     total = len(candidates)
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, pages-1))
-    rows = [[bl.nav_btn(s, cid, 'nav_search', 'merchant:search')]]
-    if category != 'available':
-        rows.append([bl.nav_btn(s, cid, 'nav_available', 'merchant:available')])
+    suffix = ':' + scope if scope else ''
+    rows = [[bl.nav_btn(s, cid, 'nav_folders', 'merchant:folders')],
+            [bl.nav_btn(s, cid, 'nav_search', 'merchant:search' + suffix)]]
+    if mode != 'available':
+        rows.append([bl.nav_btn(s, cid, 'nav_available', 'merchant:available' + suffix)])
     for pid in candidates[page*PAGE_SIZE:(page+1)*PAGE_SIZE]:
         if isinstance(pid, int):
             rows.append(display_row(pid, category, page))
@@ -616,10 +654,11 @@ def section(api, cid, category, page=0):
         nav.append(bl.nav_btn(s, cid, 'nav_next', prefix + str(page+1)))
     if total:
         rows.append(nav)
-    if category != 'all_products':
-        rows.append([s.btn(s.tr(cid,'كل المنتجات','All products'), 'merchant:shop')])
-    rows.extend([[bl.nav_btn(s, cid, 'nav_folders', 'merchant:folders')],
-                 [bl.nav_btn(s, cid, 'nav_main', 'home')]])
+    if scope and mode != 'folder':
+        rows.append([s.btn(title, 'merchant:section:' + scope + ':0')])
+    if mode != 'all_products':
+        rows.append([s.btn(s.tr(cid,'كل المنتجات','All products'), ALL_PAGE)])
+    rows.append([bl.nav_btn(s, cid, 'nav_main', 'home')])
     count = s.tr(cid, f'({total} منتج)', f'({total} products)')
     text = '<b>' + s.esc(heading) + '\n' + count + '</b>'
     if not total:
@@ -777,15 +816,19 @@ def install(namespace):
             folders(api, cid); return True
         if re.fullmatch(r"shopmore:[0-9]{1,4}", value):
             return shop(api, cid, int(value.split(":")[1]))
-        if value == "merchant:search":
+        if value in ("merchant:search", "merchant:available") or value.startswith(("merchant:search:", "merchant:available:")):
+            scope = value.split(":", 2)[2] if value.count(":") >= 2 else ""
+            if scope and scope not in FOLDER_KEYS:
+                return folders(api, cid)
+            if value.split(":")[1] == "available":
+                return section(api, cid, "available~" + scope if scope else "available")
             with s.db() as db:
                 db.execute("INSERT OR REPLACE INTO admin_state VALUES (?,?,?)",
-                           (cid, "merchant_product_search", ""))
+                           (cid, "merchant_product_search", scope))
+            back = "merchant:section:" + scope + ":0" if scope else ALL_PAGE
             return s.send(api, cid,
                 s.tr(cid, "أرسل اسم المنتج الذي تبحث عنه.", "Send the product name you are looking for."),
-                s.kb([[s.btn(s.tr(cid, "❌ إلغاء", "❌ Cancel"), "merchant:shop")]]))
-        if value == "merchant:available":
-            return section(api, cid, "available")
+                s.kb([[s.btn(s.tr(cid, "❌ إلغاء", "❌ Cancel"), back)]]))
         if value == "merchant:shopsettings":
             if not admin:
                 return
@@ -891,18 +934,22 @@ def install(namespace):
         if not cid:
             return False
         with s.db() as db:
-            row = db.execute("SELECT 1 FROM admin_state WHERE cid=? AND action='merchant_product_search'",
+            row = db.execute("SELECT value FROM admin_state WHERE cid=? AND action='merchant_product_search'",
                              (cid,)).fetchone()
             if not row:
                 return False
             db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
+        if s.G.get("MENU", {}).get(owner_buttons.original_reply(query)) in ("products", "merchant:shop"):
+            folders(api, cid)
+            return True
         if query.startswith("/") and query != "/cancel":
             return False
+        scope = row[0] if row[0] in FOLDER_KEYS else ""
         if query in ("", "/cancel", "❌ إلغاء", "❌ Cancel"):
-            shop(api, cid)
+            section(api, cid, scope or "all_products")
             return True
         _search_query(cid, query[:100])
-        section(api, cid, "results")
+        section(api, cid, "results~" + scope if scope else "results")
         return True
 
     s.catalog_search_input = product_search_input

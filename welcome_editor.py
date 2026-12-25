@@ -364,6 +364,12 @@ def install(namespace):
     s.UI_ICON_LABELS.update(LABELS)
     register_menu_labels()
 
+    # A saved Telegram keyboard can be used before this process renders it.
+    fixed_routes = {'ui_start': 'start', 'ui_products': 'products'}
+    for key, route in fixed_routes.items():
+        for caption in MAIN_A_BUTTONS[key]:
+            s.G['MENU'][caption] = route
+            s.G['MENU'][s.ui_label(key, caption)] = route
     old_menu = s.menu
     def editable_reply_menu(cid=0):
         markup = old_menu(cid)
@@ -389,7 +395,7 @@ def install(namespace):
                 ar, en = MAIN_A_BUTTONS[key]
                 default = s.tr(cid, ar, en)
                 # Preserve legacy action lookup before replacing visible text.
-                action_value = menu_map.get(button.get('text', ''))
+                action_value = fixed_routes.get(key) or menu_map.get(button.get('text', ''))
                 if action_value is not None:
                     label = s.ui_label(key, default)
                     menu_map[label] = action_value

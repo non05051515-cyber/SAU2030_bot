@@ -42,19 +42,27 @@ class CodePage(unittest.TestCase):
         self.assertIn('merchant:shop',guest_buttons)
         self.assertNotIn('merchant:section:ai_accounts',guest_buttons)
         self.assertNotIn('merchant:section:api_keys',guest_buttons)
-        self.bot.action(self.api,7,'merchant:shop')
+        for entry in ('merchant:shop', 'products', 'merchant:folders'):
+            self.bot.action(self.api, 7, entry)
+            folders = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
+            keys = ['chatgpt', 'youtube', 'canva', 'capcut', 'claude', 'other', 'ai_accounts', 'api_keys']
+            self.assertEqual([b['callback_data'] for row in folders[:-2] for b in row],
+                             ['merchant:section:' + key + ':0' for key in keys])
+            self.assertEqual([len(row) for row in folders], [2,2,2,2,1,1])
+            self.assertEqual(folders[-2][0]['callback_data'], 'merchant:section:all_products:0')
+            self.assertEqual(folders[-1][0]['callback_data'], 'home')
+        self.bot.action(self.api,7,folders[-2][0]['callback_data'])
         page = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
-        self.assertEqual([row[0].get('callback_data') for row in page[:2]], ['merchant:search', 'merchant:available'])
+        self.assertEqual([row[0]['callback_data'] for row in page[:3]], ['merchant:folders', 'merchant:search', 'merchant:available'])
         self.assertEqual(len([row for row in page if row[0].get('style') == 'success']), 15)
         self.assertEqual(page[-1][0]['style'],'danger')
-        self.assertEqual(page[-2][0]['callback_data'],'merchant:folders')
-        self.assertEqual(page[-3][-1]['callback_data'],'merchant:section:all_products:1')
+        self.assertEqual(page[-2][-1]['callback_data'],'merchant:section:all_products:1')
         self.bot.action(self.api,7,'merchant:section:all_products:1')
         next_page = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
-        self.assertEqual(next_page[-3][0]['callback_data'], 'merchant:section:all_products:0')
+        self.assertEqual(next_page[-2][0]['callback_data'], 'merchant:section:all_products:0')
         self.bot.action(self.api,7,'merchant:folders')
         shop_buttons = str(next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'reply_markup' in d)['reply_markup'])
-        self.assertIn('merchant:section:chatgpt',shop_buttons); self.assertNotIn('all_products',shop_buttons); self.assertNotIn('جميع المنتجات',shop_buttons)
+        self.assertIn('merchant:section:chatgpt',shop_buttons); self.assertIn('merchant:section:all_products:0',shop_buttons); self.assertNotIn('جميع المنتجات',shop_buttons)
         self.assertIn('merchant:section:api_keys',shop_buttons)
         self.assertIn("'callback_data': 'wallet'",guest_buttons)
         self.assertNotIn('wallet:topup',guest_buttons)
@@ -66,6 +74,54 @@ class CodePage(unittest.TestCase):
         actions = [b.get('callback_data') for row in owner['reply_markup']['inline_keyboard'] for b in row]
         self.assertNotIn('admin', actions)
         self.assertEqual([v for v in actions if v and v.startswith('ob:')], ['ob:menu'])
+    def test_reply_keyboard_products_opens_folders_even_during_search(self):
+        import merchant_catalog as mc
+        mc.setup()
+        for lang, caption in [('ar', '🛍️ المنتجات'), ('en', '🛍️ Products')]:
+            with self.s.db() as db:
+                db.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (7,?,'USD')", (lang,))
+            self.assertEqual(self.bot.MENU[caption], 'products')
+            row = self.s.menu(7)['keyboard'][0]
+            self.assertEqual(self.bot.MENU[row[0]['text']], 'start')
+            self.assertEqual(self.bot.MENU[row[1]['text']], 'products')
+            self.bot.action(self.api, 7, 'merchant:search')
+            self.assertTrue(self.s.catalog_search_input(self.api, {'chat': {'id':7}, 'text': caption}))
+            self.assertEqual(self.api.calls[-1][1]['reply_markup']['inline_keyboard'][0][0]['callback_data'],
+                             'merchant:section:chatgpt:0')
+
+    def test_mixed_catalog_and_scoped_filters(self):
+        import merchant_catalog as mc
+        mc.setup()
+        groups = mc.folder_items()
+        mixed = mc.mixed_items(groups)
+        self.assertEqual(set(mixed), set(mc.all_visible_product_ids()) | set(range(len(mc.MINI_PRODUCTS))))
+        self.assertEqual(len(mixed), len(set(mixed)))
+        self.assertEqual(mixed[:5], [groups[k][0] for k in ('chatgpt','youtube','canva','capcut','claude')])
+
+        def callbacks(action):
+            self.bot.action(self.api, 7, action)
+            return [b['callback_data'] for row in self.api.calls[-1][1]['reply_markup']['inline_keyboard'] for b in row]
+
+        for key, items in groups.items():
+            found = []
+            for page in range((len(items) + mc.PAGE_SIZE - 1) // mc.PAGE_SIZE):
+                links = callbacks(f'merchant:section:{key}:{page}')
+                self.assertEqual(links[:3], ['merchant:folders', 'merchant:search:'+key, 'merchant:available:'+key])
+                found.extend(int(x.split(':')[1]) if x.startswith('miniinfo:') else x[5:]
+                             for x in links if x.startswith(('item:', 'miniinfo:')))
+            self.assertEqual(found, items)
+        with patch.object(mc,'stock',return_value=2), patch.object(self.s,'can_order',return_value=True):
+            visible = callbacks('merchant:available:youtube')
+            self.assertEqual([x[5:] for x in visible if x.startswith('item:')], groups['youtube'])
+            self.assertFalse(any(x.startswith('miniinfo:') for x in visible))
+        callbacks('merchant:search:canva')
+        self.assertTrue(self.s.catalog_search_input(self.api, {'chat':{'id':7}, 'text':'ChatGPT'}))
+        self.assertNotIn('item:',str(self.api.calls[-1][1]['reply_markup']))
+        self.assertNotIn('miniinfo:',str(self.api.calls[-1][1]['reply_markup']))
+        callbacks('merchant:search:chatgpt')
+        callbacks('products')
+        self.assertFalse(self.s.catalog_search_input(self.api, {'chat':{'id':7}, 'text':'Canva'}))
+
     def test_product_search_and_in_stock_filters(self):
         import merchant_catalog as mc
         mc.setup()
