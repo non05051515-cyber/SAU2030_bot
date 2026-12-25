@@ -3,6 +3,7 @@ from collections import OrderedDict
 from hashlib import sha256
 import json
 import re
+import secrets
 import threading
 import time
 
@@ -186,7 +187,7 @@ def picker(s, api, cid, mode, group, page):
     route = f'ob:{mode}:{group}:'
     tabs = [s.btn(title, f'ob:{mode}:{k}:0', style='primary' if k == group else None)
             for k, title in GROUPS.items()]
-    rows = [tabs[:3], tabs[3:]]
+    rows = [[s.btn('📝 تعديل الأوصاف بالجملة', 'ob:desc', style='success')], tabs[:3], tabs[3:]]
     buttons = []
     for key, label in choices[page * PAGE:(page + 1) * PAGE]:
         button = s.btn(label[:64], route + str(page) + ':' + token(key))
@@ -208,6 +209,200 @@ def picker(s, api, cid, mode, group, page):
     return s.send(api, cid, text, s.kb(rows))
 
 
+def _draft(s, cid):
+    with s.db() as db:
+        row = db.execute('SELECT value FROM admin_state WHERE cid=? AND action=?', (cid, STATE)).fetchone()
+    data = json.loads(row[0]) if row else None
+    if isinstance(data, dict) and time.time() - data['started'] < 1800:
+        return data
+
+
+def _stage(s, cid, draft):
+    draft.update(started=time.time(), nonce=secrets.token_hex(6))
+    with s.db() as db:
+        db.execute('INSERT OR REPLACE INTO admin_state VALUES (?,?,?)', (cid, STATE, json.dumps(draft)))
+
+
+def _description_key(s, pid):
+    import merchant_catalog as mc
+    if isinstance(pid, int):
+        return mc.preview_description_id(pid)
+    return s.LEGACY.get(pid, pid)
+
+
+def _folder_label(s, key):
+    import merchant_catalog as mc
+    if key == 'all':
+        return 'كل المنتجات'
+    default = mc.AI_SECTIONS[key][0] if key in mc.AI_SECTIONS else mc.MINI_SECTION_NAMES[key]
+    return display_name('section:' + key, s.ui_label('section:' + key, default))
+
+
+def _description_targets(s, lang, ids):
+    import merchant_catalog as mc
+    # Read titles in one snapshot, without calling the translation service for every item.
+    with s.db() as db:
+        rows = db.execute("""SELECT a.pid, COALESCE(NULLIF(t.value,''), a.name)
+            FROM admin_products a LEFT JOIN product_text t ON t.pid=a.pid
+            AND t.field='name' AND t.lang=?""", (lang,))
+        names = dict(rows)
+        labels = dict(db.execute("SELECT key,label FROM ui_button_labels WHERE key LIKE 'mini:%'"))
+    targets = []
+    for pid in ids:
+        if isinstance(pid, int):
+            label = display_name(f'mini:{pid}', labels.get(f'mini:{pid}') or mc.MINI_PRODUCTS[pid][0])
+        else:
+            label = display_name('prod:' + pid, names.get(pid) or pid)
+        targets.append([_description_key(s, pid), label])
+    return targets
+
+
+def _description_list(s, api, cid, draft, page):
+    targets = draft['targets']
+    pages = (len(targets) + 19) // 20
+    page = min(page, pages - 1)
+    start = page * 20
+    lines = [f"<b>{s.esc(draft['title'])} · {len(targets)} منتج</b>",
+             'أرسل رقم المنتج ثم | ثم وصفه. ابدأ كل منتج بسطر جديد.',
+             '<code>1 | وصف المنتج الأول\n2 | وصف المنتج الثاني</code>',
+             'تقدر ترسل عدة رسائل قبل الحفظ. الرقم المكرر في رسالة لاحقة يحدّث مسودته فقط.']
+    changes = draft.get('changes', {})
+    for i, (key, label) in enumerate(targets[start:start+20], start+1):
+        lines.append(f"{i} · {s.esc(label[:65])}" + (' ✅' if key in changes else ''))
+    rows = []
+    nav = [s.btn(title, f"ob:desc:list:{draft['nonce']}:{n}")
+           for title,n in [('السابق', page-1), ('التالي', page+1)] if 0 <= n < pages]
+    if nav:
+        rows.append(nav)
+    if changes:
+        rows.append([s.btn('معاينة التعديلات', 'ob:desc:preview:' + draft['nonce'])])
+    rows.append([s.btn('إلغاء', 'ob:menu')])
+    s.send(api, cid, '\n'.join(lines), s.kb(rows))
+
+
+def _description_preview(s, api, cid, draft):
+    labels = dict(draft['targets'])
+    changes = draft['changes']
+    nonce = draft['nonce']
+    examples = list(changes.items())[:3]
+    lines = [f"<b>معاينة · {s.esc(draft['title'])} · {len(changes)} منتج</b>",
+             'سيُستبدل الوصف الحالي باللغة المختارة عند التأكيد فقط.']
+    for key, text in examples:
+        limit = 1500 if len(examples) == 1 else 400
+        lines.append('<b>' + s.esc(labels[key][:80]) + '</b>\n' + s.esc(text[:limit]) +
+                     ('…' if len(text) > limit else ''))
+    if len(changes) > len(examples):
+        lines.append('المعروض عينة من أول ثلاثة منتجات.')
+    rows = [[s.btn(f'تأكيد حفظ {len(changes)} وصف', 'ob:desc:save:' + nonce, style='success')]]
+    if draft['mode'] == 'many':
+        rows.append([s.btn('عرض الأرقام وإضافة المزيد', f'ob:desc:list:{nonce}:0')])
+    rows.append([s.btn('إلغاء بدون حفظ', 'ob:menu')])
+    s.send(api, cid, '\n\n'.join(lines), s.kb(rows))
+
+
+def description_action(s, api, cid, data):
+    import merchant_catalog as mc
+    cancel = [s.btn('إلغاء', 'ob:menu')]
+    if data == 'ob:desc':
+        clear(s, cid)
+        rows = [[s.btn('العربية', 'ob:desc:ar'), s.btn('English', 'ob:desc:en')], cancel]
+        return s.send(api, cid, '<b>تعديل الأوصاف بالجملة</b>\nاختر لغة الوصف. تبقى اللغة الأخرى كما هي. التعديل يخص المنتجات المعروضة في البوت.', s.kb(rows))
+    if data in ('ob:desc:ar', 'ob:desc:en'):
+        clear(s, cid)
+        groups = mc.folder_items()
+        buttons = [s.btn(_folder_label(s, key), data + ':' + key) for key in groups]
+        rows = [[s.btn('كل المنتجات', data + ':all', style='primary')]]
+        rows.extend(buttons[i:i+2] for i in range(0, len(buttons), 2))
+        return s.send(api, cid, 'اختر الكل أو مجلدًا. تعديل المنتج ينعكس في كل المجلدات اللي يظهر فيها.', s.kb(rows + [cancel]))
+    match = re.fullmatch(r'ob:desc:(ar|en):([a-z_]+)(?::(one|many))?', data)
+    if match:
+        lang, scope, mode = match.groups()
+        groups = mc.folder_items()
+        ids = mc.mixed_items(groups) if scope == 'all' else groups.get(scope, [])
+        if not ids:
+            return s.send(api, cid, 'لا توجد منتجات معروضة هنا.', s.kb([cancel]))
+        label = _folder_label(s, scope)
+        title = label + (' · عربي' if lang == 'ar' else ' · English')
+        if not mode:
+            clear(s, cid)
+            rows = [[s.btn('وصف موحّد', data + ':one')], [s.btn('أوصاف مختلفة بالأرقام', data + ':many')], cancel]
+            return s.send(api, cid, f'<b>{s.esc(title)} · {len(ids)} منتج</b>\nاختر طريقة التعديل.', s.kb(rows))
+        draft = dict(targets=_description_targets(s, lang, ids), title=title, mode=mode, lang=lang, scope=scope)
+        _stage(s, cid, draft)
+        if mode == 'many':
+            return _description_list(s, api, cid, draft, 0)
+        prompt = '\nأرسل وصفًا واحدًا حتى 1500 حرف. لإدراج اسم كل منتج تلقائيًا اكتب <code>{المنتج}</code>.\nمثال\n<code>تفاصيل {المنتج}\nيرجى مراجعة المدة قبل الشراء.</code>'
+        if lang == 'en':
+            prompt = prompt.replace('{المنتج}', '{name}').replace('تفاصيل {name}', '{name} details').replace('يرجى مراجعة المدة قبل الشراء.', 'Check the duration before purchase.')
+        return s.send(api, cid, f'<b>{s.esc(title)} · {len(ids)} منتج</b>' + prompt, s.kb([cancel]))
+    match = re.fullmatch(r'ob:desc:(list|preview|save):([0-9a-f]{12})(?::([0-9]{1,5}))?', data)
+    draft = _draft(s, cid)
+    if not match or not draft or match[2] != draft['nonce']:
+        return s.send(api, cid, 'انتهت صلاحية هذه المعاينة. استخدم آخر رسالة للتعديل.')
+    if match[1] == 'list':
+        return _description_list(s, api, cid, draft, int(match[3] or 0))
+    if not draft.get('changes'):
+        return
+    if match[1] == 'preview':
+        return _description_preview(s, api, cid, draft)
+    groups = mc.folder_items()
+    ids = mc.mixed_items(groups) if draft['scope'] == 'all' else groups.get(draft['scope'], [])
+    if {_description_key(s, pid) for pid in ids} != set(dict(draft['targets'])):
+        clear(s, cid)
+        return s.send(api, cid, 'تغيّرت قائمة المنتجات. ابدأ من جديد حتى لا يتغير وصف منتج آخر.', s.kb([cancel]))
+    lang = draft['lang']
+    with s.db() as db:
+        # Consume only this revision. A repeated click cannot save a stale preview.
+        if not db.execute('DELETE FROM admin_state WHERE cid=? AND action=? AND value=?',
+                          (cid, STATE, json.dumps(draft))).rowcount:
+            return
+        db.executemany("INSERT OR REPLACE INTO product_text(pid,field,lang,value) VALUES (?,'description',?,?)",
+                       [(key, lang, val) for key,val in draft['changes'].items()])
+        db.executemany("DELETE FROM description_emoji WHERE pid=? AND lang=?",
+                       [(key, lang) for key in draft['changes']])
+    return s.send(api, cid, f"✅ تم تحديث وصف {len(draft['changes'])} منتج في البوت.",
+                  s.kb([[s.btn('تعديل دفعة أخرى', 'ob:desc'), s.btn('الرئيسية', 'ob:exit')]]))
+
+
+def description_message(s, api, cid, draft, text):
+    targets = draft['targets']
+    changes = {}
+    try:
+        if draft['mode'] == 'one':
+            entries = [(i, text) for i in range(1, len(targets)+1)]
+        else:
+            entries = []
+            for line in text.splitlines():
+                m = re.fullmatch(r'\s*(\d{1,6})\s*[|｜]\s*(.*)', line)
+                if m:
+                    entries.append([int(m[1]), m[2]])
+                elif entries:
+                    entries[-1][1] += '\n' + line
+                else:
+                    raise ValueError('اكتب كل رقم بهذا الشكل 1 | الوصف')
+        if not entries:
+            raise ValueError('أرسل الوصف برسالة نصية.')
+        for i, body in entries:
+            if not 1 <= i <= len(targets):
+                raise ValueError(f'رقم المنتج {i} غير موجود.')
+            key, label = targets[i-1]
+            if key in changes:
+                raise ValueError(f'تكرر رقم المنتج {i} في الرسالة.')
+            value = body.strip().replace('{المنتج}', label).replace('{name}', label)
+            if not 1 <= len(value) <= 1500:
+                raise ValueError(f'وصف المنتج {i} لازم يكون من 1 إلى 1500 حرف.')
+            if draft['lang'] == 'en' and re.search('[ء-ي]', value):
+                raise ValueError(f'استخدم نصًا إنجليزيًا للمنتج {i} أو اختر العربية.')
+            if draft['lang'] == 'ar' and not re.search('[ء-ي]', value):
+                raise ValueError(f'أضف نصًا عربيًا للمنتج {i} أو اختر English.')
+            changes[key] = value
+    except ValueError as error:
+        return s.send(api, cid, s.esc(str(error)) + ' لم تُضف هذه الرسالة. أعد إرسالها.', s.kb([[s.btn('إلغاء', 'ob:menu')]]))
+    draft.setdefault('changes', {}).update(changes)
+    _stage(s, cid, draft)
+    _description_preview(s, api, cid, draft)
+
+
 def action(s, api, cid, data):
     if data in ('admin', 'ownerbuttons') or data.startswith('ownerbuttons:'):
         if cid and cid == s.G.get('ADMIN_ID'):
@@ -218,6 +413,9 @@ def action(s, api, cid, data):
             clear(s, cid)
         return False
     if not cid or cid != s.G.get('ADMIN_ID'):
+        return True
+    if data == 'ob:desc' or data.startswith('ob:desc:'):
+        description_action(s, api, cid, data)
         return True
     clear(s, cid)
     if data == 'ob:menu':
@@ -291,7 +489,20 @@ def message(s, api, msg):
         row = db.execute('SELECT value FROM admin_state WHERE cid=? AND action=?', (cid, STATE)).fetchone()
     if not row:
         return False
-    mode, key, back, started = json.loads(row[0])
+    pending = json.loads(row[0])
+    if isinstance(pending, dict):
+        text = (msg.get('text') or '').strip()
+        if text.startswith('/') or original_reply(text) in s.G.get('MENU', {}):
+            clear(s, cid)
+            if text != '/cancel':
+                return False
+        elif time.time() - pending['started'] < 1800:
+            description_message(s, api, cid, pending, text)
+            return True
+        clear(s, cid)
+        s.send(api, cid, 'أُغلق التعديل بدون حفظ.', s.kb([[s.btn('رجوع', 'ob:menu')]]))
+        return True
+    mode, key, back, started = pending
     text = (msg.get('text') or '').strip()
     if text.startswith('/') and text not in ('/reset', '/cancel'):
         clear(s, cid)

@@ -212,3 +212,71 @@ class AdminIconTests(unittest.TestCase):
             self.bot.action(self.api, customer, action)
             self.assertNotIn('seticon:', str(self.api.calls))
             self.assertFalse(self.store.handle_admin_icon(self.api, {'chat': {'id': customer}}))
+
+    def test_bulk_descriptions_owner_preview_and_confirm(self):
+        import owner_buttons as ob
+        import merchant_catalog as mc
+        mc.setup()
+        owner, guest = int(self.admin), int(self.admin)+1
+        def click(data, uid=owner):
+            return ob.action(self.store, self.api, uid, data)
+        def submit(text):
+            return ob.message(self.store, self.api, {'chat':{'id': owner},'text':text})
+        click('ob:menu')
+        self.assertIn('ob:desc', [b['callback_data'] for b in self.api.buttons()])
+        click('ob:desc:ar:all:one',guest)
+        self.assertFalse(ob.message(self.store,self.api,{'chat':{'id':guest},'text':'ممنوع'}))
+        for route in ('ob:desc','ob:desc:ar','ob:desc:ar:all','ob:desc:ar:all:one'):
+            click(route)
+        pid = mc.catalog()['chatgpt'][0]
+        original = self.store.product_description(pid, 7)
+        with self.store.db() as db:
+            en = db.execute("SELECT value FROM product_text WHERE field='description' AND pid=? AND lang='en'",(pid,)).fetchone()
+        self.assertTrue(submit('تفاصيل {المنتج}'))
+        old = self.api.buttons()[0]['callback_data']
+        self.assertTrue(submit('عرض <خاص> · {المنتج}'))
+        save = self.api.buttons()[0]['callback_data']
+        self.assertNotEqual(old,save)
+        click(old)
+        click(save,guest)
+        self.assertEqual(self.store.product_description(pid,7),original)
+        click(save)
+        self.assertIn('عرض <خاص>',self.store.product_description(pid,7))
+        self.assertIn('&lt;خاص&gt;',self.store.product_description_html(pid,7))
+        self.assertIn(self.store.name(pid,owner),self.store.product_description(pid,7))
+        mc.display_details(self.api,7,'miniinfo:0:all_products:0')
+        self.assertIn('&lt;خاص&gt;',self.api.calls[-1][1]['text'])
+        with self.store.db() as db:
+            self.assertEqual(en,db.execute("SELECT value FROM product_text WHERE field='description' AND pid=? AND lang='en'",(pid,)).fetchone())
+        self.assertIsNone(ob._draft(self.store,owner))
+        click(save)
+        self.assertIn('انتهت',self.api.calls[-1][1]['text'])
+
+    def test_numbered_descriptions_merge_validate_scope_and_cancel(self):
+        import owner_buttons as ob
+        import merchant_catalog as mc
+        mc.setup()
+        uid = int(self.admin)
+        def click(data):
+            return ob.action(self.store, self.api, uid, data)
+        def submit(text):
+            self.assertTrue(ob.message(self.store,self.api,{'chat':{'id':uid},'text':text}))
+        click('ob:desc:ar:chatgpt:many')
+        items = mc.folder_items()['chatgpt']
+        first,second,third = items[:3]
+        before = self.store.product_description(third,7)
+        submit('1 | وصف أول\n999 | خطأ')
+        self.assertNotIn('changes',ob._draft(self.store,uid))
+        submit('١ | وصف أول\nسطر ثان')
+        submit('2 | وصف آخر')
+        save = self.api.buttons()[0]['callback_data']
+        click(save)
+        self.assertEqual(self.store.product_description(first,7),'وصف أول\nسطر ثان')
+        self.assertEqual(self.store.product_description(second,7),'وصف آخر')
+        self.assertEqual(self.store.product_description(third,7),before)
+        click('ob:desc:ar:chatgpt:one')
+        submit('تغيير ملغى')
+        cancelled = self.api.buttons()[0]['callback_data']
+        click('ob:menu')
+        click(cancelled)
+        self.assertEqual(self.store.product_description(third,7),before)

@@ -349,12 +349,23 @@ def display_row(i, category="direct", page=0):
     return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(MINI_PRODUCTS[i][0]), style="success")]
 
 
+def preview_description_id(index):
+    # Preview order can change when the imported catalogue is refreshed.
+    return 'mini_desc:' + owner_buttons.token(MINI_PRODUCTS[index][0])
+
+
 def display_details(api, cid, value):
     parts = value.split(":")
     raw = parts[1]
     if not re.fullmatch(r"[0-9]{1,4}", raw) or int(raw) >= len(MINI_PRODUCTS):
         folders(api, cid); return True
     name, description = MINI_PRODUCTS[int(raw)]
+    lang = s.prefs(cid)[0]
+    with s.db() as db:
+        override = db.execute("SELECT value FROM product_text WHERE pid=? AND field='description' AND lang=?",
+                              (preview_description_id(int(raw)), lang)).fetchone()
+    if override:
+        description = override[0]
     text = "<b>" + s.esc(name) + "</b>"
     if description:
         text += "\n\n" + s.esc(description)
