@@ -7,6 +7,7 @@ import product_announcements
 import storefront as s
 import button_layout as bl
 import owner_buttons
+import owner_stock
 
 APPLE = "custom_chatgpt_plus_applepay"
 RESET = "merchant_catalog_public_selection_20261119"
@@ -79,7 +80,7 @@ def ai_catalog():
 
 
 def product_style(pid):
-    return "success" if stock(pid) > 0 and s.can_order(pid) else "danger"
+    return "success" if stock(pid) > 0 else "danger"
 
 
 def category_style(ids):
@@ -285,7 +286,11 @@ def stock_total(ids):
 def display_groups():
     visible = {key for key in (*CATEGORY_NAMES, *AI_SECTIONS) if shop_section_visible(key)}
     groups = {key: [] for key in (*CATEGORY_NAMES, *AI_SECTIONS, "direct")}
+    with s.db() as db:
+        hidden={r[0] for r in db.execute("SELECT pid FROM product_visibility WHERE visible=0")}
     for i, (name, _) in enumerate(MINI_PRODUCTS):
+        if preview_description_id(i) in hidden:
+            continue
         title = name.casefold()
         choices = ()
         if re.search(r"\bapi\b", title):
@@ -346,7 +351,7 @@ def brand_icon(title):
 
 def display_row(i, category="direct", page=0):
     name = s.ui_label(f"mini:{i}", MINI_PRODUCTS[i][0])
-    return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(MINI_PRODUCTS[i][0]), style="success")]
+    return [s.btn(name, f"miniinfo:{i}:{category}:{page}", brand_icon(MINI_PRODUCTS[i][0]), style="success" if owner_stock.public(s,preview_description_id(i)) else "danger")]
 
 
 def preview_description_id(index):
@@ -369,6 +374,8 @@ def display_details(api, cid, value):
     text = "<b>" + s.esc(name) + "</b>"
     if description:
         text += "\n\n" + s.esc(description)
+    qty=owner_stock.public(s,preview_description_id(int(raw)))
+    text+='\n\n'+s.tr(cid,'🟢 متوفر · '+str(qty) if qty else '🔴 غير متوفر','🟢 Available · '+str(qty) if qty else '🔴 Out of stock')
     back = "merchant:shop"
     if len(parts) == 4 and re.fullmatch(r"[0-9]{1,4}", parts[3]):
         category, page = parts[2:]
@@ -625,7 +632,7 @@ def section(api, cid, category, page=0):
         title = category_name(cid, 'direct' if scope == 'other' else scope)
         title = owner_buttons.display_name('section:' + scope, s.ui_label('section:' + scope, title))
     if mode == 'available':
-        candidates = [pid for pid in candidates if not isinstance(pid, int) and stock(pid) > 0 and s.can_order(pid)]
+        candidates = [pid for pid in candidates if (owner_stock.public(s,preview_description_id(pid)) if isinstance(pid,int) else stock(pid) > 0)]
         heading = s.tr(cid, '✅ المتوفر', '✅ Available')
     elif mode == 'results':
         query = _search_query(cid)
@@ -654,7 +661,7 @@ def section(api, cid, category, page=0):
         else:
             title = s.name(pid, cid)
             icon = brand_icon(title) or s.product_button_icon(pid, cid)
-            rows.append([s.btn(title, 'item:' + pid, icon, style='success')])
+            rows.append([s.btn(title, 'item:' + pid, icon, style=product_style(pid))])
 
     nav = []
     prefix = 'merchant:section:' + category + ':'

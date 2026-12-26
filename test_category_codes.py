@@ -4,6 +4,83 @@ import test_payment_execution as fixtures
 import category_codes as codes
 
 class CodePage(unittest.TestCase):
+    def test_bulk_hide_restore_across_pages(self):
+        import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob
+        mc.setup()
+        def click(data):
+            self.bot.action(self.api,self.admin,data)
+            return [b['callback_data'] for row in self.api.calls[-1][1]['reply_markup']['inline_keyboard'] for b in row]
+        items=mc.mixed_items(mc.folder_items())
+        i=next(i for i,x in enumerate(items) if not isinstance(x,int))
+        j=next(i for i,x in enumerate(items) if isinstance(x,int) and i>=inv.PAGE)
+        pid=items[i]
+        with self.s.db() as c:
+            inv.prepare(c)
+            inv.save(c,pid,True,6)
+        prefix=click('inv:hide')[0].split('toggle:')[0]
+        click(prefix+'toggle:'+str(i))
+        click(prefix+'page:'+str(j//inv.PAGE))
+        click(prefix+'toggle:'+str(j))
+        self.bot.action(self.api,7,prefix+'apply:0')
+        self.assertTrue(self.s.product_visible(pid))
+        click(prefix+'apply:0')
+        remaining=mc.mixed_items(mc.folder_items())
+        self.assertNotIn(pid,remaining)
+        self.assertNotIn(items[j],remaining)
+        self.assertFalse(self.s.can_order(pid))
+        self.assertNotIn(pid,mc.all_visible_product_ids())
+        self.assertEqual(inv.public(self.s,pid),6)
+        commands=click('inv:restore')
+        self.assertEqual(len([x for x in commands if 'toggle:' in x]),2)
+        for x in commands[:2]:click(x)
+        click(commands[0].split('toggle:')[0]+'apply:0')
+        self.assertEqual(items,mc.mixed_items(mc.folder_items()))
+        self.assertEqual(mc.product_style(pid),'success')
+        click(prefix+'apply:0')
+        self.assertTrue(self.s.product_visible(pid))
+
+    def test_owner_stock_controls(self):
+        import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob
+        mc.setup()
+        pid=mc.catalog()['chatgpt'][0]
+        def click(op):
+            self.bot.action(self.api,self.admin,'inv:'+op+':'+ob.token(pid)+':all:0')
+        def enter(raw):
+            self.assertTrue(inv.message(self.s,self.api,{'chat':{'id':self.admin},'text':raw}))
+        self.bot.action(self.api,self.admin,'inv:menu')
+        self.assertIn('inv:list:',str(self.api.calls[-1]))
+        self.bot.action(self.api,self.admin,'item:'+pid)
+        self.assertIn('inv:add:',str(self.api.calls[-1]))
+        self.assertEqual(mc.product_style(pid),'danger')
+        click('qty')
+        enter('١٠')
+        self.assertEqual(inv.public(self.s,pid),10)
+        self.assertEqual(mc.product_style(pid),'success')
+        self.bot.action(self.api,7,'inv:off:'+ob.token(pid)+':all:0')
+        self.assertEqual(inv.public(self.s,pid),10)
+        click('off')
+        self.assertFalse(self.s.can_order(pid))
+        click('on')
+        self.assertEqual(self.s.product_stock(pid),10)
+        click('add')
+        enter('example@test.invalid | demo\nexample@test.invalid | demo\nsecond@test.invalid | demo')
+        self.assertEqual(inv.public(self.s,pid),2)
+        self.assertNotIn('example@test.invalid',str(self.api.calls))
+        with self.s.db() as c:
+            c.execute("UPDATE local_delivery_stock SET order_id='sample'||id WHERE pid=?",(pid,))
+        self.assertEqual(mc.product_style(pid),'danger')
+
+    def test_preview_stock(self):
+        import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob
+        mc.setup()
+        i=next(x for x in mc.mixed_items(mc.folder_items()) if isinstance(x,int))
+        pid=mc.preview_description_id(i)
+        self.assertEqual(mc.display_row(i)[0]['style'],'danger')
+        self.bot.action(self.api,self.admin,'inv:add:'+ob.token(pid)+':all:0')
+        self.assertTrue(inv.message(self.s,self.api,{'chat':{'id':self.admin},'text':'3'}))
+        self.assertEqual(mc.display_row(i)[0]['style'],'success')
+        self.assertEqual(inv.public(self.s,pid),3)
+
     @classmethod
     def setUpClass(cls): fixtures.Payments.setUpClass()
     @classmethod
@@ -25,7 +102,7 @@ class CodePage(unittest.TestCase):
         self.assertIn('ChatGPT API 500M tokens',str(data['reply_markup']))
         self.assertEqual(merchant_catalog.stock('custom_soqid_chatgpt_4'), 0)
         self.assertNotIn('Stock:',str(data['reply_markup']))
-        self.assertIn('success',str(data['reply_markup']))
+        self.assertIn('danger',str(data['reply_markup']))
         self.bot.action(self.api,7,'merchant:section:claude')
         data=next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'products)' in d.get('text',''))
         self.assertIn('Claude API 500M tokens',str(data['reply_markup']))
@@ -54,7 +131,7 @@ class CodePage(unittest.TestCase):
         self.bot.action(self.api,7,folders[-2][0]['callback_data'])
         page = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
         self.assertEqual([row[0]['callback_data'] for row in page[:3]], ['merchant:folders', 'merchant:search', 'merchant:available'])
-        self.assertEqual(len([row for row in page if row[0].get('style') == 'success']), 15)
+        self.assertEqual(len([row for row in page if row[0]['callback_data'].startswith(('item:', 'miniinfo:')) and row[0].get('style') == 'danger']), 15)
         self.assertEqual(page[-1][0]['style'],'danger')
         self.assertEqual(page[-2][-1]['callback_data'],'merchant:section:all_products:1')
         self.bot.action(self.api,7,'merchant:section:all_products:1')

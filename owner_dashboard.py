@@ -98,6 +98,8 @@ def report(s, api, cid, page=0):
                      [('السابق',page-1),(f'{page+1}/{pages}',page),('التالي',page+1)] if 0 <= n < pages])
     rows += [[s.btn('🔄 تحديث', f'dash:visits:{page}')],
              [s.btn('آخر التفاعلات المسجّلة', 'dash:recent')],
+             [s.btn('📦 إدارة المنتجات والمخزون', 'inv:menu', style='primary')],
+             [s.btn('إخفاء المنتجات','inv:hide'),s.btn('المخفي','inv:restore')],
              [s.btn('💳 تعديل المحفظة وطرق الدفع', 'dash:wallet', style='primary')],
              [s.btn('الرئيسية','home')]]
     return s.send(api,cid,'\n'.join(lines),s.kb(rows))

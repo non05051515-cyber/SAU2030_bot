@@ -380,6 +380,9 @@ def main():
       if data=='required_group:verify':
        if required_group.verify(a,c) and not channel_catalog.resume(a,c):storefront.start(a,c)
       elif c==ADMIN_ID or required_group.approved(c):
+       if c==ADMIN_ID:
+        with storefront.db() as state_db:
+         state_db.execute('DELETE FROM admin_state WHERE cid=? AND action=?',(c,owner_stock.STATE))
        if owner_buttons.action(storefront,a,c,data):continue
        if data in ('home','enter_store'):
         storefront.home(a,c);continue
@@ -401,6 +404,7 @@ def main():
     register_admin(m.get('from'));save_user(c, m.get('from'));txt=m.get('text','');command=(txt.split(maxsplit=1)[0].split('@',1)[0].lower() if txt.startswith('/') else '')
     # Record incoming messages, including receipts and completed payment updates,
     # before specialist handlers consume them.
+    if owner_stock.message(storefront,a,m):continue
     owner_dashboard.observe(storefront,c,command or MENU.get(owner_buttons.original_reply(txt),''),True)
     storefront.track_customer_activity(m.get('from', {}).get('id'), message=m)
     if telegram_payments.paid(a,m):continue
@@ -602,6 +606,8 @@ def apply_chatgpt_stock_update():
 _initialize_runtime()
 # Older Telegram messages and reply keyboards can still target the retired panel.
 storefront.admin_panel = storefront.home
+import owner_stock
+owner_stock.install(storefront)
 owner_buttons.install(storefront)
 storefront.wallet_method = lambda api,cid,value: owner_dashboard.choices(storefront,api,cid,value)
 
@@ -615,6 +621,7 @@ handle_action = action
 import payment_mode as _pm
 _previous_action_stars=action
 def action(a,c,x):
+    if owner_stock.handle(storefront,a,c,x): return
     if x == 'admin': return storefront.home(a,c)
     if _pm.blocked_callback(x): return storefront._blocked_notice(a,c)
     if owner_dashboard.handle(storefront,a,c,x): return
