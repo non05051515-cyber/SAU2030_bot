@@ -30,7 +30,13 @@ class CodePage(unittest.TestCase):
         self.assertFalse(self.s.can_order(pid))
         self.assertNotIn(pid,mc.all_visible_product_ids())
         self.assertEqual(inv.public(self.s,pid),6)
-        commands=click('inv:restore')
+        folders=click('inv:restore')
+        self.assertIn('inv:restore:chatgpt',folders)
+        self.assertIn('inv:restore:all',folders)
+        self.assertFalse(any('toggle:' in x for x in folders))
+        for key,ids in mc.folder_items().items():
+            self.assertNotIn(pid,ids)
+        commands=click('inv:restore:all')
         self.assertEqual(len([x for x in commands if 'toggle:' in x]),2)
         for x in commands[:2]:click(x)
         click(commands[0].split('toggle:')[0]+'apply:0')
@@ -38,6 +44,33 @@ class CodePage(unittest.TestCase):
         self.assertEqual(mc.product_style(pid),'success')
         click(prefix+'apply:0')
         self.assertTrue(self.s.product_visible(pid))
+
+    def test_hidden_folder_membership(self):
+        import merchant_catalog as mc,owner_stock as inv
+        mc.setup()
+        def click(data):
+            self.bot.action(self.api,self.admin,data)
+            return [b['callback_data'] for row in self.api.calls[-1][1]['reply_markup']['inline_keyboard'] for b in row]
+        groups=mc.folder_items()
+        items=mc.mixed_items(groups)
+        choices=[next(p for p in groups[k] if isinstance(p,str)) for k in ['chatgpt','canva']]
+        preview=next(p for p in items if isinstance(p,int))
+        choices.append(preview)
+        prefix=click('inv:hide')[0].split('toggle:')[0]
+        for p in choices:click(prefix+'toggle:'+str(items.index(p)))
+        click(prefix+'apply:0')
+        click('inv:restore')
+        for k in mc.FOLDER_KEYS:
+            links=click('inv:restore:'+k)
+            self.assertIn('inv:restore',links)
+            self.assertEqual(sum('toggle:' in x for x in links),sum(p in groups.get(k,[]) for p in choices))
+        buttons=click('inv:restore:canva')
+        pick=next(x for x in buttons if 'toggle:' in x)
+        click(pick)
+        click(pick.split('toggle:')[0]+'apply:0')
+        self.assertIn(choices[1],mc.folder_items()['canva'])
+        self.assertNotIn(choices[0],mc.folder_items()['chatgpt'])
+        self.assertEqual(sum('toggle:' in x for x in click('inv:restore:all')),2)
 
     def test_owner_stock_controls(self):
         import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob

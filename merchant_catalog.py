@@ -283,13 +283,13 @@ def stock_total(ids):
     return sum(stock(pid) for pid in ids if s.can_order(pid))
 
 
-def display_groups():
+def display_groups(*, include_hidden=False):
     visible = {key for key in (*CATEGORY_NAMES, *AI_SECTIONS) if shop_section_visible(key)}
     groups = {key: [] for key in (*CATEGORY_NAMES, *AI_SECTIONS, "direct")}
     with s.db() as db:
         hidden={r[0] for r in db.execute("SELECT pid FROM product_visibility WHERE visible=0")}
     for i, (name, _) in enumerate(MINI_PRODUCTS):
-        if preview_description_id(i) in hidden:
+        if not include_hidden and preview_description_id(i) in hidden:
             continue
         title = name.casefold()
         choices = ()

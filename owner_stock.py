@@ -83,7 +83,7 @@ def handle(s,api,cid,value):
     with s.db() as c:
         c.execute("DELETE FROM admin_state WHERE cid=? AND action=?",(cid,STATE))
     if not private and not value.startswith(('item:','miniinfo:')):return False
-    if value in ('inv:hide','inv:restore') or value.startswith('inv:vis:'):
+    if value=='inv:hide' or value.startswith(('inv:restore','inv:vis:')):
         return visibility(s,api,cid,value)
     groups=mc.folder_items()
     if not private:
@@ -214,6 +214,25 @@ def message(s,api,m):
     return True
 
 
+def hidden_groups(mc, c):
+    """Use current catalogue membership even for items hidden before folders existed."""
+    groups={key:[] for key in mc.FOLDER_KEYS}
+    previews={mc.preview_description_id(i):('other' if key=='direct' else key)
+              for key,ids in mc.display_groups(include_hidden=True).items() for i in ids}
+    rows=c.execute("""SELECT h.pid,h.label,p.name,p.category_id
+        FROM owner_hidden_products h LEFT JOIN admin_products p ON p.pid=h.pid
+        ORDER BY h.rowid DESC""")
+    all_items=[]
+    for pid,label,name,category in rows:
+        item=(pid,label)
+        all_items.append(item)
+        keys=[previews.get(pid)] if pid.startswith('mini_desc:') else [category,mc.classify_ai_product(category,name)]
+        for key in dict.fromkeys(k for k in keys if k in groups) or ['other']:
+            groups[key].append(item)
+    groups['all']=all_items
+    return groups
+
+
 def visibility(s,api,cid,value):
     """Keep one selection per owner. A stale keyboard cannot submit another draft."""
     import merchant_catalog as mc
@@ -222,7 +241,22 @@ def visibility(s,api,cid,value):
     import payment_execution
     if not cid or cid!=s.G.get('ADMIN_ID'):return True
     root='inv:menu'
-    start=value in ('inv:hide','inv:restore')
+    start=value=='inv:hide' or value.startswith('inv:restore')
+    if value.startswith('inv:restore'):
+        with s.db() as c:
+            c.execute("CREATE TABLE IF NOT EXISTS owner_hidden_products(pid TEXT PRIMARY KEY,label TEXT NOT NULL)")
+            groups=hidden_groups(mc,c)
+        scope=value.removeprefix('inv:restore:')
+        if scope not in groups:
+            buttons=[s.btn(ob._folder_label(s,key)+' · '+str(len(groups[key])), 'inv:restore:'+key)
+                     for key in mc.FOLDER_KEYS]
+            rows=[buttons[i:i+2] for i in range(0,len(buttons),2)]
+            rows.append([s.btn('كل المخفي · '+str(len(groups['all'])),'inv:restore:all',style='primary')])
+            rows.append([s.btn('رجوع','inv:menu')])
+            s.send(api,cid,'📂 <b>المنتجات المخفية</b>\nاختر القسم لعرض منتجاته المخفية.',s.kb(rows))
+            return True
+        candidates=groups[scope]
+        heading='كل المخفي' if scope=='all' else ob._folder_label(s,scope)
     if value=='inv:hide':
         candidates=entries(s,mc.folder_items(),'all')
     with s.db() as c:
@@ -230,10 +264,8 @@ def visibility(s,api,cid,value):
         c.execute("CREATE TABLE IF NOT EXISTS owner_visibility_draft(cid INTEGER PRIMARY KEY,draft TEXT NOT NULL)")
         c.execute('BEGIN IMMEDIATE')
         if start:
-            restore=value=='inv:restore'
-            if restore:
-                candidates=c.execute('SELECT pid,label FROM owner_hidden_products ORDER BY rowid DESC').fetchall()
-            draft=dict(nonce=secrets.token_hex(5),restore=restore,items=candidates,selected=[],started=time.time())
+            restore=value.startswith('inv:restore:')
+            draft=dict(heading=heading if restore else '',nonce=secrets.token_hex(5),restore=restore,items=candidates,selected=[],started=time.time())
             page=0
         else:
             row=c.execute("SELECT draft FROM owner_visibility_draft WHERE cid=?",(cid,)).fetchone()
@@ -283,9 +315,12 @@ def visibility(s,api,cid,value):
     if chosen:
         label='إظهار المحدد' if draft['restore'] else 'إخفاء المحدد'
         rows.append([s.btn(label+' ('+str(len(chosen))+')',prefix+'apply:0',style='primary'),s.btn('مسح التحديد',prefix+'clear:'+str(page))])
-    rows.append([s.btn('رجوع',root)])
-    text=('إظهار المنتجات المخفية' if draft['restore'] else 'إخفاء المنتجات')+' · '+str(page+1)+'/'+str(pages)
-    text+='\n'+('حدّد المنتجات من أي صفحة، ثم اضغط زر التنفيذ. المحدد: '+str(len(chosen)) if items else 'القائمة فارغة.')
+    if draft['restore']:
+        rows.append([s.btn('↩️ أقسام المخفي','inv:restore')])
+    else:
+        rows.append([s.btn('رجوع',root)])
+    text=('المخفي · '+s.esc(draft.get('heading','كل المخفي')) if draft['restore'] else 'إخفاء المنتجات')+' · '+str(page+1)+'/'+str(pages)
+    text+='\n'+('حدّد المنتجات من أي صفحة، ثم اضغط زر التنفيذ. المحدد: '+str(len(chosen)) if items else 'لا توجد منتجات مخفية في هذا القسم.')
     mid=getattr(payment_execution.EVENT,'message_id',None)
     if not start and mid and api.call('editMessageText',chat_id=cid,message_id=mid,text=text,reply_markup=s.kb(rows)):
         return True
