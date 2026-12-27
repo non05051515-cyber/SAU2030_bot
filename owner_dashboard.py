@@ -8,6 +8,7 @@ import time
 
 import payment_methods
 import payment_mode
+import owner_buttons
 
 STATE = 'dashboard_method'
 BUILTINS = {'crypto': 'Crypto Pay', 'bybit': 'Bybit / USDT'}
@@ -99,6 +100,7 @@ def report(s, api, cid, page=0):
     rows += [[s.btn('🔄 تحديث', f'dash:visits:{page}')],
              [s.btn('آخر التفاعلات المسجّلة', 'dash:recent')],
              [s.btn('📦 إدارة المنتجات والمخزون', 'inv:menu', style='primary')],
+             [s.btn('تعديل زر رجوع المنتجات','ob:e:v:0:'+owner_buttons.token('nav_back'),style='primary')],
              [s.btn('إخفاء المنتجات','inv:hide'),s.btn('المخفي','inv:restore')],
              [s.btn('💳 تعديل المحفظة وطرق الدفع', 'dash:wallet', style='primary')],
              [s.btn('الرئيسية','home')]]

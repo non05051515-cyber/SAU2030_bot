@@ -2,6 +2,7 @@
 import re
 import time
 import owner_buttons as ob
+import button_layout as bl
 
 STATE='merchant_inventory'
 PAGE=12
@@ -44,7 +45,7 @@ def entries(s,groups,scope):
     return ob._description_targets(s,'ar',ids)
 
 
-def editor(s,api,cid,pid,label,back,notice=''):
+def editor(s,api,cid,pid,label,back,notice='',return_to=None):
     with s.db() as c:
         active,qty,local=state(c,pid)
     preview=pid.startswith('mini_desc:')
@@ -60,7 +61,7 @@ def editor(s,api,cid,pid,label,back,notice=''):
     rows=[[button('➕ إضافة مخزون','add','primary')],
           [button('🟢 متوفر','on','success'),button('🔴 غير متوفر','off','danger')],
           [button('📦 العدد · '+str(qty),'qty','primary')],
-          [s.btn('رجوع للمنتجات','inv:list:'+back),s.btn('لوحة التحكم','dash:home')]]
+          [bl.nav_btn(s,cid,'nav_back',return_to or 'inv:list:'+back),s.btn('لوحة التحكم','dash:home')]]
     s.send(api,cid,text,s.kb(rows))
 
 
@@ -94,7 +95,7 @@ def handle(s,api,cid,value):
         items=entries(s,groups,'all')
         for i,(pid,label) in enumerate(items):
             if pid==raw:
-                editor(s,api,cid,pid,label,'all:'+str(i//PAGE))
+                editor(s,api,cid,pid,label,'all:'+str(i//PAGE),return_to=mc.return_route(cid))
                 return True
         return False
     ob.clear(s,cid)

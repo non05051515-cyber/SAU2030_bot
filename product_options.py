@@ -92,7 +92,10 @@ def page(s, api, cid, pid):
     v = s.VARIANTS.get(pid)
     cp = s.custom_product(pid)
     parent = v['category'] if v else cp[5] if cp else None
-    rows.append([button(s,'↩️ رجوع','product:'+parent if parent else 'products','ui_back','danger')])
+    import merchant_catalog as mc
+    import button_layout as bl
+    fallback = 'product:'+parent if parent else 'products'
+    rows.append([bl.nav_btn(s,cid,'nav_back',mc.return_route(cid,fallback))])
     text = '<b>'+s.esc(s.name(pid,cid))+'</b>\n\n'+s.info_block(pid,cid)
     balance_usd = (s.wallet_balance(cid) / s.RATE).quantize(s.Decimal('0.01'), rounding=s.ROUND_HALF_UP)
     balance_icon_id = s.ui_icon('ui_wallet_balance')

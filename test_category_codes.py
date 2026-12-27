@@ -4,6 +4,37 @@ import test_payment_execution as fixtures
 import category_codes as codes
 
 class CodePage(unittest.TestCase):
+    def test_product_back_page_and_animated_icon(self):
+        import merchant_catalog as mc,owner_buttons as ob,payment_execution as pe
+        mc.setup()
+        def buttons():
+            return [b for row in self.api.calls[-1][1]['reply_markup']['inline_keyboard'] for b in row]
+        def back():
+            return next(b for b in buttons() if b.get('_edit_key')=='nav_back')
+        self.bot.action(self.api,self.admin,'dash:home')
+        route='ob:e:v:0:'+ob.token('nav_back')
+        self.assertIn(route,[b.get('callback_data') for b in buttons()])
+        self.assertTrue(ob.action(self.s,self.api,self.admin,route))
+        self.assertIn('ob:i:v:0:'+ob.token('nav_back'),[b.get('callback_data') for b in buttons()])
+        self.bot.action(self.api,7,'products')
+        self.assertEqual(back()['callback_data'],'home')
+        origin='merchant:section:all_products:1'
+        self.bot.action(self.api,7,origin)
+        mid=len(self.api.calls)
+        self.assertEqual(back()['callback_data'],'merchant:folders')
+        live=next(b['callback_data'] for b in buttons() if b.get('callback_data','').startswith('item:'))
+        preview=next(b['callback_data'] for b in buttons() if b.get('callback_data','').startswith('miniinfo:'))
+        with patch.object(pe.EVENT,'message_id',mid,create=True):
+            self.assertEqual(mc.return_route(87),'merchant:folders')
+            for route in [preview,live]:
+                self.bot.action(self.api,7,route)
+                b=back()
+                self.assertEqual(b['callback_data'],origin)
+                with patch.dict(ob._overrides,{'nav_back':(None,'5432109876543210000')}):
+                    rendered=ob.render(self.s,7,{'inline_keyboard':[[b]]},{})['inline_keyboard'][0][0]
+                    self.assertEqual(rendered['icon_custom_emoji_id'],'5432109876543210000')
+                    self.assertEqual(rendered['callback_data'],origin)
+
     def test_bulk_hide_restore_across_pages(self):
         import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob
         mc.setup()

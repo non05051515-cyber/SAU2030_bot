@@ -379,11 +379,11 @@ def display_details(api, cid, value):
     back = "merchant:shop"
     if len(parts) == 4 and re.fullmatch(r"[0-9]{1,4}", parts[3]):
         category, page = parts[2:]
-        if category in (*FOLDER_KEYS, "all_products", "results") or category in {f"results~{key}" for key in FOLDER_KEYS}:
+        if category in (*FOLDER_KEYS, "all_products", "results", "available") or category in {f"{mode}~{key}" for key in FOLDER_KEYS for mode in ("results","available")}:
             back = f"merchant:section:{category}:{page}"
         elif category == "direct":
             back = "shopmore:" + page
-    return s.send(api, cid, text, s.kb([[s.btn(s.tr(cid, "↩️ رجوع", "↩️ Back"), back)]]))
+    return s.send(api, cid, text, s.kb([[bl.nav_btn(s,cid,"nav_back",back)]]))
 
 
 def shop(api, cid, page=None):
@@ -582,7 +582,7 @@ def folders(api, cid):
         cats.append(s.btn(label, f'merchant:section:{key}:0', icon))
     rows = [cats[i:i+2] for i in range(0, len(cats), 2)]
     rows.append([s.btn(s.tr(cid, 'كل المنتجات', 'All products'), ALL_PAGE, style='primary')])
-    rows.append([bl.nav_btn(s, cid, 'nav_main', 'home')])
+    rows.append([bl.nav_btn(s, cid, 'nav_back', 'home')])
     return s.send(api, cid, s.tr(cid, '<b>المجلدات</b>', '<b>Folders</b>'), s.kb(rows))
 
 
@@ -614,6 +614,33 @@ def _filter_products(cid, candidates, text):
         if needle in searchable.casefold():
             matches.append(pid)
     return matches
+
+
+def _return_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS product_return_pages(
+        cid INTEGER, mid INTEGER, route TEXT NOT NULL, PRIMARY KEY(cid,mid))""")
+
+
+def remember_page(cid, result, category, page):
+    mid = result.get('message_id') if isinstance(result, dict) else None
+    if not mid:
+        return
+    with s.db() as db:
+        _return_table(db)
+        db.execute("INSERT OR REPLACE INTO product_return_pages VALUES(?,?,?)",
+                   (cid,mid,f'merchant:section:{category}:{page}'))
+        db.execute("""DELETE FROM product_return_pages WHERE cid=? AND mid NOT IN
+            (SELECT mid FROM product_return_pages WHERE cid=? ORDER BY mid DESC LIMIT 24)""",(cid,cid))
+
+
+def return_route(cid, fallback='merchant:folders'):
+    import payment_execution
+    mid = getattr(payment_execution.EVENT, 'message_id', None)
+    with s.db() as db:
+        _return_table(db)
+        row = db.execute("SELECT route FROM product_return_pages WHERE cid=? AND mid=?",
+                         (cid,mid)).fetchone()
+    return row[0] if row else fallback
 
 
 def section(api, cid, category, page=0):
@@ -676,12 +703,17 @@ def section(api, cid, category, page=0):
         rows.append([s.btn(title, 'merchant:section:' + scope + ':0')])
     if mode != 'all_products':
         rows.append([s.btn(s.tr(cid,'كل المنتجات','All products'), ALL_PAGE)])
-    rows.append([bl.nav_btn(s, cid, 'nav_main', 'home')])
+    back = 'merchant:folders'
+    if mode in ('available','results'):
+        back = 'merchant:section:' + scope + ':0' if scope else ALL_PAGE
+    rows.append([bl.nav_btn(s, cid, 'nav_back', back), bl.nav_btn(s, cid, 'nav_main', 'home')])
     count = s.tr(cid, f'({total} منتج)', f'({total} products)')
     text = '<b>' + s.esc(heading) + '\n' + count + '</b>'
     if not total:
         text += s.tr(cid, '\nلا توجد منتجات مطابقة حاليًا.', '\nNo matching products right now.')
-    return s.send(api, cid, text, s.kb(rows))
+    result = s.send(api, cid, text, s.kb(rows))
+    remember_page(cid, result, category, page)
+    return result
 
 
 def featured(api, cid):
