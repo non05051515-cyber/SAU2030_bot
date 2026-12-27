@@ -90,6 +90,95 @@ def _catalog_groups(bot, merchant_catalog):
     return groups
 
 
+# The mini catalogue has stable IDs even when its display names are edited.
+MINI_STOCK_IDS = {
+    "1776523856": "mini_desc:f86c9306248a290b0edf",
+    "1778782368": "mini_desc:fdcca28f677a788c4845",
+    "1779823593": "mini_desc:cc4de96b235b4a536324",
+    "1781203340": "mini_desc:0a174d9e9bc906360d71",
+    "1782403686": "mini_desc:f7903cca5c3ae53c3b53",
+    "1786566898": "mini_desc:25c147297b83431913eb",
+    "1786907485": "mini_desc:ea7a8a6a9835cb2eeb7f",
+    "1788550130": "mini_desc:420a57154f8604a2fbfc",
+    "1792925427": "mini_desc:d15d310ca8e1e061e106",
+    "1794529853": "mini_desc:b3a6993594fa1488f9fa",
+    "1794530392": "mini_desc:20686097dcb9a9d88fb0",
+    "1794581885": "mini_desc:c13a3fdb14ec44c79fd4",
+    "1794680547": "mini_desc:81e1913ac58ad530a9ca",
+    "1795122250": "mini_desc:dc4df90143e91c549838",
+    "1795122828": "mini_desc:a4aadaf246d88bcbd61c",
+    "1795123283": "mini_desc:f1bc123740b2ce2c00c6",
+    "1795123819": "mini_desc:8c5bb169decb0bb4e255",
+    "1795427773": "mini_desc:359d05d065c4359e54ff",
+    "1795428404": "mini_desc:b98d1a2224f2d0fc57ba",
+    "1795428611": "mini_desc:3c0a8de7ca38f2c25dae",
+    "1795526001": "mini_desc:fa59a993760e538fe88d",
+    "1796828612": "mini_desc:592d8d381ec47fe4ab34",
+    "ext_6b09a95081acd51fea1fd5c5": "mini_desc:1f73524fe36b7c05a058",
+    "ext_6b170e2dbe9e5c666c8e639b": "mini_desc:59acf86df61b00b5b1a5",
+    "ext_6b0980814dc57b73dee1f18f": "mini_desc:9750346bcaafe720efa3",
+    "ext_6b0980814dc57b73dee1f191": "mini_desc:055688ab5913c447490b",
+    "ext_6b0980804dc57b73dee1f18d": "mini_desc:9f30e819be168e019e7d",
+    "ext_6b148a44e35d097f9382abd6": "mini_desc:636f2bc94a52f07ae18e",
+    "ext_6b148a3fe35d097f9382abc6": "mini_desc:b6a786fee49ada420009",
+    "ext_6b148a43e35d097f9382abd4": "mini_desc:f02d8930d4e65dafc20b",
+    "ext_6b148a3ce35d097f9382abba": "mini_desc:1286b5006a223afbfa89",
+    "ext_6b1985a880fde51460d5fd0e": "mini_desc:8f653f712fe5b742b26e",
+    "ext_6b148a42e35d097f9382abd0": "mini_desc:f0773054332d2bca308e",
+    "ext_6a93247bf146c00311eb7a42": "mini_desc:d8817d0f3554d0a0600e",
+    "ext_6a93247df146c00311eb7a4a": "mini_desc:ec4a35036b0a9ed852d6",
+    "ext_6b14985b327db64bbc80bea5": "mini_desc:7f3f3f18c0728128fe47",
+    "ext_6a93247df146c00311eb7a48": "mini_desc:462ec96339ac4a5b87aa",
+    "ext_6a99c6b47a785f13e3b92515": "mini_desc:c2d53818c713a42e6e75",
+    "ext_6b148a3ce35d097f9382abbc": "mini_desc:6d4e3c91f5f5401029c7",
+    "ext_6a932481f146c00311eb7a5a": "mini_desc:15c552bd55e8a3ecbe14",
+    "ext_6a952fdeca3215cb7a88c19e": "mini_desc:5eed76fe9ea94cb77272",
+    "ext_6b148a3ce35d097f9382abbe": "mini_desc:48d144e1009000897ac8",
+    "ext_6b148a42e35d097f9382abce": "mini_desc:5027a8f8049a4000158b",
+    "ext_6b0980814dc57b73dee1f193": "mini_desc:9b541e50b53183d9c0c6",
+    "ext_6b0980824dc57b73dee1f19b": "mini_desc:31306b9c6cb363932184",
+    "ext_6a93247cf146c00311eb7a46": "mini_desc:cafd171a37164e6f023e",
+    "ext_6b0980804dc57b73dee1f18b": "mini_desc:10118b9efd03343f4f70",
+    "ext_6b148a41e35d097f9382abcc": "mini_desc:ef833f50ea48b454f6e3",
+    "ext_6b148a3fe35d097f9382abc8": "mini_desc:cd5d791ef99a540d1976",
+    "ext_6b148a40e35d097f9382abca": "mini_desc:f78b4f67c52dbb7c8ea6",
+    "ext_6b148a3de35d097f9382abc0": "mini_desc:99bd741f5c780563b744",
+    "ext_6a93247af146c00311eb7a3c": "mini_desc:3d2c258f6db28f2277f1",
+    "ext_6b15e0b5fa173a2d272ef4ed": "mini_desc:986d37c8bca8dd6cac42",
+    "man_b9cb849bb5e2": "mini_desc:63a312849a033d46fe1a",
+    "man_c38da4ebb76a": "mini_desc:d995edf7d53aa1690911",
+    "man_c0790892c99b": "mini_desc:c75a9f8e5265341d59ff",
+    "man_03703f60289a": "mini_desc:4291108335963226557a"
+}
+MINI_CUSTOM_NAMES = {
+    "man_4c76f151143a": "muse ai 1b tokens ready account",
+    "man_c1866fe51c92": "youtube premium lite 3m",
+}
+
+
+def mini_stock(store):
+    """Expose quantities only, never the delivery records or owner credentials."""
+    import owner_stock
+    mapping = MINI_STOCK_IDS.copy()
+    with store.db() as db:
+        owner_stock.prepare(db)
+        names = {}
+        for pid, label in db.execute("""SELECT pid, name FROM admin_products WHERE pid LIKE 'custom_%'
+            UNION SELECT pid, value FROM product_text WHERE field='name' AND pid LIKE 'custom_%'"""):
+            names.setdefault(" ".join((label or "").lower().split()), set()).add(pid)
+        for key, label in MINI_CUSTOM_NAMES.items():
+            matches = names.get(label, set())
+            if len(matches) == 1:
+                mapping[key] = next(iter(matches))
+        hidden = {row[0] for row in db.execute("SELECT pid FROM product_visibility WHERE visible=0")}
+        counts = {}
+        for key, pid in mapping.items():
+            enabled, qty, _ = owner_stock.state(db, pid)
+            counts[key] = qty if enabled and pid not in hidden else 0
+    return {"version": 1, "counts": counts}
+
+
+
 class _HealthHandler(BaseHTTPRequestHandler):
     def _reply(self, status, body, content_type, cache="no-store"):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
@@ -127,6 +216,11 @@ class _HealthHandler(BaseHTTPRequestHandler):
                 return self._json(502, {"ok": False, "error": str(exc)})
         if path == "/health":
             return self._reply(200, "ok\n", "text/plain; charset=utf-8")
+        if path == "/api/mini-stock":
+            try:
+                return self._json(200, mini_stock(self._storefront().storefront))
+            except Exception:
+                return self._json(503, {"error":"stock_unavailable"})
         if path == "/api/catalog":
             try:
                 bot = self._storefront()

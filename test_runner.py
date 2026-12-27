@@ -34,3 +34,23 @@ class RailwayHealthcheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MiniStockTest(unittest.TestCase):
+    def test_only_public_counts(self):
+        import sqlite3,owner_stock
+        from types import SimpleNamespace
+        c=sqlite3.connect(':memory:')
+        c.executescript("""CREATE TABLE admin_products(pid,name);
+        CREATE TABLE product_text(pid,value,field);
+        CREATE TABLE product_visibility(pid,visible);
+        CREATE TABLE local_delivery_stock(pid,order_id);""")
+        store=SimpleNamespace(db=lambda:c)
+        keys=list(runner.MINI_STOCK_IDS)
+        self.assertEqual(len(keys),57)
+        self.assertEqual(sum(runner.mini_stock(store)['counts'].values()),0)
+        pid=runner.MINI_STOCK_IDS[keys[0]]
+        owner_stock.save(c,pid,True,7)
+        self.assertEqual(runner.mini_stock(store)['counts'][keys[0]],7)
+        c.execute('INSERT INTO product_visibility VALUES (?,0)',(pid,))
+        self.assertEqual(runner.mini_stock(store)['counts'][keys[0]],0)
+        c.close()
