@@ -4,6 +4,68 @@ import test_payment_execution as fixtures
 import category_codes as codes
 
 class CodePage(unittest.TestCase):
+    def test_telegram_listing_uses_usd_and_public_quantity(self):
+        import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob
+        mc.setup()
+        pid = 'custom_soqid_chatgpt_4'
+        api = self.bot.API('offline')
+        def rendered():
+            markup = self.api.calls[-1][1]['reply_markup']
+            rows = api.button_markup(markup, 7)['inline_keyboard']
+            self.assertNotIn('_edit_key', str(rows))
+            return {b['callback_data']: b for row in rows for b in row}
+        with self.s.db() as db:
+            db.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (7,'ar','SAR')")
+            inv.prepare(db)
+            inv.save(db, pid, True, 12)
+            db.execute("INSERT OR REPLACE INTO product_prices VALUES (?,?,?)", (pid,'9.90','USD'))
+        self.bot.action(self.api, 7, 'merchant:section:chatgpt:0')
+        buttons = rendered()
+        product = buttons['item:' + pid]
+        self.assertIn('500M', product['text'])
+        self.assertIn(' | $9.90 | 📦 12', product['text'])
+        self.assertEqual(product['style'], 'success')
+        missing = buttons['item:custom_soqid_chatgpt_3']
+        self.assertIn('100$', missing['text'])
+        self.assertIn(' | — | 📦 0', missing['text'])
+        self.assertNotIn(' | ', buttons['merchant:search:chatgpt']['text'])
+        with self.s.db() as db:
+            db.execute("INSERT OR REPLACE INTO product_prices VALUES (?,?,?)", (pid,'37.50','SAR'))
+        with patch.dict(ob._overrides, {'prod:' + pid: ('اشتراك خاص','54321')}):
+            self.bot.action(self.api, 7, 'merchant:available:chatgpt')
+            button = rendered()['item:' + pid]
+            self.assertIn('اشتراك خاص', button['text'])
+            self.assertIn(' | $10.00 | 📦 12', button['text'])
+            self.assertEqual(button['icon_custom_emoji_id'], '54321')
+        self.assertEqual(self.s.prefs(7)[1], 'SAR')
+        with self.s.db() as db:
+            inv.save(db, pid, False, 12)
+            db.execute("UPDATE preferences SET lang='en',currency='USD' WHERE cid=7")
+        self.bot.action(self.api, 7, 'merchant:search:chatgpt')
+        self.assertTrue(self.s.catalog_search_input(self.api, {'chat': {'id':7}, 'text':'500M'}))
+        button = rendered()['item:' + pid]
+        self.assertEqual(button['style'], 'danger')
+        self.assertIn(' | $10.00 | 📦 0', button['text'])
+        buy = self.s.kb([[self.s.btn('Buy Now', 'item:' + pid, style='success')]])
+        self.assertEqual(api.button_markup(buy, 7)['inline_keyboard'][0][0]['text'], 'Buy Now')
+
+    def test_preview_listing_after_icon_cleanup(self):
+        import merchant_catalog as mc, owner_stock as inv, owner_buttons as ob
+        mc.setup()
+        pid = mc.preview_description_id(0)
+        with self.s.db() as db:
+            inv.prepare(db)
+            inv.save(db, pid, True, 12)
+            db.execute("INSERT OR REPLACE INTO product_prices VALUES (?,?,?)", (pid,'5.05','USD'))
+        self.bot.action(self.api, 7, 'merchant:available')
+        markup = self.api.calls[-1][1]['reply_markup']
+        with patch.dict(ob._overrides, {'mini:0': ('Test Plan', '')}):
+            rows = ob.render(self.s, 7, markup, {'sparkles':'54321'})['inline_keyboard']
+            button = next(b for row in rows for b in row if b['callback_data']=='miniinfo:0:available:0')
+        self.assertNotIn('icon_custom_emoji_id', button)
+        self.assertEqual(button['text'].replace('\u2066','').replace('\u2068','').replace('\u2069',''),
+                         'Test Plan | $5.05 | 📦 12')
+
     def test_product_back_page_and_animated_icon(self):
         import merchant_catalog as mc,owner_buttons as ob,payment_execution as pe
         mc.setup()

@@ -98,6 +98,56 @@ def apply_edit(button, key):
     return button
 
 
+def listing_caption(name, price, quantity):
+    """Reserve room for both fields on a single Telegram button."""
+    name = ' '.join(name.replace('|', '·').split())
+    suffix = f' | {price} | 📦 {quantity}'
+    limit = max(12, 40 - len(suffix))
+    if len(name) > limit:
+        name = re.sub(r'\s+[·-]\s+', ' ', name)
+        name = re.sub(r'(\d+)\s*(?:أيام|days?)\b', r'\1D', name, flags=re.I)
+        name = re.sub(r'(\d+)\s*(?:أشهر|months?)\b', r'\1M', name, flags=re.I)
+        name = re.sub(r'\bيومان\b', '2D', name)
+    if len(name) > limit:
+        name = re.sub(r'(\d+[KMB])\s+tokens?\b', r'\1', name, flags=re.I)
+        name = re.sub(r'\bno warranty\b', 'NW', name, flags=re.I)
+    if limit < len(name) <= limit + 4:
+        name = re.sub(r'^ChatGPT ', 'GPT ', name, flags=re.I)
+    if len(name) > limit:
+        # Shorten at word boundaries so plan sizes aren't cut in half.
+        words = name.split()
+        tail = []
+        while len(words) > 1 and len(' '.join([words[-1], *tail])) <= limit // 3:
+            tail.insert(0, words.pop())
+        end = ' '.join(tail)
+        while len(words) > 1 and len(' '.join(words)) + len(end) + 1 > limit:
+            words.pop()
+        name = ' '.join(words)[:limit-len(end)-1] + '…' + end
+    # Isolate the name so Arabic text cannot reverse the price and stock.
+    return '\u2066\u2068' + name + '\u2069' + suffix + '\u2069'
+
+
+def render_product(s, cid, button, key):
+    """Format the public catalogue only, leaving checkout and wallet currency alone."""
+    import merchant_catalog as mc
+    import owner_stock
+    kind, pid = key.split(':', 1)
+    if kind == 'mini':
+        pid = mc.preview_description_id(int(pid))
+        quantity = owner_stock.public(s, pid)
+    else:
+        quantity = mc.stock(pid)
+        # An imported title containing "|" may have been formatted by the
+        # legacy currency switcher. Recover the name before applying edits.
+        if button['text'].startswith('\u2066\u2068'):
+            button['text'] = emoji.clean_label(s.name(pid, cid).replace('|', '·'))
+    value = s.amount(pid, 'USD')
+    price = f'${value:.2f}' if value is not None else '—'
+    apply_edit(button, key)
+    button['style'] = 'success' if quantity > 0 else 'danger'
+    button['text'] = listing_caption(button['text'], price, quantity)
+
+
 def render(s, cid, markup, defaults):
     """Apply edits after Telegram's default emoji cleanup, including on photos."""
     decorated = emoji.decorate(markup, defaults)
@@ -118,6 +168,10 @@ def render(s, cid, markup, defaults):
             decorated['keyboard'] = rows
         return decorated
     owner = bool(cid and cid == s.G.get('ADMIN_ID'))
+    # The merchant catalogue includes its page control even for a single page.
+    # Other keyboards also use item: callbacks for previews and Buy Now buttons.
+    catalogue = any(b.get('_edit_key') == 'nav_page'
+                    for row in markup['inline_keyboard'] for b in row)
     for before, after in zip(markup['inline_keyboard'], decorated['inline_keyboard']):
         for original, button in zip(before, after):
             button.pop('_edit_key', None)
@@ -130,6 +184,9 @@ def render(s, cid, markup, defaults):
                 continue
             key = identify(original)
             if not key:
+                continue
+            if catalogue and key.startswith(('prod:', 'mini:')):
+                render_product(s, cid, button, key)
                 continue
             if key in ('nav_page', 'nav_prev', 'nav_next'):
                 button.pop('icon_custom_emoji_id', None)
