@@ -340,7 +340,7 @@ class AdminIconTests(unittest.TestCase):
         self.assertIn('dash:remove:w1',press('dash:show:w1'))
         press('dash:hide:crypto')
         self.assertNotIn('topupcrypto:20.00',press('topupcrypto:20.00',guest))
-        self.assertIn('topupbybit:20.00',press('topup:20',guest))
+        self.assertIn('topupdeposit:bybitid:20.00',press('topup:20',guest))
         self.assertIn('topupowner:1:20.00',press('topup:20',guest))
         with s.db() as db:
             db.execute("INSERT INTO payment_methods(name,holder,account) VALUES ('test','name','id')")

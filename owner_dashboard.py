@@ -9,9 +9,11 @@ import time
 import payment_methods
 import payment_mode
 import owner_buttons
+import wallet_deposits
 
 STATE = 'dashboard_method'
-BUILTINS = {'crypto': 'Crypto Pay', 'bybit': 'Bybit / USDT'}
+BUILTINS = {key: spec[0] for key, spec in wallet_deposits.METHODS.items()}
+BUILTINS['crypto'] = 'Crypto Pay'
 LABELS = {'start':'بدء البوت', 'home':'الرئيسية', 'products':'المنتجات', 'wallet':'المحفظة',
           'topup':'شحن الرصيد', 'section':'فتح مجلد', 'view':'مشاهدة منتج',
           'message':'رسالة', 'tap':'ضغط زر', 'search':'البحث'}
@@ -124,10 +126,19 @@ def recent_actions(s,api,cid):
 def methods(s):
     with s.db() as db:
         prepare(db)
+        payment_methods.prepare(db)
+        # Only change the initial wallet menu. Preserve previous methods and
+        # checkout settings, and honor later owner edits across restarts.
+        if db.execute("""INSERT OR IGNORE INTO content_migrations(key,applied_at)
+                         VALUES ('separate_deposit_methods_v1', datetime('now'))""").rowcount:
+            db.execute("INSERT OR IGNORE INTO dashboard_hidden VALUES ('crypto')")
+            db.execute("INSERT OR IGNORE INTO dashboard_hidden SELECT 'm'||id FROM payment_methods")
+            db.execute("INSERT OR IGNORE INTO dashboard_hidden SELECT 'w'||id FROM dashboard_methods")
         hidden = {r[0] for r in db.execute('SELECT method FROM dashboard_hidden')}
+        manual = db.execute('SELECT id,name,holder,account FROM payment_methods WHERE active=1 ORDER BY id').fetchall()
         added = db.execute('SELECT id,name,holder,account FROM dashboard_methods ORDER BY id').fetchall()
     entries = {key:(label,None) for key,label in BUILTINS.items()}
-    for row in payment_methods.methods(s, True):
+    for row in manual:
         entries['m'+str(row[0])] = (row[1], row[1:4])
     for row in added:
         entries['w'+str(row[0])] = (row[1],row[1:])
@@ -216,7 +227,7 @@ def manage(s,api,cid,data):
             db.execute('INSERT OR REPLACE INTO admin_state VALUES(?,?,?)',(cid,STATE,json.dumps({'started':time.time()})))
         return s.send(api,cid,'<b>إضافة تحويل يدوي</b>\nأرسل في رسالة واحدة ثلاثة أسطر\n١. اسم الطريقة\n٢. اسم المستفيد\n٣. رقم الحساب أو الآيبان\n\nاكتب بيانات الاستلام فقط، بدون كلمة مرور أو رمز تحقق أو بيانات بطاقة. ستراجع البيانات قبل نشرها.',
                       s.kb([[s.btn('إلغاء','dash:wallet')]]))
-    match = re.fullmatch(r'dash:(show|remove|hide):(crypto|bybit|[wm][0-9]+)',data)
+    match = re.fullmatch(r'dash:(show|remove|hide):([a-z0-9]+)',data)
     if not match:
         return
     op,key = match.groups()
@@ -255,16 +266,18 @@ def choices(s,api,cid,value):
     for key,(label,_) in entries.items():
         if key in hidden:
             continue
-        if key in BUILTINS:
-            route = 'topup'+key
-            icon = 'pay_cryptopay' if key=='crypto' else 'pay_bybit'
+        if key in wallet_deposits.METHODS:
+            route = 'topupdeposit:' + key
+            icon = 'pay_' + key
+        elif key == 'crypto':
+            route, icon = 'topupcrypto', 'pay_cryptopay'
         else:
             route = 'topupmanual:' + key[1:] if key.startswith('m') else 'topupowner:' + key[1:]
             icon = 'pay_custom_' + key[1:] if key.startswith('m') else 'pay_wallet'
         rows.append([s.btn(label, f'{route}:{sar}', s.ui_icon(icon),style='success')])
-    text = (s.tr(cid,'اختر طريقة إضافة الرصيد','Choose an add-funds method') if rows else
+    text = (s.tr(cid,'💳 <b>إيداع</b>\n\nاختر طريقة الإيداع', '💳 <b>Deposit</b>\n\nChoose a deposit method') if rows else
             s.tr(cid,'لا توجد طرق شحن متاحة حاليًا.','No top-up methods are available right now.'))
-    rows.append([s.btn(s.tr(cid,'رجوع','Back'),'wallet:topup',style='primary')])
+    rows.append([wallet_deposits.home(s,cid)])
     return s.send(api,cid,text+f'\n\n<b>{sar} SAR / {sar/s.RATE:.2f} USD</b>',s.kb(rows))
 
 
@@ -274,7 +287,8 @@ def handle(s,api,cid,data):
         return True
     if cid and cid == s.G.get('ADMIN_ID'):
         clear(s,cid)
-    if not data.startswith(('topupcrypto:', 'topupbybit:', 'topupmanual:', 'topupowner:', 'topupreceipt:')):
+    if not data.startswith(('topupcrypto:', 'topupbybit:', 'topupmanual:', 'topupowner:',
+                            'topupreceipt:', 'topupdeposit:', 'topupsend:')):
         return False
     if payment_mode.stars_only():
         s._blocked_notice(api,cid)
@@ -284,19 +298,47 @@ def handle(s,api,cid,data):
         tid = data.partition(':')[2]
         with s.db() as db:
             changed = db.execute("""UPDATE wallet_topups SET status='receipt_pending'
-                WHERE id=? AND cid=? AND method LIKE 'manual_%' AND status='pending'""",(tid,cid)).rowcount
+                WHERE id=? AND cid=? AND status IN ('pending','receipt_pending')
+                AND (method LIKE 'manual_%' OR method IN ('bybitid','bep20','trc20'))""",(tid,cid)).rowcount
+            if changed:
+                # A chat can only route the next receipt photo to one request.
+                db.execute("""UPDATE wallet_topups SET status='pending'
+                              WHERE cid=? AND id<>? AND status='receipt_pending'""",(cid,tid))
+                db.execute('DELETE FROM custom_topup_state WHERE cid=?',(cid,))
+                db.execute('DELETE FROM wallet_transfer_state WHERE cid=?',(cid,))
         if changed:
-            s.send(api,cid,s.tr(cid,'📸 أرسل صورة إثبات التحويل للمراجعة.','Send a photo of your transfer receipt for review.'))
-            return True
-        return False
+            s.send(api,cid,s.tr(cid,'📸 أرسل صورة إثبات التحويل للمراجعة.','Send a photo of your transfer receipt for review.'),
+                   s.kb([[s.btn(s.tr(cid,'إلغاء','Cancel'), 'canceltopup:'+tid, style='danger')]]))
+        else:
+            s.send(api,cid,s.tr(cid,'هذا الطلب غير متاح أو سبق إرسال إيصاله.',
+                                'This request is unavailable or its receipt was already submitted.'))
+        return True
     parts = data.split(':')
-    key = {'topupcrypto':'crypto','topupbybit':'bybit'}.get(parts[0])
-    if key is None and len(parts)==3:
+    # Old Telegram messages can still open the retired nested Bybit menu.
+    if parts[0] == 'topupbybit':
+        choices(s,api,cid,parts[-1])
+        return True
+    if parts[0] == 'topupsend':
+        with s.db() as db:
+            row = db.execute("""SELECT amount_sar FROM wallet_topups
+                                WHERE id=? AND cid=? AND method='bybit' AND status='pending'""",
+                             (parts[-1],cid)).fetchone()
+        choices(s,api,cid,row[0] if row else None)
+        return True
+    key = None
+    if parts[0] == 'topupdeposit' and len(parts)==3 and parts[1] in wallet_deposits.METHODS:
+        key = parts[1]
+    elif parts[0] == 'topupcrypto' and len(parts)==2:
+        key = 'crypto'
+    elif parts[0] in ('topupmanual','topupowner') and len(parts)==3:
         key = ('w' if parts[0]=='topupowner' else 'm') + parts[1]
     entries,hidden = methods(s)
     sar = amount(parts[-1])
-    if key not in entries or key in hidden or sar is None or (key in BUILTINS and len(parts) != 2):
+    if key not in entries or key in hidden or sar is None:
         choices(s,api,cid,parts[-1])
+        return True
+    if key in wallet_deposits.METHODS:
+        wallet_deposits.start(s,api,cid,key,sar)
         return True
     if not key.startswith('w'):
         return False

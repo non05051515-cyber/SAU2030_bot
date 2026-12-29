@@ -340,6 +340,7 @@ def main():
  import payment_diagnostics
  payment_diagnostics.report(storefront)
  print('Owner dashboard ready, wallet mode:',_pm.payment_mode(),flush=True)
+ print('Wallet deposit recipients with matching QR:', owner_dashboard.wallet_deposits.ready_count(), flush=True)
  print('VEXA callback handler:', action.__module__ + '.' + action.__qualname__, flush=True)
  offset=0;print('Bot running...',flush=True)
  last_poll_log=0
@@ -411,7 +412,9 @@ def main():
     # A payment receipt photo takes precedence over stale product-input prompts.
     if m.get('photo'):
      with storefront.db() as receipt_db:
-      awaiting_receipt=receipt_db.execute('SELECT 1 FROM receipts WHERE cid=?',(c,)).fetchone()
+      awaiting_receipt=receipt_db.execute("""SELECT 1 FROM receipts WHERE cid=?
+       UNION ALL SELECT 1 FROM wallet_topups WHERE cid=? AND status='receipt_pending'
+       LIMIT 1""",(c,c)).fetchone()
      if awaiting_receipt and storefront.receipt(a,m):continue
     if owner_dashboard.message(storefront,a,m):continue
     if owner_buttons.message(storefront,a,m):continue
