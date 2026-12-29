@@ -19,9 +19,21 @@ METHODS = {
     'trc20': ('USDT-TRON', 'PAYMENT_USDT_TRC20', r'T[1-9A-HJ-NP-Za-km-z]{33}', 'TRON (TRC20)'),
 }
 
+# Only stable identifiers and captions belong in the owner icon picker.
+# Amounts, destinations and receipt IDs stay on the original Telegram buttons.
+ICON_LABELS = {
+    **{'deposit:' + key: spec[0] for key, spec in METHODS.items()},
+    'deposit:copy_id': 'نسخ المعرّف',
+    'deposit:copy_address': 'نسخ العنوان',
+    'deposit:sent': 'تم التحويل',
+    'deposit:back': 'رجوع',
+    'deposit:home': 'الرئيسية في الإيداع',
+}
+
 
 def home(s, cid):
-    return s.btn(s.tr(cid, '🏠 الرئيسية', '🏠 Home'), 'home', style='danger')
+    return dict(s.btn(s.tr(cid, '🏠 الرئيسية', '🏠 Home'), 'home', style='danger'),
+                _edit_key='deposit:home')
 
 
 def qr_image(variable, destination):
@@ -74,7 +86,8 @@ def _photo(api, cid, image, caption, keyboard):
 def start(s, api, cid, method, sar):
     label, variable, pattern, network = METHODS[method]
     destination = os.getenv(variable, '').strip()
-    back = s.btn(s.tr(cid, 'رجوع', 'Back'), f'topup:{sar}', style='primary')
+    back = dict(s.btn(s.tr(cid, 'رجوع', 'Back'), f'topup:{sar}', style='primary'),
+                _edit_key='deposit:back')
     usdt = (sar / s.RATE).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     if not re.fullmatch(pattern, destination) or usdt <= 0:
         return s.send(api, cid, s.tr(cid, 'تعذّر عرض بيانات الإيداع. اختر طريقة أخرى أو تواصل مع الدعم.',
@@ -101,9 +114,10 @@ def start(s, api, cid, method, sar):
                    'After sending, tap “Payment sent”, then send a photo of the receipt for review.')]
     text = '\n'.join(lines)
     keyboard = s.kb([
-        [dict(text=copy, copy_text={'text': destination}, style='primary')],
-        [s.btn(s.tr(cid, 'تم التحويل', 'Payment sent'), 'topupreceipt:' + tid,
-               payment_methods.transfer_icon(s), style='success')],
+        [dict(text=copy, copy_text={'text': destination}, style='primary',
+              _edit_key='deposit:copy_address' if network else 'deposit:copy_id')],
+        [dict(s.btn(s.tr(cid, 'تم التحويل', 'Payment sent'), 'topupreceipt:' + tid,
+                    payment_methods.transfer_icon(s), style='success'), _edit_key='deposit:sent')],
         [back, home(s, cid)],
     ])
     if not _photo(api, cid, qr_image(variable, destination), text, keyboard):

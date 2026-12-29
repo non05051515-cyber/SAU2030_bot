@@ -274,7 +274,10 @@ def choices(s,api,cid,value):
         else:
             route = 'topupmanual:' + key[1:] if key.startswith('m') else 'topupowner:' + key[1:]
             icon = 'pay_custom_' + key[1:] if key.startswith('m') else 'pay_wallet'
-        rows.append([s.btn(label, f'{route}:{sar}', s.ui_icon(icon),style='success')])
+        button = s.btn(label, f'{route}:{sar}', s.ui_icon(icon),style='success')
+        if key in wallet_deposits.METHODS:
+            button['_edit_key'] = 'deposit:' + key
+        rows.append([button])
     text = (s.tr(cid,'💳 <b>إيداع</b>\n\nاختر طريقة الإيداع', '💳 <b>Deposit</b>\n\nChoose a deposit method') if rows else
             s.tr(cid,'لا توجد طرق شحن متاحة حاليًا.','No top-up methods are available right now.'))
     rows.append([wallet_deposits.home(s,cid)])

@@ -10,7 +10,8 @@ import time
 import animated_button_icons as emoji
 
 TITLES = {'e': 'تعديل التحكم', 'i': 'إضافة أيقونة لأي زر', 'n': 'إضافة أو تعديل اسم زر'}
-GROUPS = {'h': 'الرئيسية', 'f': 'المجلدات', 'p': 'المنتجات', 'v': 'التنقل', 'k': 'لوحة المفاتيح', 'r': 'أزرار أخرى'}
+GROUPS = {'h': 'الرئيسية', 'f': 'المجلدات', 'p': 'المنتجات', 'v': 'التنقل',
+          'k': 'لوحة المفاتيح', 'r': 'أزرار أخرى', 'w': 'أزرار الدفع'}
 PAGE = 16
 STATE = 'edit_inline_button'
 _recent = {}
@@ -153,6 +154,9 @@ def original_reply(text):
 
 
 def items(s, cid, group):
+    if group == 'w':
+        import wallet_deposits
+        return list(wallet_deposits.ICON_LABELS.items())
     if group == 'h':
         import welcome_editor
         return [(b['_edit_key'], b['text']) for row in welcome_editor.home_rows(cid) + controls(s, cid) for b in row]
@@ -188,13 +192,14 @@ def picker(s, api, cid, mode, group, page):
     route = f'ob:{mode}:{group}:'
     tabs = [s.btn(title, f'ob:{mode}:{k}:0', style='primary' if k == group else None)
             for k, title in GROUPS.items()]
-    rows = [[s.btn('📝 تعديل الأوصاف بالجملة', 'ob:desc', style='success')], tabs[:3], tabs[3:]]
+    rows = [[s.btn('📝 تعديل الأوصاف بالجملة', 'ob:desc', style='success')]]
+    rows.extend(tabs[i:i+3] for i in range(0, len(tabs), 3))
     buttons = []
     for key, label in choices[page * PAGE:(page + 1) * PAGE]:
         button = s.btn(label[:64], route + str(page) + ':' + token(key))
         button['_preview_key'] = key
         buttons.append(button)
-    width = 1 if group in ('p', 'r') else 2
+    width = 1 if group in ('p', 'r', 'w') else 2
     rows.extend(buttons[i:i+width] for i in range(0, len(buttons), width))
     nav = []
     if page:
@@ -207,6 +212,8 @@ def picker(s, api, cid, mode, group, page):
     text = f'<b>{TITLES[mode]}</b>\n{GROUPS[group]} · {page+1}/{pages}\nاختر الزر المطلوب.'
     if group == 'r':
         text += '\nإذا ما لقيت الزر، افتح صفحته في البوت ثم ارجع هنا من /start.'
+    elif group == 'w':
+        text = f'<b>{TITLES[mode]}</b>\nأزرار الدفع\nاختر زرًا لتعديل أيقونته لكل مبالغ الشحن.'
     return s.send(api, cid, text, s.kb(rows))
 
 
@@ -424,11 +431,14 @@ def action(s, api, cid, data):
     if data == 'ob:menu':
         picker(s, api, cid, 'e', 'h', 0)
         return True
-    match = re.fullmatch(r'ob:([eindar]):([hfpvkr]):([0-9]{1,5})(?::([a-f0-9]{20}))?', data)
+    match = re.fullmatch(r'ob:([eindar]):([hfpvkrw]):([0-9]{1,5})(?::([a-f0-9]{20}))?', data)
     if not match:
         s.home(api, cid)
         return True
     mode, group, page, selected = match.groups()
+    # Keep payment network labels intact when editing their icons.
+    if group == 'w' and mode == 'n':
+        mode = 'e'
     if selected:
         for key, label in items(s, cid, group):
             if token(key) != selected:
@@ -441,10 +451,11 @@ def action(s, api, cid, data):
                 rows = [
                     [s.btn('إضافة أو تغيير أيقونة', 'ob:i' + suffix, style='primary')],
                     [s.btn('حذف الأيقونة', 'ob:d' + suffix, style='danger')],
-                    [s.btn('تعديل الاسم', 'ob:n' + suffix, style='success')],
                     [s.btn('استعادة الأيقونة الأصلية', 'ob:r' + suffix)],
                     [s.btn('رجوع', back), s.btn('الرئيسية', 'ob:exit')],
                 ]
+                if group != 'w':
+                    rows.insert(2, [s.btn('تعديل الاسم', 'ob:n' + suffix, style='success')])
                 s.send(api, cid, f'<b>{title}</b>\nاختر التعديل المطلوب.', s.kb(rows))
                 return True
             if mode == 'd':
@@ -466,7 +477,7 @@ def action(s, api, cid, data):
                    '\nللرجوع للوضع الأصلي أرسل /reset',
                    s.kb([[s.btn('إلغاء', back)]]))
             return True
-    picker(s, api, cid, mode, group, int(page))
+    picker(s, api, cid, mode if mode in TITLES else 'e', group, int(page))
     return True
 
 

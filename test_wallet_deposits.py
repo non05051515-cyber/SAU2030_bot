@@ -37,6 +37,89 @@ class WalletDeposits(unittest.TestCase):
         with self.s.db() as db:
             return db.execute(sql).fetchall()
 
+    def test_owner_payment_icon_picker_and_customer_buttons(self):
+        import owner_buttons as editor
+        self.enterContext(patch.object(editor, '_overrides', {}))
+        editor.install(self.s)
+        api = self.bot.API('offline')
+        api._animated_button_icons = {'sparkles': '99000', 'payment': '99001'}
+
+        def click(route, uid=None):
+            self.api.calls.clear()
+            self.assertTrue(editor.action(self.s, self.api, uid or self.admin, route))
+
+        def route_for(label):
+            return next(b['callback_data'] for b in self.api.buttons() if b['text']==label)
+
+        def rendered(markup, uid):
+            panel = api.button_markup(markup,uid)
+            self.assertNotIn('_edit_key',str(panel))
+            self.assertNotIn('_preview_key',str(panel))
+            return [b for row in panel['inline_keyboard'] for b in row]
+
+        click('ob:menu')
+        tab = route_for('أزرار الدفع')
+        click(tab, self.cid)
+        self.assertFalse(self.api.calls)
+        click(tab)
+        routes = {key:route_for(label) for key,label in deposits.ICON_LABELS.items()}
+        self.assertEqual(len(set(routes.values())),8)
+        self.assertTrue(all(len(r.encode()) <= 64 for r in routes.values()))
+        for dest in self.destinations.values():
+            self.assertNotIn(dest, str(self.api.calls))
+        icons = {}
+        for i,(key,route) in enumerate(routes.items()):
+            click(route)
+            self.assertNotIn('تعديل الاسم',str(self.api.buttons()))
+            edit = route_for('إضافة أو تغيير أيقونة')
+            click(edit, self.cid)
+            self.assertFalse(editor.message(self.s,self.api,{'chat':{'id':self.cid},'text':'⭐'}))
+            click(edit)
+            icons[key] = str(10000+i)
+            msg = {'chat':{'id':self.admin}, 'text':'⭐',
+                   'entities':[{'type':'custom_emoji','custom_emoji_id':icons[key]}]}
+            self.assertTrue(editor.message(self.s,self.api,msg))
+            self.assertEqual(route_for('تعديل زر آخر'),tab)
+
+        # Reload the persisted settings and render the real Telegram markup.
+        editor.install(self.s)
+        click(tab)
+        preview = rendered(self.api.calls[-1][1]['reply_markup'],self.admin)
+        for key,route in routes.items():
+            self.assertEqual(next(b for b in preview if b['callback_data']==route)['icon_custom_emoji_id'],icons[key])
+        for lang,amount in [('ar','20.00'),('en','37.50')]:
+            with self.s.db() as db:
+                db.execute('INSERT OR REPLACE INTO preferences(cid,lang) VALUES(?,?)',(self.cid,lang))
+            buttons = rendered(self.tap('topup:'+amount)['reply_markup'],self.cid)
+            for button,method,dest in zip(buttons,deposits.METHODS,self.destinations.values()):
+                self.assertEqual(button['icon_custom_emoji_id'],icons['deposit:'+method])
+                self.assertEqual(button['text'],deposits.METHODS[method][0])
+                self.assertEqual(button['style'],'success')
+                self.assertEqual(button['callback_data'],f'topupdeposit:{method}:{amount}')
+                card = rendered(self.tap(button['callback_data'])['reply_markup'],self.cid)
+                keys = ['copy_id' if method=='bybitid' else 'copy_address','sent','back','home']
+                self.assertEqual([b['icon_custom_emoji_id'] for b in card],[icons['deposit:'+k] for k in keys])
+                self.assertEqual(card[0]['copy_text']['text'],dest)
+                self.assertTrue(card[1]['callback_data'].startswith('topupreceipt:'))
+                self.assertEqual(card[2]['callback_data'],'topup:'+amount)
+                self.assertEqual(card[3]['callback_data'],'home')
+            self.assertEqual(buttons[3]['icon_custom_emoji_id'],icons['deposit:home'])
+            self.assertEqual(buttons[3]['style'],'danger')
+        click(routes['deposit:bep20'])
+        click(route_for('إضافة أو تغيير أيقونة'))
+        self.assertTrue(editor.message(self.s,self.api,{'chat':{'id':self.admin},'text':'🟡'}))
+        edited = rendered(self.tap('topup:100')['reply_markup'],self.cid)
+        self.assertEqual(edited[1]['text'],'🟡 USDT-BEP20')
+        self.assertNotIn('icon_custom_emoji_id',edited[1])
+        self.assertEqual(edited[2]['icon_custom_emoji_id'],icons['deposit:trc20'])
+        click(routes['deposit:bep20'])
+        click(route_for('حذف الأيقونة'))
+        click(route_for('تأكيد الحذف'))
+        self.assertEqual(rendered(self.tap('topup:100')['reply_markup'],self.cid)[1]['text'],'USDT-BEP20')
+        click(routes['deposit:bep20'])
+        click(route_for('استعادة الأيقونة الأصلية'))
+        self.assertEqual(editor._overrides['deposit:bep20'],(None,None))
+
     def test_exact_deposit_menu_and_destinations(self):
         self.tap('wallet:topup')
         self.assertIn('topup:20', [b.get('callback_data') for b in self.api.buttons()])
