@@ -179,6 +179,46 @@ def _receive_button_search(api, message):
     return True
 
 
+def business_offer(api, cid):
+    """Show the five-seat offer only to the person requesting it."""
+    from pathlib import Path
+    import json
+    import urllib.request
+    from urllib.parse import quote
+    import uuid
+
+    request = s.tr(cid,
+        'السلام عليكم، أبي أطلب باقة ChatGPT Business لـ٥ مقاعد بسعر $10.99 للباقة كاملة.',
+        'Hello, I would like the ChatGPT Business package with 5 seats for $10.99 total.')
+    caption = s.tr(cid,
+        'ChatGPT Business\n٥ مقاعد • $10.99 للباقة كاملة\nللطلب، افتح محادثة الدعم وأرسل الرسالة الجاهزة.',
+        'ChatGPT Business\n5 seats • $10.99 total\nTo order, open support and send the prepared message.')
+    rows = [[{'text': s.tr(cid, 'اشترِ الآن عبر الدعم', 'Order via support'),
+              'url': 'https://t.me/SOQIDai?text=' + quote(request), 'style': 'primary'}],
+            [s.btn(s.tr(cid, 'رجوع', 'Back'), 'home')]]
+    markup = s.kb(rows)
+    if getattr(api, 'u', None):
+        try:
+            image = Path(__file__).with_name('assets').joinpath('business-five.jpg').read_bytes()
+            boundary = uuid.uuid4().hex
+            fields = {'chat_id': str(cid), 'caption': caption,
+                      'reply_markup': json.dumps(markup, ensure_ascii=False)}
+            body = ''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'
+                           for k, v in fields.items()).encode()
+            body += (f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; '
+                     'filename="business-five.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode()
+            body += image + f'\r\n--{boundary}--\r\n'.encode()
+            req = urllib.request.Request(api.u + 'sendPhoto', body,
+                {'Content-Type': 'multipart/form-data; boundary=' + boundary})
+            with urllib.request.urlopen(req, timeout=12) as response:
+                result = json.load(response)
+            if result.get('ok'):
+                return result.get('result')
+        except (OSError, ValueError) as exc:
+            print('Business offer photo unavailable:', type(exc).__name__, flush=True)
+    return s.send(api, cid, caption, markup)
+
+
 def home_rows(cid):
     return [
         [site_button(cid)],
@@ -186,6 +226,8 @@ def home_rows(cid):
          home_button(cid, 'ui_main_wallet', '💳 محفظة', '💳 Wallet', 'wallet')],
         [home_button(cid, 'ui_main_referrals', '👥 الإحالات', '👥 Referrals', 'referrals'),
          home_button(cid, 'ui_main_support', '💬 Support', '💬 Support', 'support', 'danger')],
+        [home_button(cid, 'ui_business_five', 'ChatGPT Business • ٥ مقاعد • $10.99',
+                     'ChatGPT Business • 5 seats • $10.99', 'store:business5', 'primary')],
         [home_button(cid, 'ui_main_settings', '⚙️ الإعدادات', '⚙️ Settings', 'settings:main')],
         [home_button(cid, 'ui_main_terms', '🛡️ Terms of Use', '🛡️ Terms of Use', 'store:terms')],
         [home_button(cid, 'ui_api', '🔗 API Control Panel', '🔗 API Control Panel', 'store:api')],
@@ -458,6 +500,8 @@ def install(namespace):
                 cid,
                 '📜 <b>سياسة SOQID AI</b>\n\nتوضح هذه السياسة آلية الشراء والدعم للمنتجات الرقمية. تختلف المواصفات ومدة الضمان بحسب صفحة كل منتج.\n\n<b>1. قبل الشراء</b>\nيرجى مراجعة وصف المنتج والسعر والمدة وطريقة التسليم والتوفر والضمان قبل الدفع.\n\n<b>2. الإلغاء واسترداد المبالغ</b>\n• يُستخدم رصيد المحفظة للشراء داخل SOQID AI، ولا يُسحب نقدًا تلقائيًا.\n• إذا لم يُنفذ الطلب أو كان لديك رصيد غير مستخدم، تواصل مع الدعم لمراجعة الحالة ومعالجتها وفق الأنظمة وشروط وسيلة الدفع.\n• يمكن طلب فسخ العقد خلال 7 أيام من استلام المنتج أو التعاقد على الخدمة إذا لم تستخدم المنتج أو تستفد من الخدمة أو تحصل على منفعة منها، متى انطبقت الشروط النظامية ولم ينطبق استثناء. بعد الاستخدام أو الاستفادة، لا يُقبل الإلغاء لمجرد تغيير الرأي أو اختيار منتج بالخطأ، مع مراعاة بقية الحقوق النظامية.\n• عند استحقاق رد مبلغ، تتم المعالجة بالطريقة المناسبة نظامًا. ولا يُحوّل المبلغ إلى رصيد متجر إلا بعد موافقتك.\n\n<b>3. الضمان ومعالجة المشكلات</b>\n• يسري الضمان على المنتجات التي تذكر صفحة المنتج وجود ضمان لها، ووفق المدة والشروط الموضحة فيها.\n• إذا واجهت مشكلة خلال مدة الضمان، أرسل رقم الطلب وتفاصيل المشكلة إلى الدعم ليتحقق منها.\n• عند ثبوت المشكلة المشمولة بالضمان، نعمل على إصلاحها أو استبدال المنتج أو معالجة المبلغ بما يتناسب مع الحالة والأنظمة. ويكون رصيد المحفظة خيارًا بموافقتك.\n• المنتجات التي لا تذكر ضمانًا لا تشمل ضمانًا إضافيًا من المتجر، دون الإخلال بأي حقوق نظامية واجبة.\n\n<b>4. مسؤولية العميل والتواصل</b>\nاختيار المنتج ومراجعة تفاصيله قبل الدفع مسؤولية العميل. يرجى التعامل باحترام مع فريق الدعم؛ وتُراجع الطلبات والشكاوى بموضوعية، ولا تسقط الحقوق النظامية بسبب أسلوب التواصل.\n\n<b>5. الموافقة</b>\nبإتمام الشراء بعد إتاحة هذه السياسة، تقرّ باطلاعك عليها. ولا تنتقص هذه السياسة من أي حق مقرر لك بموجب الأنظمة المعمول بها.\n\nللدعم: @SOQIDai',
                 '📜 <b>SOQID AI Policy</b>\n\nThis policy explains how purchases and support work for digital products. Product features and warranty periods vary; check each product page for details.\n\n<b>1. Before purchasing</b>\nPlease review the product description, price, duration, delivery method, availability, and warranty before payment.\n\n<b>2. Cancellations and refunds</b>\n• Wallet balance is for purchases within SOQID AI and is not automatically withdrawable as cash.\n• If an order has not been fulfilled or you have unused balance, contact Support so we can review the case under applicable rules and payment-provider terms.\n• You may request to cancel within 7 days of receiving a product or entering into a service contract if you have not used the product, benefited from the service, or otherwise received a benefit, where the legal conditions apply and no exception applies. After use or benefit, cancellation is not accepted solely because you changed your mind or selected the wrong product, subject to your other legal rights.\n• If a refund is due, it will be handled through the method appropriate under applicable rules. Store credit will be used only with your consent.\n\n<b>3. Warranty and issue resolution</b>\n• A warranty applies when the product page explicitly states one, subject to the listed period and conditions.\n• If an issue occurs during the warranty period, send Support your order number and a description of the issue for review.\n• If the issue is covered, we will work to resolve it, replace the product, or otherwise handle the amount as appropriate to the case and applicable rules. Wallet credit is an option only with your consent.\n• Products without a stated warranty do not include an additional store warranty, without affecting any mandatory legal rights.\n\n<b>4. Customer responsibility and communication</b>\nCustomers are responsible for selecting the product and reviewing its details before payment. Please communicate respectfully with Support. Requests and complaints are reviewed objectively, and legal rights are not forfeited because of the way a customer communicates.\n\n<b>5. Acceptance</b>\nBy completing a purchase after this policy is made available, you acknowledge that you had the opportunity to review it. This policy does not limit any rights provided by applicable law.\n\nSupport: @SOQIDai'), s.kb([[s.btn(s.tr(cid, 'الرئيسية', 'Home'), 'home', style='danger')]]))
+        if value == 'store:business5':
+            return business_offer(api, cid)
         if value == 'store:guide':
             text = s.tr(cid,
                 '<b>شرح استخدام الموقع</b>\n\nاضغط «فتح الموقع» لفتح المتجر داخل تيليجرام. ابحث عن المنتج، ثم راجع السعر والتفاصيل قبل الشراء.',

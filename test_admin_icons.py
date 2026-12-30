@@ -138,6 +138,19 @@ class AdminIconTests(unittest.TestCase):
         self.assertIn('icon_custom_emoji_id', restored)
         self.assertEqual(restored['text'], 'سعر اليوم')
 
+    def test_business_offer_uses_support_without_checkout(self):
+        import welcome_editor
+        from urllib.parse import unquote
+        uid = self.admin + 1
+        rows = welcome_editor.home_rows(uid)
+        offer = next(btn for row in rows for btn in row if btn.get('callback_data') == 'store:business5')
+        self.assertIn('$10.99', offer['text'])
+        self.bot.action(self.api, uid, 'store:business5')
+        order, back = self.api.buttons()
+        self.assertTrue(order['url'].startswith('https://t.me/SOQIDai?text='))
+        self.assertIn('$10.99', unquote(order['url']))
+        self.assertEqual(back['callback_data'], 'home')
+
     def test_mini_app_menu_and_home_open_same_verified_https_page(self):
         import welcome_editor
         import pandora_home

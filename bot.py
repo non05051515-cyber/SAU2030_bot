@@ -262,6 +262,7 @@ def _initialize_runtime():
  apply_requested_catalog_updates()
  import merchant_catalog
  merchant_catalog.setup()
+ apply_business_seat_price(merchant_catalog)
  merchant_catalog.install(globals())
  threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
  _RUNTIME_INITIALIZED = True
@@ -563,6 +564,21 @@ def warm_arabic_descriptions():
      if failed>=3:break
   print('Arabic descriptions warmup:',translated,'translated;',failed,'unavailable',flush=True)
  except Exception as exc:print('Arabic descriptions warmup error:',type(exc).__name__,flush=True)
+
+
+def apply_business_seat_price(catalog):
+ """Set only the one-seat listing once. Subsequent owner price edits win."""
+ key = 'soqid_business_single_450_20261230'
+ name = 'ChatGPT Business — 1 Official Seat 🚀'
+ index = next((i for i, item in enumerate(catalog.MINI_PRODUCTS) if item[0] == name), None)
+ if index is None:
+  return
+ pid = catalog.preview_description_id(index)
+ with storefront.db() as conn:
+  if conn.execute('INSERT OR IGNORE INTO content_migrations(key,applied_at) VALUES (?,?)',
+                  (key, storefront.now_saudi())).rowcount:
+   conn.execute('INSERT OR REPLACE INTO product_prices(pid,value,currency) VALUES (?,?,?)',
+                (pid, '4.50', 'USD'))
 
 
 def apply_requested_catalog_updates():
