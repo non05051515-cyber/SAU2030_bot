@@ -187,15 +187,12 @@ def business_offer(api, cid):
     from urllib.parse import quote
     import uuid
 
-    request = s.tr(cid,
-        'السلام عليكم، أبي أطلب باقة ChatGPT Business لـ٥ مقاعد بسعر $10.99 للباقة كاملة.',
-        'Hello, I would like the ChatGPT Business package with 5 seats for $10.99 total.')
-    caption = s.tr(cid,
-        'ChatGPT Business\n٥ مقاعد • $10.99 للباقة كاملة\nللطلب، افتح محادثة الدعم وأرسل الرسالة الجاهزة.',
-        'ChatGPT Business\n5 seats • $10.99 total\nTo order, open support and send the prepared message.')
-    rows = [[{'text': s.tr(cid, 'اشترِ الآن عبر الدعم', 'Order via support'),
-              'url': 'https://t.me/SOQIDai?text=' + quote(request), 'style': 'primary'}],
-            [s.btn(s.tr(cid, 'رجوع', 'Back'), 'home')]]
+    request = 'Hi, I would like to order 5 ChatGPT Business seats for $10.99 total.'
+    caption = ('ChatGPT Business\n5 seats • $10.99 total\n'
+               'Tap Buy Now and send the prefilled message to our support team.')
+    rows = [[{'text': 'Buy Now', 'url': 'https://t.me/SOQIDai?text=' + quote(request),
+              'style': 'primary'}],
+            [s.btn('Back', 'home')]]
     markup = s.kb(rows)
     if getattr(api, 'u', None):
         try:
@@ -226,7 +223,7 @@ def home_rows(cid):
          home_button(cid, 'ui_main_wallet', '💳 محفظة', '💳 Wallet', 'wallet')],
         [home_button(cid, 'ui_main_referrals', '👥 الإحالات', '👥 Referrals', 'referrals'),
          home_button(cid, 'ui_main_support', '💬 Support', '💬 Support', 'support', 'danger')],
-        [home_button(cid, 'ui_business_five', 'ChatGPT Business • ٥ مقاعد • $10.99',
+        [home_button(cid, 'ui_business_five', 'ChatGPT Business • 5 seats • $10.99',
                      'ChatGPT Business • 5 seats • $10.99', 'store:business5', 'primary')],
         [home_button(cid, 'ui_main_settings', '⚙️ الإعدادات', '⚙️ Settings', 'settings:main')],
         [home_button(cid, 'ui_main_terms', '🛡️ Terms of Use', '🛡️ Terms of Use', 'store:terms')],
