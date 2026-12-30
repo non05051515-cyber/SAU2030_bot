@@ -297,14 +297,33 @@ def sync_store_menu(api, chat_id=None):
  return ok
 
 
+def sync_store_commands(api, chat_id=None):
+ scope = {'scope': {'type': 'chat', 'chat_id': int(chat_id)}} if chat_id else {}
+ current = api.call('getMyCommands', **scope)
+ if current != STORE_COMMANDS:
+  api.call('setMyCommands', commands=STORE_COMMANDS, **scope)
+  current = api.call('getMyCommands', **scope)
+ ok = current == STORE_COMMANDS
+ print('Command list verified:', 'private' if scope else 'default', ok, flush=True)
+ return ok
+
+
+_default_menu_ready = threading.Event()
+
+
 def configure_store_menus(api):
- # The owner has a separate chat override. Update it alongside the default.
- api.call('setMyCommands', commands=STORE_COMMANDS)
- if ADMIN_ID:
-  api.call('setMyCommands', commands=STORE_COMMANDS, scope={'type':'chat', 'chat_id':int(ADMIN_ID)})
- sync_store_menu(api)
- if ADMIN_ID:
-  sync_store_menu(api, ADMIN_ID)
+ # Verify both scopes independently. Only retry settings Telegram hasn't confirmed.
+ scopes = [None, ADMIN_ID] if ADMIN_ID else [None]
+ commands = menus = scopes
+ for delay in (0, 30, 90):
+  if delay:
+   time.sleep(delay)
+  commands = [cid for cid in commands if not sync_store_commands(api, cid)]
+  menus = [cid for cid in menus if not sync_store_menu(api, cid)]
+  if None not in menus:
+   _default_menu_ready.set()
+  if not commands and not menus:
+   break
 
 
 def main():
@@ -432,8 +451,8 @@ def main():
      else:required_group.prompt(a,c)
      continue
     if txt.startswith('/start'):
-     # Repair legacy per-chat commands for the owner without delaying the welcome.
-     if c==ADMIN_ID:
+     # Repair the owner override or a stale global menu without delaying the welcome.
+     if c==ADMIN_ID or not _default_menu_ready.is_set():
       threading.Thread(target=sync_store_menu,args=(a,c),daemon=True).start()
      # /start always escapes any stuck admin/input state and shows welcome.
      try:

@@ -192,13 +192,30 @@ class AdminIconTests(unittest.TestCase):
         commands = self.bot.STORE_COMMANDS
         self.assertEqual([item['command'] for item in commands],
                          ['start', 'products', 'wallet', 'orders', 'referrals', 'support', 'language'])
-        with patch.object(self.bot, 'sync_store_menu') as sync:
+        owner = {'scope': {'type': 'chat', 'chat_id': int(self.admin)}}
+        api.call.side_effect = [[], True, commands, [], True, commands]
+        with patch.object(self.bot, 'sync_store_menu', return_value=True) as sync:
             self.bot.configure_store_menus(api)
         self.assertEqual(api.call.call_args_list, [
-            call('setMyCommands', commands=commands),
-            call('setMyCommands', commands=commands, scope={'type': 'chat', 'chat_id': int(self.admin)}),
+            call('getMyCommands'), call('setMyCommands', commands=commands), call('getMyCommands'),
+            call('getMyCommands', **owner), call('setMyCommands', commands=commands, **owner),
+            call('getMyCommands', **owner),
         ])
-        self.assertEqual(sync.call_args_list, [call(api), call(api, self.admin)])
+        self.assertEqual(sync.call_args_list, [call(api, None), call(api, self.admin)])
+
+    def test_stale_default_menu_retries_only_the_unconfirmed_scope(self):
+        from unittest.mock import Mock, call
+        import threading
+        api = Mock()
+        api.call.return_value = self.bot.STORE_COMMANDS
+        with patch.object(self.bot, '_default_menu_ready', threading.Event()), \
+             patch.object(self.bot.time, 'sleep') as sleep, \
+             patch.object(self.bot, 'sync_store_menu', side_effect=[False, True, True]) as sync:
+            self.bot.configure_store_menus(api)
+            self.assertTrue(self.bot._default_menu_ready.is_set())
+        sleep.assert_called_once_with(30)
+        self.assertEqual(sync.call_args_list, [call(api, None), call(api, self.admin), call(api, None)])
+        self.assertEqual([c.args[0] for c in api.call.call_args_list], ['getMyCommands', 'getMyCommands'])
 
     def test_channel_settings_buttons_are_listed_and_decorated(self):
         import merchant_catalog
