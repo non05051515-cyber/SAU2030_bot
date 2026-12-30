@@ -151,7 +151,7 @@ class AdminIconTests(unittest.TestCase):
         self.assertIn('$10.99', unquote(order['url']))
         self.assertEqual(back['callback_data'], 'home')
 
-    def test_mini_app_menu_and_home_open_same_verified_https_page(self):
+    def test_mini_app_stays_in_welcome_but_not_in_command_menu(self):
         import welcome_editor
         import pandora_home
 
@@ -161,7 +161,7 @@ class AdminIconTests(unittest.TestCase):
             self.assertNotIn('url', site)
             self.assertNotIn('callback_data', site)
             self.assertEqual(site['_edit_key'], 'ui_open_store')
-            self.assertEqual(welcome_editor.chat_menu_button()['web_app'], site['web_app'])
+            self.assertEqual(welcome_editor.chat_menu_button(), {'type': 'commands'})
             self.assertEqual(pandora_home.home_button(self.store, uid, 'home_website')['web_app'], site['web_app'])
             with patch.object(self.store, 'prefs', return_value=('en', 'USD')):
                 self.assertEqual(welcome_editor.site_button(uid)['web_app']['url'],
@@ -176,7 +176,8 @@ class AdminIconTests(unittest.TestCase):
         for cid in (None, self.admin):
             scope = {'chat_id': int(cid)} if cid else {}
             api = Mock()
-            api.call.side_effect = [{'type': 'commands'}, True, {'type': 'commands'}, expected]
+            legacy = {'type': 'web_app', 'text': 'Store', 'web_app': {'url': 'https://soqid-store.vercel.app/?hl=ar'}}
+            api.call.side_effect = [legacy, True, legacy, expected]
             with patch.object(self.bot.time, 'sleep'):
                 self.assertTrue(self.bot.sync_store_menu(api, cid))
             self.assertEqual(api.call.call_args_list[1].kwargs, dict(scope, menu_button=expected))
@@ -184,6 +185,20 @@ class AdminIconTests(unittest.TestCase):
             api.call.return_value = expected
             self.assertTrue(self.bot.sync_store_menu(api, cid))
             api.call.assert_called_once_with('getChatMenuButton', **scope)
+
+    def test_start_and_store_commands_for_customers_and_owner(self):
+        from unittest.mock import Mock, call
+        api = Mock()
+        commands = self.bot.STORE_COMMANDS
+        self.assertEqual([item['command'] for item in commands],
+                         ['start', 'products', 'wallet', 'orders', 'referrals', 'support', 'language'])
+        with patch.object(self.bot, 'sync_store_menu') as sync:
+            self.bot.configure_store_menus(api)
+        self.assertEqual(api.call.call_args_list, [
+            call('setMyCommands', commands=commands),
+            call('setMyCommands', commands=commands, scope={'type': 'chat', 'chat_id': int(self.admin)}),
+        ])
+        self.assertEqual(sync.call_args_list, [call(api), call(api, self.admin)])
 
     def test_channel_settings_buttons_are_listed_and_decorated(self):
         import merchant_catalog

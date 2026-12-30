@@ -248,7 +248,7 @@ class CodePage(unittest.TestCase):
         for entry in ('merchant:shop', 'products', 'merchant:folders'):
             self.bot.action(self.api, 7, entry)
             folders = self.api.calls[-1][1]['reply_markup']['inline_keyboard']
-            keys = ['chatgpt', 'youtube', 'canva', 'capcut', 'claude', 'other', 'ai_accounts', 'api_keys']
+            keys = ['chatgpt', 'youtube', 'canva', 'capcut', 'claude', 'other', 'shahid', 'osn']
             self.assertEqual([b['callback_data'] for row in folders[:-2] for b in row],
                              ['merchant:section:' + key + ':0' for key in keys])
             self.assertEqual([len(row) for row in folders], [2,2,2,2,1,1])
@@ -266,7 +266,8 @@ class CodePage(unittest.TestCase):
         self.bot.action(self.api,7,'merchant:folders')
         shop_buttons = str(next(d for m,d in reversed(self.api.calls) if m=='sendMessage' and 'reply_markup' in d)['reply_markup'])
         self.assertIn('merchant:section:chatgpt',shop_buttons); self.assertIn('merchant:section:all_products:0',shop_buttons); self.assertNotIn('جميع المنتجات',shop_buttons)
-        self.assertIn('merchant:section:api_keys',shop_buttons)
+        self.assertNotIn('merchant:section:api_keys', shop_buttons)
+        self.assertNotIn('merchant:section:ai_accounts', shop_buttons)
         self.assertIn("'callback_data': 'wallet'",guest_buttons)
         self.assertNotIn('wallet:topup',guest_buttons)
         self.assertNotIn("'callback_data': 'admin'",guest_buttons)
@@ -277,6 +278,31 @@ class CodePage(unittest.TestCase):
         actions = [b.get('callback_data') for row in owner['reply_markup']['inline_keyboard'] for b in row]
         self.assertNotIn('admin', actions)
         self.assertEqual([v for v in actions if v and v.startswith('ob:')], ['ob:menu'])
+    def test_streaming_folders_open_their_own_products_and_return(self):
+        import merchant_catalog as mc
+        mc.setup()
+        def click(route):
+            self.bot.action(self.api, 7, route)
+            return self.api.calls[-1][1]['reply_markup']['inline_keyboard']
+
+        for lang, labels in [('ar', ['شاهد', 'OSN']), ('en', ['Shahid', 'OSN'])]:
+            with self.s.db() as db:
+                db.execute("INSERT OR REPLACE INTO preferences(cid,lang,currency) VALUES (7,?,'USD')", (lang,))
+            row = click('products')[-3]
+            self.assertEqual([b['text'] for b in row], labels)
+            for button, brand in zip(row, ('Shahid VIP', 'Osn+')):
+                route = button['callback_data']
+                page = click(route)
+                products = [b for line in page for b in line if b['callback_data'].startswith('miniinfo:')]
+                self.assertTrue(products)
+                self.assertTrue(all(brand in b['text'] for b in products))
+                back = click(products[0]['callback_data'])[-1][0]
+                self.assertEqual(back['callback_data'], route)
+
+        groups = mc.folder_items()
+        self.assertTrue(set(groups['shahid'] + groups['osn']).isdisjoint(groups['other']))
+        self.assertTrue(set(groups['ai_accounts'] + groups['api_keys']).issubset(mc.mixed_items(groups)))
+
     def test_reply_keyboard_products_opens_folders_even_during_search(self):
         import merchant_catalog as mc
         mc.setup()

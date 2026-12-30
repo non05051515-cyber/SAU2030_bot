@@ -267,30 +267,41 @@ def _initialize_runtime():
  threading.Thread(target=warm_arabic_descriptions,daemon=True).start()
  _RUNTIME_INITIALIZED = True
 
+STORE_COMMANDS = [
+ {'command':'start', 'description':'ابدأ | Start'},
+ {'command':'products', 'description':'المنتجات | Products'},
+ {'command':'wallet', 'description':'المحفظة | Wallet'},
+ {'command':'orders', 'description':'طلباتي | My orders'},
+ {'command':'referrals', 'description':'الإحالات | Referrals'},
+ {'command':'support', 'description':'الدعم | Support'},
+ {'command':'language', 'description':'اللغة | Language'},
+]
+
+
 def sync_store_menu(api, chat_id=None):
  scope = {'chat_id': int(chat_id)} if chat_id else {}
  label = 'private' if scope else 'default'
  desired = welcome_editor.chat_menu_button()
- def matches(current):
-  return (current.get('type') == 'web_app' and current.get('text') == desired['text']
-          and current.get('web_app',{}).get('url') == desired['web_app']['url'])
  current = api.call('getChatMenuButton', **scope) or {}
- if matches(current):
-  print('Mini App menu verified:',label,True,flush=True)
+ if current.get('type') == desired['type']:
+  print('Command menu verified:', label, True, flush=True)
   return True
- changed = api.call('setChatMenuButton',menu_button=desired,**scope)
- current = api.call('getChatMenuButton',**scope) or {}
- if changed and not matches(current):
+ changed = api.call('setChatMenuButton', menu_button=desired, **scope)
+ current = api.call('getChatMenuButton', **scope) or {}
+ if changed and current.get('type') != desired['type']:
   # Telegram may still return the preceding menu immediately after a write.
   time.sleep(3)
-  current = api.call('getChatMenuButton',**scope) or {}
- ok = matches(current)
- print('Mini App menu verified:', label, ok, 'type:', current.get('type'),
-       'set:', bool(changed), 'url matched:', current.get('web_app',{}).get('url') == desired['web_app']['url'], flush=True)
+  current = api.call('getChatMenuButton', **scope) or {}
+ ok = current.get('type') == desired['type']
+ print('Command menu verified:', label, ok, 'type:', current.get('type'), flush=True)
  return ok
 
 
 def configure_store_menus(api):
+ # The owner has a separate chat override. Update it alongside the default.
+ api.call('setMyCommands', commands=STORE_COMMANDS)
+ if ADMIN_ID:
+  api.call('setMyCommands', commands=STORE_COMMANDS, scope={'type':'chat', 'chat_id':int(ADMIN_ID)})
  sync_store_menu(api)
  if ADMIN_ID:
   sync_store_menu(api, ADMIN_ID)
@@ -309,14 +320,6 @@ def main():
  a.call('setMyName',name='SOQID.AI',language_code='ar')
  # This bot uses getUpdates polling; remove any stale webhook first.
  a.call('deleteWebhook',drop_pending_updates=False)
- commands=[
-  {'command':'start','description':'ابدأ | Start'},
-  {'command':'wallet','description':'المحفظة | Wallet'}
- ]
- a.call('setMyCommands',commands=commands)
- if ADMIN_ID:
-  # Keep the owner and customer menus aligned across restarts.
-  a.call('setMyCommands',commands=commands,scope={'type':'chat','chat_id':ADMIN_ID})
  import threading
  threading.Thread(target=configure_store_menus,args=(a,),name='store-menu',daemon=True).start()
  if 'broadcast_new_products' in globals():broadcast_new_products(a)

@@ -28,6 +28,14 @@ PAGE_SIZE = 15
 # brand-category AI products are accounts unless the name says key/credit.
 MINI_SECTION_ORDER = ["chatgpt", "youtube", "canva", "gemini", "capcut", "claude", "grok", "netflix", "iptv", "perplexity", "spotify", "discord", "telegram", "duolingo", "microsoft", "adobe", "figma", "notion", "midjourney", "runway", "elevenlabs", "suno", "leonardo", "ideogram", "luma", "kling", "pika", "cursor", "copilot", "deepseek", "other"]
 MINI_SECTION_NAMES = {"chatgpt": "ChatGPT", "youtube": "YouTube", "canva": "Canva", "gemini": "Gemini", "capcut": "CapCut", "claude": "Claude", "grok": "Grok", "netflix": "NETFLIX", "iptv": "IPTV", "perplexity": "Perplexity", "spotify": "Spotify", "discord": "Discord", "telegram": "Telegram", "duolingo": "Duolingo", "microsoft": "Microsoft", "adobe": "Adobe", "figma": "Figma", "notion": "Notion", "midjourney": "Midjourney", "runway": "Runway", "elevenlabs": "ElevenLabs", "suno": "Suno", "leonardo": "Leonardo", "ideogram": "Ideogram", "luma": "Luma", "kling": "Kling", "pika": "Pika", "cursor": "Cursor", "copilot": "Copilot", "deepseek": "DeepSeek", "other": "منتجات أخرى"}
+# These folders use the existing mini products, prices and stock records.
+STREAMING_FOLDERS = {
+    "shahid": ("شاهد", "Shahid"),
+    "osn": ("OSN", "OSN"),
+}
+MINI_SECTION_ORDER.extend(STREAMING_FOLDERS)
+MINI_SECTION_NAMES.update({key: names[0] for key, names in STREAMING_FOLDERS.items()})
+
 AI_SECTIONS = {
     "ai_accounts": ("🤖 حسابات AI", "🤖 AI Accounts"),
     "api_keys": ("🔑 مفاتيح API", "🔑 API Keys"),
@@ -186,6 +194,8 @@ def unit_price(pid, cid):
 
 
 def category_name(cid, category):
+    if category in STREAMING_FOLDERS:
+        return s.tr(cid, *STREAMING_FOLDERS[category])
     if category in AI_SECTIONS:
         return s.tr(cid, *AI_SECTIONS[category])
     if category in CATEGORY_NAMES:
@@ -284,8 +294,9 @@ def stock_total(ids):
 
 
 def display_groups(*, include_hidden=False):
-    visible = {key for key in (*CATEGORY_NAMES, *AI_SECTIONS) if shop_section_visible(key)}
-    groups = {key: [] for key in (*CATEGORY_NAMES, *AI_SECTIONS, "direct")}
+    sections = (*CATEGORY_NAMES, *AI_SECTIONS, *STREAMING_FOLDERS)
+    visible = {key for key in sections if shop_section_visible(key)}
+    groups = {key: [] for key in (*sections, "direct")}
     with s.db() as db:
         hidden={r[0] for r in db.execute("SELECT pid FROM product_visibility WHERE visible=0")}
     for i, (name, _) in enumerate(MINI_PRODUCTS):
@@ -295,6 +306,10 @@ def display_groups(*, include_hidden=False):
         choices = ()
         if re.search(r"\bapi\b", title):
             choices = ("api_keys", "claude") if "claude" in title else ("api_keys",)
+        elif re.search(r"\b(?:shahid|شاهد)\b", title):
+            choices = ("shahid",)
+        elif re.search(r"\bosn\b", title):
+            choices = ("osn",)
         elif "chatgpt" in title:
             choices = ("chatgpt", "ai_accounts")
         elif "capcut" in title:
@@ -538,7 +553,7 @@ def aikeys(api, cid):
 
 
 
-FOLDER_KEYS = tuple(key for key in MINI_SECTION_ORDER if key in CATEGORY_NAMES or key == 'other') + tuple(AI_SECTIONS)
+FOLDER_KEYS = tuple(key for key in MINI_SECTION_ORDER if key in CATEGORY_NAMES or key == 'other') + tuple(AI_SECTIONS) + tuple(STREAMING_FOLDERS)
 ALL_PAGE = 'merchant:section:all_products:0'
 
 
@@ -551,7 +566,7 @@ def folder_items():
         if not shop_section_visible(key):
             continue
         ids = live.get(key, []) + previews.get('direct' if key == 'other' else key, [])
-        if ids:
+        if ids or key in STREAMING_FOLDERS:
             groups[key] = ids
     return groups
 
@@ -575,12 +590,20 @@ def folders(api, cid):
     with s.db() as db:
         db.execute("DELETE FROM admin_state WHERE cid=? AND action='merchant_product_search'", (cid,))
     cats = []
+    streaming = []
     for key in folder_items():
+        # Keep AI items in All products, search and stock management.
+        if key in AI_SECTIONS:
+            continue
         default = category_name(cid, key) if key != 'other' else s.tr(cid, 'منتجات أخرى', 'Other products')
         label = s.ui_label('section:' + key, default)
-        icon = s.ui_icon('section:' + key) or brand_icon(default)
-        cats.append(s.btn(label, f'merchant:section:{key}:0', icon))
+        brand = {'shahid': 'shahid', 'osn': 'osn+'}.get(key, default)
+        icon = s.ui_icon('section:' + key) or brand_icon(brand)
+        target = streaming if key in STREAMING_FOLDERS else cats
+        target.append(s.btn(label, f'merchant:section:{key}:0', icon))
     rows = [cats[i:i+2] for i in range(0, len(cats), 2)]
+    if streaming:
+        rows.append(streaming)
     rows.append([s.btn(s.tr(cid, 'كل المنتجات', 'All products'), ALL_PAGE, style='primary')])
     rows.append([bl.nav_btn(s, cid, 'nav_back', 'home')])
     return s.send(api, cid, s.tr(cid, '<b>المجلدات</b>', '<b>Folders</b>'), s.kb(rows))

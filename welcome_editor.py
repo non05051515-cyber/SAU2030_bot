@@ -79,7 +79,7 @@ def home_button(cid, key, ar, en, action, style=None, edit_key=None):
 
 
 def chat_menu_button():
-    return {'type': 'web_app', 'text': 'Store', 'web_app': {'url': pandora_home.STORE_URL + '?hl=ar'}}
+    return {'type': 'commands'}
 
 
 def site_button(cid):
